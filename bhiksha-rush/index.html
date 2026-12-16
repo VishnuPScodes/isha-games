@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bhiksha Hall Rush</title>
+<style>
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(#fff4e0,#ffe3b8);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#6b3a10}
+canvas{width:min(96vw,calc((100vh - 70px) * 832 / 660));height:auto;border-radius:14px;box-shadow:0 8px 28px rgba(120,60,0,.25);background:#fff8ec}
+.back{position:fixed;top:12px;left:14px;padding:7px 14px;border-radius:999px;background:#fff;color:#8a4b12;font-weight:600;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.back:hover{background:#ffe2b0}
+.tip{margin-top:8px;font-size:13px;opacity:.8}
+</style>
+</head>
+<body>
+<a class="back" href="../">← All games</a>
+<canvas id="c" width="832" height="660"></canvas>
+<div class="tip">Same-keyboard co-op for 1–4 volunteers · Non-violent kitchen fun</div>
+<script>
+(()=>{
+'use strict';
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+const W=832,H=660,TS=64,OX=32,OY=128;
+// Z = devotee seat, V/R/D/M/A = storage, B = chopping board, P = pot, T = counter,
+// L = clean plate stack, W = sink, X = serving line, '.' = floor
+const MAP=[
+ 'ZZZZZZZZZZZZ',
+ 'VRDMA..B..X.',
+ '............',
+ '.P......P...',
+ '...T....T...',
+ 'L.........W.',
+ '............',
+ '............'
+];
+const KEYS=[
+ {u:'w',d:'s',l:'a',r:'d',a:'e',c:'#ff7a59',n:'P1'},
+ {u:'arrowup',d:'arrowdown',l:'arrowleft',r:'arrowright',a:'enter',c:'#4cc9f0',n:'P2'},
+ {u:'i',d:'k',l:'j',r:'l',a:'o',c:'#80ed99',n:'P3'},
+ {u:'t',d:'g',l:'f',r:'h',a:'y',c:'#f9c74f',n:'P4'}
+];
+const SPAWN=[[2,6],[5,6],[8,6],[10,6]];
+const SRC={V:'veg',R:'rice',D:'dal',M:'milk',A:'water'};
+const ING={veg:'🥕',chop:'🥦',rice:'🍚',dal:'🫘',milk:'🥛',water:'💧'};
+const DISH={rice:'🍚',sambar:'🥣',kootu:'🥘',payasam:'🍮'};
+const RECIPES={
+ 'rice+water':{dish:'rice',t:3},
+ 'chop+dal':{dish:'sambar',t:4},
+ 'chop+rice':{dish:'kootu',t:4},
+ 'milk+rice':{dish:'payasam',t:5}
+};
+const LEVELS=[
+ {name:'Morning Prasadam',dishes:['rice','sambar'],gap:8,max:3,pat:45,plates:4,st:[4,7,10]},
+ {name:'Festival Crowd',dishes:['rice','sambar','kootu'],gap:6,max:4,pat:40,plates:5,st:[6,10,14]},
+ {name:'Festival Night',dishes:['rice','sambar','kootu','payasam'],gap:4.5,max:5,pat:36,plates:6,st:[8,13,18]}
+];
+const TIMES=[60,120,180];
+
+const down=new Set(), pressed=new Set();
+let scr='title', nP=1, tIdx=2, lvl=0, st=null, totalServed=0, results=[], endT=0;
+
+// ---------- audio ----------
+let AC=null;
+function ac(){
+  if(!AC){const C=window.AudioContext||window.webkitAudioContext; if(C) AC=new C();}
+  if(AC&&AC.state==='suspended') AC.resume();
+  return AC;
+}
+function tone(f,d,type,v,when){
+  const c=AC; if(!c) return;
+  const t=c.currentTime+(when||0), o=c.createOscillator(), n=c.createGain();
+  o.type=type; o.frequency.value=f;
+  n.gain.setValueAtTime(0.0001,t);
+  n.gain.exponentialRampToValueAtTime(v,t+0.01);
+  n.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  o.connect(n); n.connect(c.destination);
+  o.start(t); o.stop(t+d+0.05);
+}
+const SFX={
+  pick:()=>tone(660,.08,'triangle',.12),
+  chop:()=>tone(200+Math.random()*80,.05,'square',.04),
+  cook:()=>tone(440,.12,'sine',.1),
+  serve:()=>[523,659,784].forEach((f,i)=>tone(f,.18,'triangle',.12,i*.09)),
+  lost:()=>tone(180,.3,'sawtooth',.05),
+  wash:()=>tone(900,.05,'sine',.06),
+  fan:()=>[392,523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.12,i*.12)),
+  bad:()=>tone(150,.15,'square',.06)
+};
+
+// ---------- input ----------
+const norm=e=>e.key===' '?'space':e.key.toLowerCase();
+addEventListener('keydown',e=>{
+  const k=norm(e);
+  if(/^(arrow|space)/.test(k)) e.preventDefault();
+  ac();
+  if(!e.repeat) pressed.add(k);
+  down.add(k);
+});
+addEventListener('keyup',e=>down.delete(norm(e)));
+addEventListener('blur',()=>down.clear());
+
+// ---------- world helpers ----------
+const R=0.28;
+function walkable(x,y){return y>=0&&y<8&&x>=0&&x<12&&MAP[y][x]==='.';}
+function free(x,y){
+  for(const dx of [-R,R]) for(const dy of [-R,R]){
+    if(!walkable(Math.floor(x+dx+0.5),Math.floor(y+dy+0.5))) return false;
+  }
+  return true;
+}
+function move(p,rx,ry,dt){
+  const s=3.6*dt*((rx&&ry)?0.7071:1);
+  if(rx&&free(p.x+rx*s,p.y)) p.x+=rx*s;
+  if(ry&&free(p.x,p.y+ry*s)) p.y+=ry*s;
+  if(!rx) p.x+=(Math.round(p.x)-p.x)*Math.min(1,dt*10);
+  if(!ry) p.y+=(Math.round(p.y)-p.y)*Math.min(1,dt*10);
+}
+function S(x,y,init){const k=x+','+y; if(!st.S[k]) st.S[k]=init; return st.S[k];}
+function flash(m){st.msg=m; st.msgT=2.5;}
+
+// ---------- game flow ----------
+function startLevel(){
+  st={t:TIMES[tIdx],served:0,lost:0,tickets:[],spawnT:1,plates:LEVELS[lvl].plates,dirty:0,wp:0,S:{},msg:'',msgT:0,ps:[]};
+  for(let i=0;i<nP;i++) st.ps.push({x:SPAWN[i][0],y:SPAWN[i][1],fx:0,fy:-1,hold:null,k:KEYS[i],inp:{}});
+}
+function spawnTicket(L){
+  if(st.tickets.length>=L.max) return;
+  const seats=[];
+  for(let x=0;x<12;x++) if(!st.tickets.some(t=>t.seat===x)) seats.push(x);
+  if(!seats.length) return;
+  st.tickets.push({
+    seat:seats[Math.floor(Math.random()*seats.length)],
+    dish:L.dishes[Math.floor(Math.random()*L.dishes.length)],
+    pat:L.pat,max:L.pat
+  });
+}
+function endLevel(){
+  const L=LEVELS[lvl];
+  const stars=st.served>=L.st[2]?3:st.served>=L.st[1]?2:1;
+  totalServed+=st.served;
+  results.push({name:L.name,served:st.served,stars});
+  scr='levelEnd'; endT=1.5; SFX.fan();
+}
+function playStep(dt){
+  const L=LEVELS[lvl];
+  st.t-=dt; st.msgT=Math.max(0,st.msgT-dt);
+  st.spawnT-=dt;
+  if(st.spawnT<=0){spawnTicket(L); st.spawnT=L.gap*(0.8+Math.random()*0.5);}
+  for(let i=st.tickets.length-1;i>=0;i--){
+    const tk=st.tickets[i]; tk.pat-=dt;
+    if(tk.pat<=0){st.tickets.splice(i,1); st.lost++; SFX.lost();}
+  }
+  for(const k in st.S){
+    const s=st.S[k];
+    if(s.kind==='P'&&s.cook){
+      s.ct+=dt;
+      if(s.ct>=s.need){s.dish=s.cook; s.cook=null; s.ings=[]; SFX.cook();}
+    }
+  }
+  for(const p of st.ps){
+    const k=p.k;
+    const u=down.has(k.u), d=down.has(k.d), l=down.has(k.l), r=down.has(k.r);
+    const rx=(r?1:0)-(l?1:0), ry=(d?1:0)-(u?1:0);
+    if(ry){p.fx=0; p.fy=ry;} else if(rx){p.fx=rx; p.fy=0;}
+    move(p,rx,ry,dt);
+    const edge=pressed.has(k.a), held=down.has(k.a);
+    if(edge||held) act(p,Math.floor(p.x+0.5)+p.fx,Math.floor(p.y+0.5)+p.fy,edge,held,dt);
+  }
+  if(st.t<=0){st.t=0; endLevel();}
+}
+function act(p,x,y,edge,held,dt){
+  if(x<0||y<0||x>11||y>7) return;
+  const ch=MAP[y][x], h=p.hold;
+  if(SRC[ch]){
+    if(edge&&!h){p.hold={k:'ing',id:SRC[ch]}; SFX.pick();}
+    return;
+  }
+  if(ch==='L'){
+    if(edge&&!h&&st.plates>0){st.plates--; p.hold={k:'plate',dish:null}; SFX.pick();}
+    return;
+  }
+  if(ch==='B'){
+    const s=S(x,y,{kind:'B',item:null,prog:0});
+    if(edge){
+      if(!s.item&&h&&h.k==='ing'&&h.id==='veg'){s.item='veg'; s.prog=0; p.hold=null; SFX.pick();}
+      else if(s.item==='chop'&&!h){p.hold={k:'ing',id:'chop'}; s.item=null; SFX.pick();}
+    }
+    if(held&&s.item==='veg'){
+      s.prog+=dt/1.4;
+      if(Math.random()<dt*5) SFX.chop();
+      if(s.prog>=1){s.item='chop'; s.prog=0; SFX.cook();}
+    }
+    return;
+  }
+  if(ch==='P'){
+    const s=S(x,y,{kind:'P',ings:[],cook:null,ct:0,need:0,dish:null});
+    if(s.dish){
+      if(edge&&h&&h.k==='plate'&&!h.dish){h.dish=s.dish; s.dish=null; SFX.pick();}
+      return;
+    }
+    if(s.cook||!edge) return;
+    if(h&&h.k==='ing'){
+      if(s.ings.length<2){
+        s.ings.push(h.id); p.hold=null; SFX.pick();
+        if(s.ings.length===2){
+          const rec=RECIPES[s.ings.slice().sort().join('+')];
+          if(rec){s.cook=rec.dish; s.need=rec.t; s.ct=0; SFX.cook();}
+        }
+      }
+    } else if(!h&&s.ings.length){
+      s.ings=[]; SFX.bad();
+    }
+    return;
+  }
+  if(ch==='T'){
+    const s=S(x,y,{kind:'T',item:null});
+    if(edge){
+      if(!s.item&&h){s.item=h; p.hold=null;}
+      else if(s.item&&!h){p.hold=s.item; s.item=null;}
+    }
+    return;
+  }
+  if(ch==='W'){
+    if(held&&!h&&st.dirty>0){
+      st.wp+=dt/1.6;
+      if(st.wp>=1){st.wp=0; st.dirty--; st.plates++; SFX.wash();}
+    }
+    return;
+  }
+  if(ch==='X'){
+    if(edge&&h&&h.k==='plate'&&h.dish){
+      const i=st.tickets.findIndex(t=>t.dish===h.dish);
+      if(i>=0){
+        st.tickets.splice(i,1); st.served++; st.dirty++; p.hold=null;
+        SFX.serve(); flash('Served with gratitude');
+      } else {
+        SFX.bad(); flash('No devotee is waiting for that dish yet');
+      }
+    }
+  }
+}
+
+// ---------- drawing helpers ----------
+function em(s,x,y,sz){
+  g.font=sz+'px "Apple Color Emoji","Segoe UI Emoji",sans-serif';
+  g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#000';
+  g.fillText(s,x,y);
+}
+function txt(s,x,y,sz,color,align,weight){
+  g.font=(weight||'600')+' '+sz+'px system-ui,sans-serif';
+  g.fillStyle=color||'#6b3a10'; g.textAlign=align||'left'; g.textBaseline='middle';
+  g.fillText(s,x,y);
+}
+function rr(x,y,w,h,r,fill,stroke){
+  g.beginPath();
+  if(g.roundRect) g.roundRect(x,y,w,h,r); else g.rect(x,y,w,h);
+  g.fillStyle=fill; g.fill();
+  if(stroke){g.strokeStyle=stroke; g.lineWidth=3; g.stroke();}
+}
+function drawItem(it,cx,cy,sz){
+  if(!it) return;
+  if(it.k==='plate') em(it.dish?DISH[it.dish]:'🍽️',cx,cy,sz);
+  else em(ING[it.id],cx,cy,sz);
+}
+function station(ch,x,y,px,py){
+  const cx=px+TS/2, cy=py+TS/2;
+  const box=(c,b)=>rr(px+4,py+4,TS-8,TS-8,10,c,b);
+  if(SRC[ch]){box('#d8f3dc','#52b788'); em(ING[SRC[ch]],cx,cy,32); return;}
+  if(ch==='L'){box('#e0e7ff','#7b8cde'); em('🍽️',cx,cy-4,30); txt('×'+st.plates,px+TS-8,py+TS-10,14,'#3a3f8f','right','700'); return;}
+  if(ch==='X'){box('#ffb3c1','#e5383b'); em('🛎️',cx,cy-4,30); txt('SERVE',cx,py+TS-10,10,'#7a0d1a','center','700'); return;}
+  if(ch==='W'){
+    box('#caf0f8','#0096c7'); em('🧼',cx,cy-4,30);
+    txt('dirty '+st.dirty,cx,py+TS-10,11,'#024a5e','center','700');
+    if(st.wp>0) rr(px+10,py+8,(TS-20)*st.wp,5,2,'#0096c7');
+    return;
+  }
+  if(ch==='B'){
+    const s=S(x,y,{kind:'B',item:null,prog:0});
+    box('#e9c46a','#b07d2b'); em('🔪',cx,cy-6,26);
+    if(s.item) em(ING[s.item],cx+16,cy+14,20);
+    if(s.item==='veg'){rr(px+8,py+TS-12,TS-16,6,3,'#ffffff'); rr(px+8,py+TS-12,(TS-16)*s.prog,6,3,'#52b788');}
+    return;
+  }
+  if(ch==='P'){
+    const s=S(x,y,{kind:'P',ings:[],cook:null,ct:0,need:0,dish:null});
+    box('#f4a261','#c1121f');
+    if(s.dish){em(DISH[s.dish],cx,cy,32);}
+    else {
+      em('🍲',cx,cy-4,30);
+      if(s.cook) rr(px+8,py+TS-12,(TS-16)*Math.min(1,s.ct/s.need),6,3,'#52b788');
+      s.ings.forEach((i,j)=>em(ING[i],px+18+j*22,py+14,16));
+    }
+    return;
+  }
+  if(ch==='T'){
+    const s=S(x,y,{kind:'T',item:null});
+    box('#d4a373','#7f5539');
+    drawItem(s.item,cx,cy,30);
+  }
+}
+function stars(n,cy,size){
+  [-80,0,80].forEach((dx,i)=>txt('★',W/2+dx,cy,size,i<n?'#f4b400':'#d9cbb0','center','800'));
+}
+
+// ---------- drawing screens ----------
+function drawPlay(){
+  const L=LEVELS[lvl];
+  g.fillStyle='#fff8ec'; g.fillRect(0,0,W,H);
+  rr(8,6,W-16,46,14,'#ffffffcc');
+  txt('Level '+(lvl+1)+' · '+L.name,22,29,20,'#8a4b12','left','700');
+  const sec=Math.ceil(st.t), mm=Math.floor(sec/60), ss=String(sec%60).padStart(2,'0');
+  txt('⏱ '+mm+':'+ss,W/2,29,22,st.t<20?'#d62828':'#6b3a10','center','700');
+  txt('Served '+st.served+'   Missed '+st.lost+'   Goal '+L.st[0]+' ★',W-22,29,17,'#6b3a10','right','600');
+
+  for(let y=0;y<8;y++) for(let x=0;x<12;x++){
+    const ch=MAP[y][x], px=OX+x*TS, py=OY+y*TS;
+    if(ch==='Z'){rr(px+3,py+3,TS-6,TS-6,12,'#f6bd60'); em('🙏',px+TS/2,py+TS/2,34); continue;}
+    rr(px+1,py+1,TS-2,TS-2,6,(x+y)%2?'#fff1d6':'#ffe7c2');
+    if(ch!=='.') station(ch,x,y,px,py);
+  }
+  for(const tk of st.tickets){
+    const x=OX+tk.seat*TS+4, y=60, w=TS-8, h=62;
+    rr(x,y,w,h,10,'#ffffff','#f4a261');
+    em(DISH[tk.dish],x+w/2,y+24,26);
+    const f=Math.max(0,tk.pat/tk.max);
+    rr(x+6,y+46,w-12,8,4,'#eeeeee');
+    rr(x+6,y+46,(w-12)*f,8,4,f>.5?'#52b788':f>.25?'#f9c74f':'#e63946');
+  }
+  for(let i=0;i<st.ps.length;i++){
+    const p=st.ps[i], cx=OX+(p.x+0.5)*TS, cy=OY+(p.y+0.5)*TS;
+    g.fillStyle='rgba(0,0,0,.15)'; g.beginPath(); g.ellipse(cx,cy+20,18,7,0,0,Math.PI*2); g.fill();
+    g.beginPath(); g.arc(cx,cy,22,0,Math.PI*2); g.fillStyle=KEYS[i].c; g.fill();
+    g.lineWidth=3; g.strokeStyle='#ffffff'; g.stroke();
+    txt(KEYS[i].n,cx,cy,13,'#3d2b1f','center','700');
+    g.beginPath(); g.arc(cx+p.fx*15,cy+p.fy*15,4,0,Math.PI*2); g.fillStyle='#3d2b1f'; g.fill();
+    if(p.hold){rr(cx-16,cy-54,32,30,8,'#ffffff','#cccccc'); drawItem(p.hold,cx,cy-39,22);}
+  }
+  if(st.msgT>0) txt(st.msg,W/2,H-14,16,'#8a4b12','center','700');
+  else txt('Hold the action key at the board or sink to chop or wash. The pot needs exactly two ingredients.',W/2,H-14,14,'#8a4b12','center','600');
+}
+function drawLevelEnd(){
+  g.fillStyle='rgba(255,248,236,.92)'; g.fillRect(0,0,W,H);
+  const r=results[results.length-1];
+  txt('Level '+(lvl+1)+' complete!',W/2,200,40,'#8a3b00','center','800');
+  txt('Devotees served: '+r.served,W/2,250,24,'#6b3a10','center','700');
+  stars(r.stars,320,60);
+  const msg=r.stars===3?'Wonderful seva. The hall is full of gratitude.':r.stars===2?'Well done. Every plate counted.':'Thank you for showing up and serving.';
+  txt(msg,W/2,380,20,'#6b3a10','center','600');
+  if(lvl<LEVELS.length-1) txt('Next up: '+LEVELS[lvl+1].name+' (bigger crowd)',W/2,420,18,'#8a4b12','center','700');
+  if(endT<=0) txt('Press an action key to continue',W/2,480,18,'#8a4b12','center','700');
+}
+function drawTitle(){
+  const gr=g.createLinearGradient(0,0,0,H);
+  gr.addColorStop(0,'#ffe8c2'); gr.addColorStop(1,'#ffd1a0');
+  g.fillStyle=gr; g.fillRect(0,0,W,H);
+  txt('Bhiksha Hall Rush',W/2,64,46,'#8a3b00','center','800');
+  txt('A co-op kitchen rush for festival night',W/2,102,18,'#8a4b12','center','600');
+  rr(60,126,W-120,330,18,'#fffaf0','#f4a261');
+  const lines=[
+    'How to play',
+    '🥕🍚🫘🥛💧  Grab vegetables or rice from the storage shelves.',
+    '🔪  Stand at the chopping board and HOLD action to chop.',
+    '🍲  Put exactly two ingredients in a pot: rice+water 🍚, chop+dal 🥣,',
+    '      chop+rice 🥘, or milk+rice 🍮. It cooks by itself.',
+    '🍽️  Take a clean plate, load the dish from the pot, and serve it',
+    '      at 🛎️ to the devotee whose ticket matches.',
+    '🧼  Used plates go to the sink. HOLD action there with empty hands.',
+    '🙏  Tickets fade as patience runs out. Score = devotees served.',
+    '⭐  Three levels, bigger crowds each time. Earn 1 to 3 stars per level.'
+  ];
+  lines.forEach((ln,i)=>txt(ln,84,152+i*28,i?15:20,i?'#5a3a1a':'#8a3b00','left',i?'600':'800'));
+  rr(60,474,W-120,126,18,'#fff3d6','#f4a261');
+  txt('Players: press 1, 2, 3 or 4   (now: '+nP+')',84,500,17,'#6b3a10','left','700');
+  txt('Timer: press X to change   (now: '+Math.round(TIMES[tIdx]/60)+' min)',84,528,17,'#6b3a10','left','700');
+  txt('P1 WASD + E   ·   P2 Arrows + Enter   ·   P3 IJKL + O   ·   P4 TFGH + Y',84,556,15,'#6b3a10','left','600');
+  txt('Press Enter or Space to start',W/2,584,20,'#8a3b00','center','800');
+}
+function drawEnd(){
+  g.fillStyle='#fff3dc'; g.fillRect(0,0,W,H);
+  txt('Seva complete',W/2,90,44,'#8a3b00','center','800');
+  txt('Devotees served across all levels: '+totalServed,W/2,146,24,'#6b3a10','center','700');
+  results.forEach((r,i)=>{
+    const y=220+i*64;
+    rr(W/2-260,y-26,520,52,14,'#fffaf0','#f4a261');
+    txt('Level '+(i+1)+': '+r.name,W/2-240,y,20,'#6b3a10','left','700');
+    txt(r.served+' served   '+'★'.repeat(r.stars)+'☆'.repeat(3-r.stars),W/2+240,y,20,'#e09f00','right','700');
+  });
+  ['Thank you, volunteers.',
+   'Every meal was cooked and served with care,',
+   'and every devotee was welcomed with respect.',
+   'Your seva made this festival night warm for all.'
+  ].forEach((m,i)=>txt(m,W/2,400+i*26,19,'#6b3a10','center','600'));
+  if(endT<=0) txt('Press Enter or Space to return to the title',W/2,560,18,'#8a4b12','center','700');
+}
+
+// ---------- main loop ----------
+function update(dt){
+  const anyAct=KEYS.some(k=>pressed.has(k.a))||pressed.has('space');
+  if(scr==='title'){
+    for(const n of ['1','2','3','4']) if(pressed.has(n)) nP=+n;
+    if(pressed.has('x')){tIdx=(tIdx+1)%TIMES.length; SFX.cook();}
+    if(pressed.has('enter')||pressed.has('space')){
+      lvl=0; totalServed=0; results=[];
+      startLevel(); scr='play'; SFX.pick();
+    }
+  } else if(scr==='play'){
+    playStep(dt);
+  } else if(scr==='levelEnd'){
+    endT-=dt;
+    if(endT<=0&&anyAct){
+      lvl++;
+      if(lvl>=LEVELS.length){scr='end'; endT=1.5;}
+      else {startLevel(); scr='play';}
+    }
+  } else if(scr==='end'){
+    endT-=dt;
+    if(endT<=0&&anyAct) scr='title';
+  }
+}
+function draw(){
+  g.clearRect(0,0,W,H);
+  if(scr==='title'){drawTitle(); return;}
+  if(scr==='end'){drawEnd(); return;}
+  drawPlay();
+  if(scr==='levelEnd') drawLevelEnd();
+}
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  update(dt);
+  draw();
+  pressed.clear();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

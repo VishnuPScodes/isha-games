@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mahashivratri: Awake Till Dawn</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#070314;color:#f3e9ff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse at 50% 0%,#2a1450,#070314 70%);overflow:auto}
+.screen.on{display:flex}
+.card{max-width:640px;width:100%;text-align:center}
+h1{font-size:clamp(28px,5vw,44px);margin:.2em 0;color:#ffd27a;text-shadow:0 0 18px #ff9a3c}
+p,li{line-height:1.5;color:#d9cdf0}
+.box{background:rgba(255,255,255,.05);border:1px solid rgba(255,210,122,.25);border-radius:14px;padding:16px;margin:14px 0;text-align:left}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:12px 0}
+button{background:linear-gradient(#ffb347,#ff7a18);color:#2a0d00;border:0;border-radius:10px;padding:12px 18px;font-weight:700;font-size:16px;cursor:pointer;box-shadow:0 0 16px rgba(255,150,60,.5)}
+button.alt{background:transparent;color:#ffd27a;border:1px solid #ffd27a;box-shadow:none}
+button.sel{background:#ffd27a;color:#2a0d00}
+a.back{color:#ffd27a;text-decoration:none;font-size:14px;display:inline-block;margin-bottom:10px}
+a.back:hover{text-decoration:underline}
+kbd{background:#1f1338;border:1px solid #5b4a8a;border-radius:5px;padding:1px 6px;font-family:inherit;color:#ffd27a}
+#game{position:fixed;inset:0;display:none}
+canvas{display:block;width:100%;height:100%}
+.msg{font-style:italic;color:#ffe3a3}
+</style>
+</head>
+<body>
+<div id="title" class="screen on"><div class="card">
+  <a class="back" href="../">← All games</a>
+  <h1>Mahashivratri: Awake Till Dawn</h1>
+  <p>A night of staying awake, together. Keep your awareness flame lit until the sky turns to dawn.</p>
+  <div class="box"><ul>
+    <li>Each player has a lane and an awareness flame at the bottom.</li>
+    <li>Hit your beat key as a glowing note crosses the hit ring to brighten your flame.</li>
+    <li>Distractions (📱 🥱 🍕 😴) drift into lanes. Pressing your key while one is on the ring dims your flame, so let them pass.</li>
+    <li>Missed beats dim your flame a little.</li>
+    <li>At sunrise, the brightest flame wins.</li>
+  </ul>
+  <p>Keys: P1 <kbd>A</kbd> · P2 <kbd>L</kbd> · P3 <kbd>V</kbd> · P4 <kbd>↑</kbd> · <kbd>Esc</kbd> ends the vigil early</p></div>
+  <div class="row">
+    <span>Players:</span>
+    <button class="alt sel" data-n="2">2</button>
+    <button class="alt" data-n="3">3</button>
+    <button class="alt" data-n="4">4</button>
+  </div>
+  <div class="row">
+    <button class="alt sel" data-dur="180">Full night (3 min)</button>
+    <button class="alt" data-dur="90">Quick night (90 s)</button>
+  </div>
+  <div class="row"><button id="start">Begin the vigil</button></div>
+</div></div>
+
+<div id="game"><canvas id="cv"></canvas></div>
+
+<div id="end" class="screen"><div class="card">
+  <a class="back" href="../">← All games</a>
+  <h1>Dawn has come</h1>
+  <div class="box" id="results"></div>
+  <p id="winner" style="color:#ffd27a;font-weight:700"></p>
+  <p class="msg">Mahashivratri is a night of wakefulness, reflection and gratitude. However long you kept your flame lit tonight, you showed up and stayed present. May the light you carry continue beyond this night.</p>
+  <div class="row"><button id="again">Play again</button><button class="alt" id="toTitle">Back to title</button></div>
+</div></div>
+
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const KEYS=['a','l','v','ArrowUp'], KEY_LABEL=['A','L','V','↑'];
+const DISTR=['📱','🥱','🍕','😴'];
+const COLORS=['#ffb347','#ff5fa2','#5fd4ff','#b8ff6b'];
+const GL=['#ffb347','#ff5fa2','#5fd4ff','#b8ff6b','#ffe066','#c78bff'];
+const FLASH_TXT={hit:'+ brighter',dim:'dimmed',miss:'missed'};
+const TRAVEL=2.2, WIN=0.14, BEAT=60/96;
+const GAIN=0.005, MISS=0.006, DIMMER=0.02;
+const sel={n:2,dur:180};
+let cfg={n:2,dur:180}, state='title', ac=null, master=null, noiseBuf=null;
+let t0=0, nextBeat=0, items=[], flames=[], flash=[], nextDist=[], ending=0, tm=0, stars=[];
+let W=0,H=0;
+const cv=$('cv'), g=cv.getContext('2d');
+
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const mix=(a,b,t)=>{const p=[1,3,5].map(i=>parseInt(a.substr(i,2),16)),q=[1,3,5].map(i=>parseInt(b.substr(i,2),16));return 'rgb('+p.map((v,i)=>Math.round(v+(q[i]-v)*t)).join(',')+')';};
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));
+  $('game').style.display=id==='game'?'block':'none';
+}
+function pick(attr,btn){document.querySelectorAll('['+attr+']').forEach(b=>b.classList.toggle('sel',b===btn));}
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{sel.n=+b.dataset.n;pick('data-n',b);});
+document.querySelectorAll('[data-dur]').forEach(b=>b.onclick=()=>{sel.dur=+b.dataset.dur;pick('data-dur',b);});
+$('start').onclick=startGame;
+$('again').onclick=startGame;
+$('toTitle').onclick=()=>show('title');
+
+function resize(){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth; H=window.innerHeight;
+  cv.width=W*dpr; cv.height=H*dpr;
+  g.setTransform(dpr,0,0,dpr,0,0);
+}
+window.addEventListener('resize',resize);
+resize();
+stars=Array.from({length:70},()=>({x:Math.random(),y:Math.random()*0.6,r:Math.random()*1.5+0.3,ph:Math.random()*6}));
+
+/* ---------- Audio (WebAudio drum / chant beat) ---------- */
+function tone(freq,start,dur,type,vol,endFreq){
+  const o=ac.createOscillator(), gn=ac.createGain();
+  o.type=type||'sine';
+  o.frequency.setValueAtTime(freq,start);
+  if(endFreq) o.frequency.exponentialRampToValueAtTime(endFreq,start+dur);
+  gn.gain.setValueAtTime(0.0001,start);
+  gn.gain.exponentialRampToValueAtTime(vol,start+0.01);
+  gn.gain.exponentialRampToValueAtTime(0.0001,start+dur);
+  o.connect(gn); gn.connect(master);
+  o.start(start); o.stop(start+dur+0.05);
+}
+function hat(start,vol){
+  const s=ac.createBufferSource(), f=ac.createBiquadFilter(), gn=ac.createGain();
+  s.buffer=noiseBuf; f.type='highpass'; f.frequency.value=7000;
+  gn.gain.setValueAtTime(vol,start);
+  gn.gain.exponentialRampToValueAtTime(0.0001,start+0.05);
+  s.connect(f); f.connect(gn); gn.connect(master);
+  s.start(start); s.stop(start+0.06);
+}
+function playBeat(b,T){
+  tone(120,T,0.3,'sine',0.9,38);                       // drum kick
+  if(b%2===1) hat(T,0.12);                             // offbeat shaker
+  if(b%4===2) tone(392,T,0.35,'triangle',0.06,300);    // chant-like hum
+  if(b%4===0){                                         // drone chord per bar
+    const roots=[110,98,130.8,87.3], r=roots[Math.floor(b/4)%4];
+    tone(r,T,BEAT*4,'sine',0.07);
+    tone(r*1.5,T,BEAT*4,'sine',0.04);
+  }
+  if(b%8===0) tone(1046,T,1.2,'sine',0.05);            // festival bell
+}
+
+/* ---------- Game ---------- */
+function startGame(){
+  if(!ac){
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    const d=new Float32Array(ac.sampleRate*0.3);
+    for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    noiseBuf=ac.createBuffer(1,d.length,ac.sampleRate);
+    noiseBuf.getChannelData(0).set(d);
+  }
+  if(ac.state==='suspended') ac.resume();
+  if(master) master.disconnect();
+  master=ac.createGain(); master.gain.value=0.6; master.connect(ac.destination);
+
+  cfg={n:sel.n,dur:sel.dur};
+  t0=ac.currentTime+0.6;
+  nextBeat=0; items=[]; flash=[]; ending=0;
+  flames=Array(cfg.n).fill(0.35);
+  nextDist=Array.from({length:cfg.n},()=>1.5+Math.random()*2);
+  state='play';
+  show('game');
+}
+
+function bump(l,d){flames[l]=clamp(flames[l]+d,0,1);}
+
+function press(l){
+  const gt=ac.currentTime-t0;
+  let best=null, bd=WIN;
+  for(const it of items){
+    if(it.done||it.lane!==l) continue;
+    const d=Math.abs(it.t-gt);
+    if(d<=bd){bd=d;best=it;}
+  }
+  if(!best) return;
+  best.done=true;
+  if(best.type==='n'){
+    bump(l,GAIN); flash[l]={t:performance.now(),k:'hit'};
+    tone(660,ac.currentTime,0.12,'triangle',0.15);
+  }else{
+    bump(l,-DIMMER); flash[l]={t:performance.now(),k:'dim'};
+    tone(170,ac.currentTime,0.25,'sawtooth',0.05,90);
+  }
+}
+
+function update(){
+  const gt=ac.currentTime-t0, dur=cfg.dur;
+  while(nextBeat*BEAT-TRAVEL<=gt && nextBeat*BEAT<=dur){
+    const b=nextBeat++;
+    playBeat(b,t0+b*BEAT);
+    for(let l=0;l<cfg.n;l++) if(Math.random()<0.75) items.push({lane:l,type:'n',t:b*BEAT,done:false});
+  }
+  if(gt<dur-TRAVEL){
+    for(let l=0;l<cfg.n;l++) if(gt>=nextDist[l]){
+      items.push({lane:l,type:'d',t:gt+TRAVEL,emoji:DISTR[Math.floor(Math.random()*DISTR.length)],done:false});
+      nextDist[l]=gt+3+Math.random()*4;
+    }
+  }
+  for(const it of items){
+    if(!it.done && gt>it.t+WIN){
+      it.done=true;
+      if(it.type==='n'){bump(it.lane,-MISS); flash[it.lane]={t:performance.now(),k:'miss'};}
+    }
+  }
+  items=items.filter(it=>gt<it.t+0.6);
+  if(gt>=dur && !ending) ending=performance.now();
+  if(ending && performance.now()-ending>3500){ finish(); return; }
+  draw(gt,clamp(gt/dur,0,1));
+}
+
+function finish(){
+  state='end';
+  if(master){master.disconnect(); master=null;}
+  show('end');
+  const order=flames.map((b,i)=>({i,b})).sort((a,b)=>b.b-a.b);
+  const top=order[0].b;
+  const winners=order.filter(o=>Math.abs(o.b-top)<0.001).map(o=>'P'+(o.i+1));
+  $('results').innerHTML=order.map(o=>
+    '<div style="display:flex;align-items:center;gap:10px;margin:8px 0">'+
+    '<span style="width:90px;color:'+COLORS[o.i]+'">Player '+(o.i+1)+'</span>'+
+    '<div style="flex:1;height:12px;background:#1f1338;border-radius:6px;overflow:hidden">'+
+    '<div style="width:'+Math.round(o.b*100)+'%;height:100%;background:linear-gradient(90deg,#ff7a18,#ffe08a)"></div></div>'+
+    '<span>'+Math.round(o.b*100)+'%</span></div>').join('');
+  $('winner').textContent = winners.length>1
+    ? 'Your flames shone equally bright at sunrise: '+winners.join(' & ')+'.'
+    : 'Brightest at sunrise: '+winners[0]+'.';
+}
+
+/* ---------- Drawing ---------- */
+function draw(gt,p){
+  const w=W,h=H,hit=h*0.66,base=h*0.88,dur=cfg.dur;
+  const sky=g.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,mix('#04010c','#ff9a6b',p));
+  sky.addColorStop(0.6,mix('#16093a','#ffd58a',p));
+  sky.addColorStop(1,mix('#0a0318','#fff0c8',p));
+  g.fillStyle=sky; g.fillRect(0,0,w,h);
+
+  g.fillStyle='#fff';
+  for(const s of stars){
+    g.globalAlpha=Math.max(0,(1-p)*(0.5+0.5*Math.sin(tm*2+s.ph)));
+    g.beginPath(); g.arc(s.x*w,s.y*h,s.r,0,7); g.fill();
+  }
+  g.globalAlpha=1;
+
+  // moon fades out, sun rises over the last stretch
+  if(p<0.85){
+    g.globalAlpha=1-p/0.85;
+    g.fillStyle='#fff4d6'; g.shadowBlur=40; g.shadowColor='#fff4d6';
+    g.beginPath(); g.arc(w*0.82,h*0.18,30,0,7); g.fill();
+    g.shadowBlur=0; g.globalAlpha=1;
+  }
+  const s=clamp((p-0.6)/0.4,0,1);
+  if(s>0){
+    const sx=w*0.5, sy=h*0.62+(1-s)*h*0.45;
+    const rg=g.createRadialGradient(sx,sy,10,sx,sy,Math.max(w,h)*0.5);
+    rg.addColorStop(0,'rgba(255,220,140,'+(0.6*s)+')'); rg.addColorStop(1,'rgba(255,160,80,0)');
+    g.fillStyle=rg; g.fillRect(0,0,w,h);
+    g.fillStyle='#ffd27a'; g.beginPath(); g.arc(sx,sy,60,0,7); g.fill();
+  }
+
+  // festival lights garland
+  for(let x=0,i=0;x<=w+20;x+=28,i++){
+    const y=16+Math.sin(x*0.012+tm*0.8)*6;
+    g.globalAlpha=0.55+0.45*Math.sin(tm*5+i*1.3);
+    g.fillStyle=GL[i%GL.length];
+    g.shadowBlur=10; g.shadowColor=g.fillStyle;
+    g.beginPath(); g.arc(x,y,4,0,7); g.fill();
+  }
+  g.shadowBlur=0; g.globalAlpha=1;
+
+  // ground silhouette
+  g.fillStyle='rgba(6,2,12,0.85)'; g.fillRect(0,h*0.92,w,h*0.08);
+
+  const lw=w/cfg.n;
+  for(let l=0;l<cfg.n;l++){
+    const cx=(l+0.5)*lw;
+    g.fillStyle='rgba(255,255,255,0.04)';
+    g.fillRect(cx-lw*0.42,0,lw*0.84,base-40);
+    const fl=flash[l];
+    const fa=fl?Math.max(0,1-(performance.now()-fl.t)/400):0;
+    g.strokeStyle=COLORS[l]; g.lineWidth=3; g.globalAlpha=0.5+fa*0.5;
+    g.beginPath(); g.arc(cx,hit,26+fa*8,0,7); g.stroke();
+    g.globalAlpha=1;
+    if(fa>0){
+      g.globalAlpha=fa; g.fillStyle=fl.k==='hit'?'#b8ff6b':'#ff8a8a';
+      g.font='bold 16px system-ui'; g.textAlign='center';
+      g.fillText(FLASH_TXT[fl.k],cx,hit-42); g.globalAlpha=1;
+    }
+    flame(cx,base,flames[l],tm);
+    g.fillStyle=COLORS[l]; g.font='600 14px system-ui'; g.textAlign='center';
+    g.fillText('P'+(l+1)+'  ·  '+KEY_LABEL[l],cx,h-14);
+  }
+
+  g.textAlign='center'; g.textBaseline='middle';
+  for(const it of items){
+    if(it.done) continue;
+    const y=hit-(it.t-gt)*(hit/TRAVEL);
+    if(y<-40||y>hit+60) continue;
+    const cx=(it.lane+0.5)*lw;
+    if(it.type==='n'){
+      g.shadowBlur=18; g.shadowColor=COLORS[it.lane];
+      g.fillStyle=COLORS[it.lane]; g.beginPath(); g.arc(cx,y,20,0,7); g.fill();
+      g.shadowBlur=0;
+      g.fillStyle='#120820'; g.font='bold 18px system-ui'; g.fillText(KEY_LABEL[it.lane],cx,y+1);
+    }else{
+      g.font='30px system-ui'; g.fillText(it.emoji,cx,y);
+    }
+  }
+  g.textBaseline='alphabetic';
+
+  g.textAlign='left'; g.fillStyle='#ffe3a3'; g.font='600 16px system-ui';
+  g.fillText('Time to sunrise  '+fmt(Math.max(0,dur-gt)),16,60);
+  g.textAlign='right'; g.fillText('Dawn '+Math.round(p*100)+'%',w-16,60);
+  g.textAlign='center'; g.font='italic 15px system-ui'; g.fillStyle='rgba(255,230,180,0.8)';
+  g.fillText('Stay awake, stay with the light  ·  Esc to end early',w/2,60);
+}
+
+function flame(x,y,b,t){
+  const s=0.5+b*0.9, fl=1+0.06*Math.sin(t*7+x);
+  g.save();
+  g.translate(x,y); g.scale(s*fl,s);
+  g.globalAlpha=0.3+0.7*b;
+  g.shadowBlur=10+b*50; g.shadowColor='hsla('+(30+b*25)+',100%,60%,'+(0.3+b*0.6)+')';
+  const gr=g.createLinearGradient(0,40,0,-60);
+  gr.addColorStop(0,'#ff4d1a'); gr.addColorStop(0.5,'#ffb13b'); gr.addColorStop(1,'#fff6c2');
+  g.fillStyle=gr;
+  g.beginPath(); g.moveTo(0,40);
+  g.bezierCurveTo(-34,30,-30,-10,0,-60);
+  g.bezierCurveTo(30,-10,34,30,0,40);
+  g.fill();
+  g.restore();
+}
+
+/* ---------- Input and loop ---------- */
+window.addEventListener('keydown',e=>{
+  if(state!=='play'||!ac) return;
+  if(e.key==='Escape'){ finish(); return; }
+  if(e.repeat) return;
+  const k=e.key.length===1?e.key.toLowerCase():e.key;
+  const l=KEYS.indexOf(k);
+  if(l<0||l>=cfg.n) return;
+  e.preventDefault();
+  press(l);
+});
+
+function loop(now){
+  tm=now/1000;
+  if(state==='play') update();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+show('title');
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neti Neti</title>
+<style>
+:root{--bg:#120e0a;--panel:#1d1711;--line:#3a2e22;--saf:#f0a03a;--saf2:#ffc766;--txt:#f3e9da;--mut:#a8977f;--red:#d0664a}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at top,#2a1d10,var(--bg) 60%);color:var(--txt);font-family:Georgia,"Times New Roman",serif}
+body{display:flex;justify-content:center;padding:16px}
+.back{position:fixed;top:12px;left:14px;color:var(--mut);text-decoration:none;font-size:14px}
+.back:hover{color:var(--saf)}
+main{width:100%;max-width:520px;padding-top:40px}
+h1{font-weight:normal;font-size:44px;margin:0;text-align:center;color:var(--saf2);letter-spacing:2px}
+h2{font-weight:normal;color:var(--saf);margin:0 0 10px;font-size:24px}
+.sub{text-align:center;color:var(--mut);font-style:italic;margin:6px 0 24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin:14px 0}
+p,li{line-height:1.5}
+ul{padding-left:20px;margin:0}
+button{font-family:inherit;font-size:18px;border:1px solid var(--saf);background:transparent;color:var(--saf2);padding:12px 18px;border-radius:10px;cursor:pointer;width:100%;margin-top:10px}
+button.pri{background:linear-gradient(#f5ad4a,#c97a1f);color:#1a1108;border-color:transparent;font-weight:bold}
+button.sec{border-color:var(--line);color:var(--txt)}
+button:disabled{opacity:.35;cursor:default}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.hide{display:none!important}
+.center{text-align:center}
+.muted{color:var(--mut)}
+.nm{width:100%;padding:11px;background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:8px;font:inherit;font-size:17px;margin-bottom:8px}
+select{background:var(--bg);color:var(--txt);border:1px solid var(--line);padding:6px;font:inherit;margin-left:8px;border-radius:6px}
+label{display:block;margin-top:12px}
+.hold{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;text-align:center;padding:36px 10px;background:#2a1f14}
+.big{font-size:40px;color:var(--saf2);min-height:56px;line-height:56px}
+.timer{font-size:40px;text-align:center;color:var(--saf2);margin-top:4px}
+.timer.low{color:var(--red)}
+.stat{display:flex;justify-content:space-around;text-align:center;margin:14px 0}
+.stat b{display:block;font-size:34px;color:var(--saf2);font-weight:normal}
+.stat span{color:var(--mut);font-size:13px;text-transform:uppercase;letter-spacing:1px}
+table{width:100%;border-collapse:collapse}
+td{padding:9px 4px;border-bottom:1px solid var(--line)}
+td.n{text-align:right;color:var(--saf2);font-size:20px}
+</style>
+</head>
+<body>
+<a class="back" href="../">&larr; All games</a>
+<main>
+
+<section id="home">
+  <h1>Neti Neti</h1>
+  <p class="sub">"Not this, not this." A game of guessing by elimination.</p>
+  <div class="card">
+    <h2>How to play</h2>
+    <ul>
+      <li>3 to 8 players share one device. Pass it around.</li>
+      <li>Each round one player is the clue-giver. They press and hold the box to see a secret word, then let go.</li>
+      <li>Everyone else asks yes/no questions aloud. The clue-giver taps <b>Neti</b> (not this) or <b>Iti</b> (this) for each one.</li>
+      <li>When someone names the word, tap <b>Guessed!</b> and pick who got it. Fewer questions earn more points for the guesser and the clue-giver.</li>
+      <li>You have 90 seconds per round. The clue-giver rotates each round, and the leaderboard closes the game.</li>
+    </ul>
+  </div>
+  <button class="pri" id="toSetup">Begin</button>
+</section>
+
+<section id="setup" class="hide">
+  <div class="card">
+    <h2>The gathering</h2>
+    <p class="muted" style="margin-top:0">Names of 3 to 8 players. First three are required.</p>
+    <div id="names"></div>
+    <button class="sec" id="addP">+ Add a player</button>
+    <label><input type="checkbox" id="kul"> Kul team mode (two teams)</label>
+    <label>Rounds
+      <select id="rounds"><option value="3">3</option><option value="5" selected>5</option><option value="8">8</option></select>
+    </label>
+    <p id="setErr" style="color:var(--red);min-height:22px;margin:8px 0 0"></p>
+  </div>
+  <button class="pri" id="startGame">Begin the game</button>
+  <button class="sec" id="backHome">Back</button>
+</section>
+
+<section id="reveal" class="hide">
+  <p id="roundInfo" class="center muted"></p>
+  <p id="lastMsg" class="center" style="color:var(--saf2);min-height:24px"></p>
+  <div class="center">
+    <p style="margin:0">Pass the device to</p>
+    <h2 id="cgName" style="font-size:36px;margin:6px 0 10px"></h2>
+  </div>
+  <div class="card hold" id="holdBtn">
+    <div class="muted" style="font-size:14px">Press and hold. Keep it hidden from the others.</div>
+    <div id="secret" class="big" style="margin-top:14px">&bull; &bull; &bull;</div>
+  </div>
+  <button class="pri" id="readyBtn" disabled>Got it, start the round</button>
+</section>
+
+<section id="play" class="hide">
+  <p id="roundLbl" class="center muted" style="margin:0"></p>
+  <div id="timer" class="timer">1:30</div>
+  <div class="stat">
+    <div><b id="qCount">0</b><span>Questions</span></div>
+    <div><b id="netiCount">0</b><span>Neti</span></div>
+    <div><b id="itiCount">0</b><span>Iti</span></div>
+  </div>
+  <div class="row">
+    <button class="sec" id="neti">Neti &middot; not this</button>
+    <button class="sec" id="iti">Iti &middot; this</button>
+  </div>
+  <button class="pri" id="guessedBtn">Guessed!</button>
+  <button class="sec" id="timeUp">Time's up, nobody got it</button>
+  <p id="ctx" class="center muted"></p>
+</section>
+
+<section id="guess" class="hide">
+  <h2>Who guessed it?</h2>
+  <p id="guessInfo" class="muted"></p>
+  <div id="guessers"></div>
+  <button class="sec" id="noGuess">Nobody, back to the round</button>
+</section>
+
+<section id="end" class="hide">
+  <h1 style="font-size:36px">Leaderboard</h1>
+  <div class="card" id="board"></div>
+  <p id="finalMsg" class="center muted"></p>
+  <button class="pri" id="again">Rematch with the same players</button>
+  <button class="sec" id="newGame">New game</button>
+</section>
+
+</main>
+<script>
+const WORDS=["Adiyogi","Nandi","prana","Dhyanalinga","banyan tree","mridangam","Kailash","Velliangiri","rudraksha","Linga Bhairavi","kolam","Shiva","yantra","mantra","lotus","Ganga","Himalaya","ashram","mudra","sadhana","Theerthakund"];
+const TEAMS=["Kul Saffron","Kul Lotus"];
+const SECS=90;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const S={players:[],kul:false,total:5,round:0,cg:0,deck:[],word:"",q:0,neti:0,iti:0,left:SECS,timer:null,msg:"",seen:false};
+let shown=3;
+
+function show(id){document.querySelectorAll("main>section").forEach(s=>s.classList.toggle("hide",s.id!==id));}
+
+$("names").innerHTML=[...Array(8)].map((_,i)=>`<input class="nm${i>=3?" hide":""}" maxlength="16" placeholder="Player ${i+1}${i<3?" *":""}">`).join("");
+$("toSetup").onclick=()=>show("setup");
+$("backHome").onclick=()=>show("home");
+$("addP").onclick=()=>{
+  if(shown<8){document.querySelectorAll(".nm")[shown].classList.remove("hide");shown++;}
+  if(shown===8)$("addP").classList.add("hide");
+};
+$("startGame").onclick=()=>{
+  const names=[...document.querySelectorAll(".nm")].slice(0,shown).map(i=>i.value.trim());
+  if(names.some(n=>!n)){$("setErr").textContent="Please name every player shown.";return;}
+  $("setErr").textContent="";
+  S.players=names.map((n,i)=>({name:n,score:0,team:i%2}));
+  S.kul=$("kul").checked;
+  S.total=+$("rounds").value;
+  S.round=0;S.deck=[];S.msg="";
+  nextReveal();
+};
+
+function draw(){
+  if(!S.deck.length)S.deck=WORDS.slice().sort(()=>Math.random()-0.5);
+  return S.deck.pop();
+}
+function nextReveal(){
+  S.cg=S.round%S.players.length;
+  S.word=draw();
+  S.seen=false;
+  $("cgName").textContent=S.players[S.cg].name;
+  $("roundInfo").textContent=`Round ${S.round+1} of ${S.total}`;
+  $("roundLbl").textContent=`Round ${S.round+1} of ${S.total}`;
+  $("lastMsg").textContent=S.msg;
+  $("secret").innerHTML="&bull; &bull; &bull;";
+  $("readyBtn").disabled=true;
+  show("reveal");
+}
+
+const hold=$("holdBtn");
+hold.oncontextmenu=e=>e.preventDefault();
+hold.onpointerdown=e=>{
+  e.preventDefault();
+  S.seen=true;
+  $("readyBtn").disabled=false;
+  $("secret").textContent=S.word;
+};
+const hide=()=>{$("secret").innerHTML="&bull; &bull; &bull;";};
+hold.onpointerup=hide;
+hold.onpointerleave=hide;
+hold.onpointercancel=hide;
+
+$("readyBtn").onclick=()=>{
+  if(!S.seen)return;
+  S.q=0;S.neti=0;S.iti=0;S.left=SECS;
+  updateStats();
+  $("ctx").textContent=`Clue-giver: ${S.players[S.cg].name}${S.kul?" · "+TEAMS[S.players[S.cg].team]:""}`;
+  show("play");
+  startTimer();
+};
+
+function updateStats(){
+  $("qCount").textContent=S.q;
+  $("netiCount").textContent=S.neti;
+  $("itiCount").textContent=S.iti;
+}
+$("neti").onclick=()=>{S.q++;S.neti++;updateStats();};
+$("iti").onclick=()=>{S.q++;S.iti++;updateStats();};
+
+function startTimer(){
+  stopTimer();
+  drawTimer();
+  S.timer=setInterval(()=>{
+    S.left--;
+    drawTimer();
+    if(S.left<=0)timeUp();
+  },1000);
+}
+function stopTimer(){clearInterval(S.timer);S.timer=null;}
+function drawTimer(){
+  const t=$("timer");
+  t.textContent=`${Math.max(0,Math.floor(S.left/60))}:${String(Math.max(0,S.left%60)).padStart(2,"0")}`;
+  t.classList.toggle("low",S.left<=15);
+}
+
+$("guessedBtn").onclick=()=>{
+  stopTimer();
+  const others=S.players.map((_,i)=>i).filter(i=>i!==S.cg);
+  $("guessInfo").textContent=`Solved in ${S.q} question${S.q===1?"":"s"}. Who said the word?`;
+  $("guessers").innerHTML=others.map(i=>`<button class="sec" data-i="${i}">${esc(S.players[i].name)}</button>`).join("");
+  show("guess");
+};
+$("guessers").onclick=e=>{
+  const b=e.target.closest("button[data-i]");
+  if(b)award(+b.dataset.i);
+};
+$("noGuess").onclick=()=>{show("play");startTimer();};
+
+function award(g){
+  const gp=Math.max(5,30-2*S.q);
+  const cp=Math.max(3,15-S.q);
+  S.players[g].score+=gp;
+  S.players[S.cg].score+=cp;
+  S.msg=`${S.players[g].name} got "${S.word}" in ${S.q} question${S.q===1?"":"s"}: +${gp} to ${S.players[g].name}, +${cp} to ${S.players[S.cg].name}.`;
+  endRound();
+}
+function timeUp(){
+  stopTimer();
+  S.msg=`Time's up! The word was "${S.word}". No points this round.`;
+  endRound();
+}
+$("timeUp").onclick=timeUp;
+
+function endRound(){
+  S.round++;
+  if(S.round>=S.total)return finish();
+  nextReveal();
+}
+
+function finish(){
+  stopTimer();
+  const rows=S.players.map((p,i)=>({...p,i})).sort((a,b)=>b.score-a.score);
+  let html=`<table>${rows.map((p,k)=>`<tr><td>${k+1}. ${esc(p.name)}${S.kul?` <span class="muted">(${TEAMS[p.team]})</span>`:""}</td><td class="n">${p.score}</td></tr>`).join("")}</table>`;
+  if(S.kul){
+    const t=[0,0];
+    S.players.forEach(p=>t[p.team]+=p.score);
+    const win=t[0]>t[1]?TEAMS[0]:t[1]>t[0]?TEAMS[1]:"A tie";
+    html+=`<h2 style="margin-top:22px">Team scores</h2><table>${TEAMS.map((n,k)=>`<tr><td>${n}</td><td class="n">${t[k]}</td></tr>`).join("")}</table><p class="center" style="color:var(--saf2)">${win === "A tie" ? "A tie!" : win + " wins!"}</p>`;
+  }
+  $("board").innerHTML=html;
+  $("finalMsg").textContent=`${rows[0].name} leads the seekers. ${S.msg}`;
+  show("end");
+}
+$("again").onclick=()=>{
+  S.players.forEach(p=>p.score=0);
+  S.round=0;S.msg="";
+  nextReveal();
+};
+$("newGame").onclick=()=>show("home");
+
+show("home");
+</script>
+</body>
+</html>

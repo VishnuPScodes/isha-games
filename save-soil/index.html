@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Save Soil: Kul Farms</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(#8fd8ff 0%,#e9ffd1 55%,#9fdc6e 100%);min-height:100vh;color:#2b2b1e}
+.screen{display:none;max-width:980px;margin:0 auto;padding:20px}
+.screen.on{display:block}
+h1{font-size:2.4rem;margin:.2em 0;color:#2f6b1f;text-shadow:2px 2px #fff;text-align:center}
+h2{color:#7a4a1c;margin:.3em 0}
+.card{background:#fffbe9;border:3px solid #7a4a1c;border-radius:16px;padding:18px;box-shadow:0 5px 0 #7a4a1c;margin-bottom:16px}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:10px 16px;background:#5cb83a;color:#fff;cursor:pointer;box-shadow:0 4px 0 #3a7d22;margin:4px}
+button:active{transform:translateY(3px);box-shadow:none}
+button:disabled{background:#bbb;box-shadow:none;cursor:not-allowed}
+button.sel{background:#f2a10c;box-shadow:0 4px 0 #a86d00}
+button.alt{background:#c8842d;box-shadow:0 4px 0 #7a4a1c}
+a.back{color:#2f6b1f;font-weight:700;display:inline-block;margin-top:10px}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.col{flex:1;min-width:280px}
+.grid{display:grid;grid-template-columns:repeat(5,68px);gap:6px;background:#8b5e34;padding:8px;border-radius:14px;width:max-content}
+.tile{width:68px;height:68px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;border:2px solid rgba(0,0,0,.25);user-select:none}
+.tile:hover{outline:3px solid #ffd447}
+.tile .ic{font-size:20px;line-height:1.1;min-height:22px}
+.tile .om{font-weight:800;color:#fff;text-shadow:0 1px 3px #000;font-size:13px}
+.pill{display:inline-block;background:#fff;border-radius:99px;padding:5px 12px;margin:3px;border:2px solid #7a4a1c;font-weight:700}
+.big{font-size:1.15rem}
+.sun{font-size:2.6rem;text-align:center;letter-spacing:6px}
+.msg{font-weight:700;color:#7a4a1c;min-height:1.4em;margin:8px 0}
+.note{background:#e6f7d6;border-radius:10px;padding:10px;margin-top:10px}
+.fact{font-style:italic;background:#fff3c4;border-radius:10px;padding:12px;margin-top:10px}
+ul{line-height:1.7}
+input{font:inherit;padding:6px 8px;border-radius:8px;border:2px solid #7a4a1c;width:180px;margin:4px}
+.center{text-align:center}
+.saveMsg{font-size:1.2rem;line-height:1.6;background:#eaf8dc;border:3px dashed #3a7d22;border-radius:14px;padding:16px;margin-top:12px}
+</style>
+</head>
+<body>
+
+<!-- Title and how to play -->
+<section id="s-title" class="screen on">
+  <div class="sun">🌞 🚜 🌻</div>
+  <h1>Save Soil: Kul Farms</h1>
+  <div class="card">
+    <h2>How to play</h2>
+    <ul>
+      <li>2 to 4 farmers, one shared screen. Pass the device when prompted.</li>
+      <li>Each farmer owns a 5x5 patch of cracked, barren land.</li>
+      <li>6 rounds. On your turn, spend up to 3 actions on tiles of your patch.</li>
+      <li><b>Plant tree</b> (+1 soil), <b>Add mulch</b> (+2 soil, shields from drought), <b>Cover crops</b> (+1 soil, holds soil in heavy rain), <b>Compost</b> (+2 soil).</li>
+      <li><b>Chemical fertilizer</b>: +3 harvest now, but the soil loses 1 each round for 2 rounds.</li>
+      <li>Soil color goes from grey (depleted) to deep brown-green (rich, living soil).</li>
+      <li>Each round brings a drought, heavy rain or pests. Healthy soil resists.</li>
+      <li><b>Score</b> = total soil health + harvest. Highest score wins.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Who is farming?</h2>
+    <div id="counts"></div>
+    <div id="names"></div>
+    <div class="center"><button id="startBtn">Start farming</button></div>
+  </div>
+  <div class="center"><a class="back" href="../">← All games</a></div>
+</section>
+
+<!-- Pass the device -->
+<section id="s-pass" class="screen">
+  <div class="card center">
+    <h1 id="passName">Farmer</h1>
+    <p class="big">Pass the device to the next farmer. Others, please look away.</p>
+    <button id="passBtn">Ready, show my patch</button>
+  </div>
+</section>
+
+<!-- Round intro with event and soil fact -->
+<section id="s-round" class="screen">
+  <div class="card">
+    <h1 id="evTitle">Round</h1>
+    <p class="big" id="evText"></p>
+    <div class="fact" id="fact"></div>
+    <div class="center"><button id="roundBtn">Begin round</button></div>
+  </div>
+</section>
+
+<!-- Main game -->
+<section id="s-game" class="screen">
+  <div class="row">
+    <div class="col">
+      <div class="card">
+        <h2 id="gWho">Patch</h2>
+        <div class="grid" id="grid"></div>
+        <div class="msg" id="gMsg"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card">
+        <h2 id="gRound">Round</h2>
+        <div class="big" id="gLeft"></div>
+        <h2>Actions</h2>
+        <div id="actions"></div>
+        <p id="gDesc"></p>
+        <button id="endTurn" class="alt">End turn</button>
+      </div>
+      <div class="card">
+        <h2>Farmers</h2>
+        <div id="board"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- End screen -->
+<section id="s-end" class="screen">
+  <div class="card center">
+    <h1>Save Soil</h1>
+    <h2 id="winner"></h2>
+    <div id="scores"></div>
+    <div class="saveMsg">
+      Healthy soil feeds families, holds water through droughts and stores carbon for our planet.
+      Every tree, mulch layer and handful of compost helps keep our land alive for the next generation.
+      <br><b>Save Soil.</b>
+    </div>
+    <button id="againBtn">Play again</button>
+  </div>
+  <div class="center"><a class="back" href="../">← All games</a></div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const TOTAL_ROUNDS = 6, PER_TURN = 3;
+const ACTIONS = [
+  {k:'tree', icon:'🌳', name:'Plant tree', desc:'+1 soil. Trees on soil of 3 or more add +2 harvest each round.'},
+  {k:'mulch', icon:'🍂', name:'Add mulch', desc:'+2 soil. Once per tile. Shields it from drought.'},
+  {k:'cover', icon:'🌿', name:'Cover crops', desc:'+1 soil. Once per tile. Holds soil in place during heavy rain.'},
+  {k:'compost', icon:'♻️', name:'Compost', desc:'+2 soil (soil stops at 10).'},
+  {k:'chem', icon:'⚗️', name:'Chemical fertilizer', desc:'+3 harvest now. Soil loses 1 each round for 2 rounds.'}
+];
+const EVENTS = {
+  drought(p){ p.grid.forEach(t => { if (!t.mulch && t.om > 0) t.om--; }); },
+  rain(p){ p.grid.forEach(t => { if (!t.cover && t.om > 0) t.om--; }); },
+  pests(p){ p.grid.forEach(t => { if (t.tree && t.om < 4) t.tree = false; }); }
+};
+const EVENT_INFO = {
+  drought:{name:'Drought', text:'Hot, dry winds! Bare tiles without mulch lost soil.'},
+  rain:{name:'Heavy rain', text:'Heavy rain washed soil away from tiles without cover crops.'},
+  pests:{name:'Pests', text:'Pests attacked young trees on weak soil. Soil of 4 or more resists.'}
+};
+const FACTS = [
+  'A single teaspoon of healthy soil can hold more living organisms than there are people on Earth.',
+  'Soil holds more carbon than the atmosphere and all living plants combined. Healthy soil helps keep carbon out of the air.',
+  'Mulch keeps moisture in, cools the ground and slowly feeds the soil as it breaks down.',
+  'Cover crops keep roots in the ground, so heavy rain carries away less topsoil.',
+  'Soil rich in organic matter holds much more water, helping crops get through dry spells.',
+  'Earthworms and fungi build soil structure. Their tunnels let air and water move through.',
+  'The FAO estimates that about a third of the world\'s soil is already degraded. Healthy soil is precious and slow to rebuild.',
+  'Topsoil forms very slowly. It can take hundreds of years to build just a few centimetres of it.'
+];
+
+let S = { players:[], round:0, turn:0, left:0, sel:null, msg:'', note:'', facts:[] };
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function newPlayer(name) {
+  return { name, harvest:0,
+    grid: Array.from({length:25}, () => ({om:0, tree:false, mulch:false, cover:false, chem:0})) };
+}
+function soilOf(p) { return p.grid.reduce((s, t) => s + t.om, 0); }
+function soilColor(om) {
+  const c0 = [150,150,150], c1 = [150,110,60], c2 = [46,78,26];
+  const t = om / 10;
+  const [a, b, k] = t <= 0.5 ? [c0, c1, t * 2] : [c1, c2, (t - 0.5) * 2];
+  return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',') + ')';
+}
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
+  $(id).classList.add('on');
+}
+
+// Setup
+let count = 2;
+function markCount() {
+  [...$('counts').children].forEach(b => b.classList.toggle('sel', +b.dataset.k === count));
+}
+function drawNames() {
+  const box = $('names');
+  const old = [...box.querySelectorAll('input')].map(x => x.value);
+  box.innerHTML = '';
+  for (let i = 0; i < count; i++) {
+    const inp = document.createElement('input');
+    inp.id = 'nm' + i; inp.maxLength = 16; inp.placeholder = 'Farmer ' + (i + 1);
+    inp.value = old[i] || '';
+    box.appendChild(inp);
+  }
+}
+function buildSetup() {
+  for (let k = 2; k <= 4; k++) {
+    const b = el('button', null, k + ' farmers');
+    b.dataset.k = k;
+    b.onclick = () => { count = k; markCount(); drawNames(); };
+    $('counts').appendChild(b);
+  }
+  markCount(); drawNames();
+}
+
+// Actions
+function buildActions() {
+  ACTIONS.forEach(a => {
+    const b = el('button', null, a.icon + ' ' + a.name);
+    b.dataset.k = a.k;
+    b.onclick = () => pickAct(a.k);
+    $('actions').appendChild(b);
+  });
+}
+function pickAct(k) { S.sel = k; S.msg = ''; syncActs(); render(); }
+function syncActs() {
+  const a = ACTIONS.find(x => x.k === S.sel);
+  [...$('actions').children].forEach(b => b.classList.toggle('sel', !!a && b.dataset.k === a.k));
+  $('gDesc').textContent = a ? a.name + ': ' + a.desc : 'Choose an action above, then tap a tile.';
+}
+function doAction(p, t, a) {
+  switch (a) {
+    case 'tree':
+      if (t.tree) return 'That tile already has a tree.';
+      t.tree = true; t.om = Math.min(10, t.om + 1); break;
+    case 'mulch':
+      if (t.mulch) return 'This tile is already mulched.';
+      t.mulch = true; t.om = Math.min(10, t.om + 2); break;
+    case 'cover':
+      if (t.cover) return 'Cover crops are already growing here.';
+      t.cover = true; t.om = Math.min(10, t.om + 1); break;
+    case 'compost':
+      if (t.om >= 10) return 'This soil is already rich.';
+      t.om = Math.min(10, t.om + 2); break;
+    case 'chem':
+      if (t.chem > 0) return 'The fertilizer is still working on this tile.';
+      t.chem = 2; p.harvest += 3; break;
+  }
+  return null;
+}
+
+// Flow
+function startGame() {
+  S.players = [];
+  for (let i = 0; i < count; i++) {
+    const v = ((document.getElementById('nm' + i) || {}).value || '').trim();
+    S.players.push(newPlayer(v || 'Farmer ' + (i + 1)));
+  }
+  S.round = 0; S.turn = 0; S.note = ''; S.msg = '';
+  S.facts = FACTS.slice().sort(() => Math.random() - 0.5);
+  beginRound();
+}
+function beginRound() {
+  S.round++;
+  const keys = Object.keys(EVENTS);
+  const k = keys[Math.floor(Math.random() * keys.length)];
+  let soilBefore = 0, treesBefore = 0;
+  S.players.forEach(p => p.grid.forEach(t => { soilBefore += t.om; if (t.tree) treesBefore++; }));
+  S.players.forEach(p => EVENTS[k](p));
+  let soilAfter = 0, treesAfter = 0;
+  S.players.forEach(p => p.grid.forEach(t => { soilAfter += t.om; if (t.tree) treesAfter++; }));
+  $('evTitle').textContent = 'Round ' + S.round + ' of ' + TOTAL_ROUNDS + ': ' + EVENT_INFO[k].name;
+  $('evText').textContent = (S.note ? S.note + ' ' : '') + EVENT_INFO[k].text +
+    ' Soil lost across all patches: ' + (soilBefore - soilAfter) + '. Trees lost: ' + (treesBefore - treesAfter) + '.';
+  $('fact').textContent = 'Soil fact: ' + S.facts[(S.round - 1) % S.facts.length];
+  show('s-round');
+}
+function startTurn(i) {
+  S.turn = i; S.left = PER_TURN; S.sel = null; S.msg = '';
+  syncActs();
+  $('passName').textContent = S.players[i].name;
+  show('s-pass');
+}
+function render() {
+  const p = S.players[S.turn];
+  $('gRound').textContent = 'Round ' + S.round + ' of ' + TOTAL_ROUNDS;
+  $('gWho').textContent = p.name + "'s patch";
+  $('gLeft').textContent = 'Actions left this turn: ' + S.left;
+  $('gMsg').textContent = S.msg || 'Pick an action, then tap a tile on your patch.';
+  const g = $('grid');
+  g.innerHTML = '';
+  p.grid.forEach((t, i) => {
+    const d = el('div', 'tile');
+    const base = soilColor(t.om);
+    const cracks = 'repeating-linear-gradient(45deg,transparent 0 6px,rgba(0,0,0,.2) 6px 7px)';
+    d.style.background = (t.om === 0 && !t.tree) ? cracks + ', ' + base : base;
+    let icon = t.tree ? '🌳' : (t.cover ? '🌿' : (t.mulch ? '🍂' : ''));
+    if (t.chem > 0) icon += '⚗️';
+    d.appendChild(el('span', 'ic', icon));
+    d.appendChild(el('span', 'om', 'soil ' + t.om));
+    d.onclick = () => tap(i);
+    g.appendChild(d);
+  });
+  const board = $('board');
+  board.innerHTML = '';
+  S.players.forEach(q => board.appendChild(el('div', 'pill',
+    q.name + ': soil ' + soilOf(q) + ' · harvest ' + q.harvest)));
+}
+function tap(i) {
+  if (!S.sel) { S.msg = 'Choose an action first.'; return render(); }
+  const p = S.players[S.turn];
+  const err = doAction(p, p.grid[i], S.sel);
+  if (err) { S.msg = err; return render(); }
+  S.left--;
+  S.msg = ACTIONS.find(x => x.k === S.sel).name + ' done!';
+  if (S.left === 0) return endTurn();
+  render();
+}
+function endTurn() {
+  if (S.turn + 1 < S.players.length) return startTurn(S.turn + 1);
+  endRound();
+}
+function endRound() {
+  const before = S.players.reduce((s, p) => s + p.harvest, 0);
+  S.players.forEach(p => p.grid.forEach(t => {
+    if (t.chem > 0) { t.om = Math.max(0, t.om - 1); t.chem--; }
+    if (t.om >= 3) p.harvest += t.tree ? 2 : 1;
+  }));
+  const gained = S.players.reduce((s, p) => s + p.harvest, 0) - before;
+  S.note = 'Harvest gathered this round: +' + gained + '.';
+  if (S.round >= TOTAL_ROUNDS) return showEnd();
+  beginRound();
+}
+function showEnd() {
+  const rows = S.players.map(p => ({ p, soil: soilOf(p), total: soilOf(p) + p.harvest }));
+  rows.sort((a, b) => b.total - a.total);
+  const top = rows[0].total;
+  const winners = rows.filter(r => r.total === top).map(r => r.p.name);
+  $('winner').textContent = winners.length === 1
+    ? '🏆 Winner: ' + winners[0] + ' with ' + top + ' points!'
+    : '🏆 Tie: ' + winners.join(' & ') + ' with ' + top + ' points!';
+  const sc = $('scores');
+  sc.innerHTML = '';
+  rows.forEach(r => sc.appendChild(el('div', 'pill big',
+    r.p.name + ': soil ' + r.soil + ' + harvest ' + r.p.harvest + ' = ' + r.total)));
+  show('s-end');
+}
+
+// Wire up
+buildSetup();
+buildActions();
+$('startBtn').onclick = startGame;
+$('passBtn').onclick = () => { show('s-game'); render(); };
+$('roundBtn').onclick = () => startTurn(0);
+$('endTurn').onclick = () => endTurn();
+$('againBtn').onclick = () => show('s-title');
+</script>
+</body>
+</html>

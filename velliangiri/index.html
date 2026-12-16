@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Velliangiri Ascent</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#2b2018;color:#3a2a1f;font-family:Georgia,"Times New Roman",serif;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.back{position:absolute;top:12px;left:16px;color:#f4ead8;text-decoration:none;font-size:15px;opacity:.85}
+.back:hover{opacity:1;text-decoration:underline}
+#wrap{position:relative;width:min(960px,96vw)}
+canvas{display:block;width:100%;height:auto;border-radius:10px;background:#f4ead8}
+.panel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:88%;max-height:98%;overflow:auto;background:rgba(246,237,220,.97);border-radius:14px;padding:18px 26px;box-shadow:0 8px 30px rgba(0,0,0,.35);text-align:center}
+.hidden{display:none}
+h1{margin:0 0 2px;font-size:clamp(26px,4vw,36px);color:#7a3d22;letter-spacing:.5px}
+.sub{font-style:italic;margin:0 0 10px;color:#6b5240}
+ol.how{text-align:left;font-size:15px;line-height:1.5;margin:0 0 10px;padding-left:20px}
+table{margin:0 auto 10px;border-collapse:collapse;font-size:14px}
+td,th{padding:3px 12px;border-bottom:1px solid #d8c7a8}
+th{color:#7a3d22}
+.k{display:inline-block;min-width:26px;padding:1px 6px;border-radius:4px;background:#3a2a1f;color:#f4ead8;font-family:monospace;text-align:center}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+button{font:inherit;padding:8px 16px;border-radius:8px;border:2px solid #b5583a;background:#fff8ea;color:#7a3d22;cursor:pointer}
+button.on,button:hover{background:#b5583a;color:#fff8ea}
+button.go{font-size:18px;padding:10px 26px;background:#7a3d22;border-color:#7a3d22;color:#fff8ea}
+ol.board{text-align:left;font-size:17px;line-height:1.9;display:inline-block}
+.msg{font-style:italic;color:#5a4636;margin:14px 0;line-height:1.5}
+</style>
+</head>
+<body>
+<a class="back" href="../">← All games</a>
+<div id="wrap">
+  <canvas id="c" width="960" height="560"></canvas>
+
+  <div id="title" class="panel">
+    <h1>Velliangiri Ascent</h1>
+    <p class="sub">Seven hills, one breath at a time. A quiet race for 2 to 4 pilgrims.</p>
+    <ol class="how">
+      <li>Breathe with the circle. Tap your key on its rhythm, close to each beat, to climb.</li>
+      <li>Tapping off the beat or mashing tires you, and you slide back down.</li>
+      <li>Beside a struggling pilgrim? Press your share key to share water. You both get a short lift.</li>
+      <li>The first pilgrim to reach the seventh summit ends the ascent.</li>
+    </ol>
+    <table>
+      <tr><th>Pilgrim</th><th>Tap</th><th>Share water</th></tr>
+      <tr><td style="color:#b5583a">P1</td><td><span class="k">A</span></td><td><span class="k">S</span></td></tr>
+      <tr><td style="color:#c4851f">P2</td><td><span class="k">L</span></td><td><span class="k">K</span></td></tr>
+      <tr><td style="color:#5f7d50">P3</td><td><span class="k">V</span></td><td><span class="k">B</span></td></tr>
+      <tr><td style="color:#8a5a7a">P4</td><td><span class="k">&uarr;</span></td><td><span class="k">&darr;</span></td></tr>
+    </table>
+    <div class="row" id="counts">
+      <button data-n="2" class="on">2 pilgrims</button>
+      <button data-n="3">3 pilgrims</button>
+      <button data-n="4">4 pilgrims</button>
+    </div>
+    <div class="row"><button class="go" id="start">Begin the ascent</button></div>
+  </div>
+
+  <div id="end" class="panel hidden">
+    <h1>The Summit</h1>
+    <p class="sub">Final standings</p>
+    <ol class="board" id="board"></ol>
+    <p class="msg">Every pilgrim climbs at their own breath. Thank you for walking together. The hills will be here tomorrow.</p>
+    <div class="row"><button class="go" id="again">Climb again</button></div>
+  </div>
+</div>
+
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 960, H = 560, BEAT = 750, CYCLE = 1500, GOOD = 170, TOTAL = 7;
+const COLS = ['#b5583a', '#d19a3a', '#7d9a6b', '#8a5a7a'];
+const NAMES = ['P1', 'P2', 'P3', 'P4'];
+const TK = ['A', 'L', 'V', '↑'], SK = ['S', 'K', 'B', '↓'];
+const KEYS = { a: [0, 'tap'], l: [1, 'tap'], v: [2, 'tap'], ArrowUp: [3, 'tap'],
+                s: [0, 'share'], k: [1, 'share'], b: [2, 'share'], ArrowDown: [3, 'share'] };
+const HILLS = [
+  { n: 'Forest', sky: '#cfe3c4', gr: '#5b7d4a', d: 'forest' },
+  { n: 'Rocks', sky: '#e8d9c0', gr: '#9b8a78', d: 'rocks' },
+  { n: 'Mist', sky: '#dfe3e4', gr: '#8fa09a', d: 'mist' },
+  { n: 'Grassland', sky: '#f2e6b0', gr: '#a7b35a', d: 'grass' },
+  { n: 'Stream', sky: '#cfe6e6', gr: '#7fa6a0', d: 'water' },
+  { n: 'Temple steps', sky: '#ecd2aa', gr: '#b98b5e', d: 'steps' },
+  { n: 'Summit at night', sky: '#1d2338', gr: '#3c3a4f', d: 'summit' }
+];
+const NOTES = [293.66, 329.63, 369.99, 440, 493.88, 587.33, 659.25];
+
+let state = 'title', N = 2, P = [], gt = 0, order = [], endT = 0, popups = [];
+let beatFlash = -1e9, lastBeat = -1, last = performance.now();
+
+/* ---------- audio: soft flute-like tones ---------- */
+let AC = null, OUT = null;
+function audio() {
+  if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); OUT = AC.createGain(); OUT.gain.value = .6; OUT.connect(AC.destination); }
+  if (AC.state === 'suspended') AC.resume();
+}
+function flute(f, dur = .6, vol = .15, delay = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + delay;
+  const o = AC.createOscillator(), o2 = AC.createOscillator(), lfo = AC.createOscillator();
+  const lg = AC.createGain(), g = AC.createGain(), g2 = AC.createGain();
+  o.type = 'sine'; o.frequency.value = f;
+  o2.type = 'triangle'; o2.frequency.value = f * 2; g2.gain.value = .12;
+  lfo.frequency.value = 5.5; lg.gain.value = f * .008;
+  lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+  g.gain.setValueAtTime(.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + .09);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(OUT);
+  [o, o2, lfo].forEach(n => { n.start(t); n.stop(t + dur + .05); });
+}
+
+/* ---------- state ---------- */
+function reset(n) {
+  N = n; P = [];
+  for (let i = 0; i < n; i++) P.push({ prog: 0, f: 0, taps: [], grace: 0, cool: 0, finish: -1 });
+  order = []; popups = []; gt = 0; lastBeat = -1;
+}
+function popup(i, text, col) { popups.push({ i, text, col, life: 900 }); }
+function fmt(ms) {
+  const s = Math.floor(ms / 1000);
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+function laneH() { return (H - 152) / N; }
+function laneY(i) { return 150 + i * laneH(); }
+function pilgrimX(p) { return 90 + (W - 180) * Math.min(TOTAL, p.prog) / TOTAL; }
+
+function update(dt) {
+  gt += dt * 1000;
+  const bi = Math.floor(gt / BEAT);
+  if (bi !== lastBeat) { lastBeat = bi; beatFlash = gt; flute(261.63, .5, .035); }
+  P.forEach((p, i) => {
+    if (p.finish >= 0) return;
+    p.cool = Math.max(0, p.cool - dt * 1000);
+    p.f = Math.min(100, p.f + 4 * dt);
+    if (p.f >= 100) {
+      p.prog = Math.max(0, p.prog - .4); p.f = 55;
+      popup(i, 'slipped', COLS[i]); flute(146.83, .9, .1);
+    }
+    if (p.prog >= TOTAL) {
+      p.prog = TOTAL; p.finish = gt; order.push(i);
+      popup(i, 'summit!', COLS[i]);
+      if (order.length === 1) {
+        state = 'ending'; endT = 1600;
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => flute(f, 1.2, .14, k * .22));
+      }
+    }
+  });
+}
+
+function press(i, type) {
+  if (state !== 'race' || !P[i]) return;
+  const p = P[i];
+  if (p.finish >= 0) return;
+  audio();
+  if (type === 'tap') {
+    p.taps = p.taps.filter(t => gt - t < 500); p.taps.push(gt);
+    if (p.taps.length >= 3) { p.f = Math.min(100, p.f + 10); popup(i, 'too fast', COLS[i]); return; }
+    const d = gt % BEAT, dist = Math.min(d, BEAT - d);
+    if (dist <= GOOD) {
+      const m = gt < p.grace ? 1.6 : 1;
+      p.prog += .15 * m; p.f = Math.max(0, p.f - 6);
+      popup(i, 'in step', COLS[i]);
+      flute(NOTES[Math.floor(p.prog * 2) % NOTES.length], .7, .16);
+    } else {
+      p.prog += .03; p.f = Math.min(100, p.f + 7);
+      popup(i, 'off the breath', COLS[i]);
+      flute(196, .35, .07);
+    }
+  } else {
+    if (p.cool > 0) return;
+    let best = -1;
+    P.forEach((q, j) => {
+      if (j !== i && q.f >= 50 && Math.abs(q.prog - p.prog) <= .5 && (best < 0 || q.f > P[best].f)) best = j;
+    });
+    if (best < 0) { popup(i, 'no one close', COLS[i]); return; }
+    p.cool = 5000;
+    [p, P[best]].forEach(q => { q.grace = gt + 4000; q.f = Math.max(0, q.f - 15); });
+    popup(i, 'water shared', COLS[i]); popup(best, 'water shared', COLS[best]);
+    flute(523.25, .5, .12); flute(659.25, .7, .12, .2);
+  }
+}
+
+/* ---------- drawing ---------- */
+function drawHeader(t) {
+  const ph = (t % CYCLE) / CYCLE;
+  const r = 40 + 35 * (1 - Math.cos(2 * Math.PI * ph)) / 2;
+  const flash = Math.max(0, 1 - (gt - beatFlash) / 200);
+  ctx.beginPath(); ctx.arc(W / 2, 72, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(201,130,74,' + (.25 + .3 * flash) + ')'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#b5583a'; ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#7a3d22'; ctx.font = 'bold 18px Georgia';
+  ctx.fillText(ph < .5 ? 'Breathe in…' : 'Breathe out…', 24, 58);
+  ctx.font = '15px Georgia'; ctx.fillStyle = '#6b5240';
+  ctx.fillText('Tap on the rhythm of the circle', 24, 82);
+  ctx.textAlign = 'right'; ctx.font = '18px monospace'; ctx.fillStyle = '#3a2a1f';
+  ctx.fillText(fmt(gt), W - 24, 58);
+}
+
+function scene(d, y, lh, gy, t, i) {
+  const x0 = 8, w = W - 16, s = t / 1000 + i * 1.7;
+  if (d === 'forest') {
+    for (let k = 0; k < 12; k++) {
+      const x = x0 + ((k * 83 + i * 17) % w), th = lh * (.35 + .1 * (k % 3));
+      ctx.fillStyle = k % 2 ? '#4a6b3c' : '#3f5e33';
+      ctx.beginPath(); ctx.moveTo(x - 16, gy); ctx.lineTo(x, gy - th); ctx.lineTo(x + 16, gy); ctx.fill();
+    }
+  } else if (d === 'rocks') {
+    for (let k = 0; k < 9; k++) {
+      const x = x0 + ((k * 97) % w);
+      ctx.fillStyle = k % 2 ? '#8c7d6c' : '#a39383';
+      ctx.beginPath(); ctx.ellipse(x, gy, 22 + (k % 3) * 8, lh * .12 + (k % 2) * 6, 0, Math.PI, 0); ctx.fill();
+    }
+  } else if (d === 'mist') {
+    for (let k = 0; k < 6; k++) {
+      const x = x0 + ((k * 160 + s * 30) % (w + 200)) - 100;
+      ctx.fillStyle = 'rgba(255,255,255,.45)';
+      ctx.beginPath(); ctx.ellipse(x, y + lh * (.3 + .3 * (k % 2)), 120, lh * .12, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (d === 'grass') {
+    ctx.strokeStyle = '#7f9446'; ctx.lineWidth = 2;
+    for (let k = 0; k < 40; k++) {
+      const x = x0 + (k * 25) % w;
+      ctx.beginPath(); ctx.moveTo(x, gy); ctx.quadraticCurveTo(x + 6, gy - 12, x + 2 + Math.sin(s + k) * 3, gy - 16); ctx.stroke();
+    }
+  } else if (d === 'water') {
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2;
+    for (let k = 0; k < 5; k++) {
+      ctx.beginPath();
+      for (let x = x0; x <= x0 + w; x += 12) {
+        const yy = gy + 8 + k * 9 + Math.sin((x + t * .05) / 20 + k) * 2;
+        x === x0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy);
+      }
+      ctx.stroke();
+    }
+  } else if (d === 'steps') {
+    for (let k = 0; k < 8; k++) {
+      ctx.fillStyle = k % 2 ? '#c9a078' : '#a77a52';
+      ctx.fillRect(x0 + k * w / 8, gy - 10 - (k % 2) * 8, w / 8, 14);
+    }
+  } else if (d === 'summit') {
+    for (let k = 0; k < 30; k++) {
+      const x = x0 + ((k * 131 + i * 7) % w), yy = y + (k * 37 % (lh * .5)) + 5;
+      ctx.fillStyle = 'rgba(255,250,230,' + (.4 + .4 * Math.sin(t / 400 + k)) + ')';
+      ctx.fillRect(x, yy, 2, 2);
+    }
+    ctx.fillStyle = '#f2e7c4';
+    ctx.beginPath(); ctx.arc(x0 + w * .8, y + lh * .25, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#2e3048';
+    ctx.beginPath(); ctx.moveTo(x0 + w * .55, gy); ctx.lineTo(x0 + w * .72, y + lh * .2); ctx.lineTo(x0 + w * .9, gy); ctx.fill();
+    const glow = 6 + 2 * Math.sin(t / 300);
+    ctx.fillStyle = 'rgba(255,190,90,.35)';
+    ctx.beginPath(); ctx.arc(x0 + w * .72, y + lh * .2, glow * 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffcf7a';
+    ctx.beginPath(); ctx.arc(x0 + w * .72, y + lh * .2, glow, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function drawLane(i, p, y, lh, t) {
+  const hi = Math.min(6, Math.floor(Math.min(p.prog, 6.999)));
+  const h7 = HILLS[hi];
+  const gy = y + lh * .72;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(8, y + 3, W - 16, lh - 6); ctx.clip();
+  ctx.fillStyle = h7.sky; ctx.fillRect(8, y + 3, W - 16, lh - 6);
+  ctx.fillStyle = h7.gr; ctx.fillRect(8, gy, W - 16, y + lh - gy);
+  scene(h7.d, y, lh, gy, t, i);
+  ctx.restore();
+
+  const tc = h7.d === 'summit' ? '#f4ead8' : '#3a2a1f';
+  ctx.fillStyle = tc; ctx.font = 'bold 15px Georgia'; ctx.textAlign = 'left';
+  ctx.fillText(NAMES[i] + '  ' + TK[i] + ' tap · ' + SK[i] + ' share', 16, y + 22);
+  ctx.textAlign = 'right'; ctx.font = '14px Georgia';
+  ctx.fillText('Hill ' + (hi + 1) + ' of 7 · ' + h7.n, W - 16, y + 22);
+  ctx.textAlign = 'left'; ctx.font = '13px Georgia';
+  ctx.fillText('fatigue', 16, y + 46);
+  ctx.fillStyle = 'rgba(58,42,31,.25)'; ctx.fillRect(70, y + 37, 120, 8);
+  ctx.fillStyle = p.f < 50 ? '#7d9a6b' : p.f < 80 ? '#d19a3a' : '#b5383a';
+  ctx.fillRect(70, y + 37, 120 * p.f / 100, 8);
+  if (p.grace > gt) { ctx.fillStyle = tc; ctx.fillText('shared water', 200, y + 46); }
+
+  // summit flag at the end of the route
+  ctx.fillStyle = tc; ctx.fillRect(W - 91, gy - lh * .55, 2, lh * .55);
+  ctx.fillStyle = COLS[i]; ctx.fillRect(W - 89, gy - lh * .55, 14, 8);
+
+  // pilgrim (simple robe, head, staff)
+  const x = pilgrimX(p), h = lh * .48;
+  ctx.fillStyle = COLS[i];
+  ctx.beginPath(); ctx.moveTo(x - 7, gy + 4); ctx.lineTo(x + 7, gy + 4); ctx.lineTo(x + 4, gy - h * .6); ctx.lineTo(x - 4, gy - h * .6); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, gy - h * .72, h * .12, 0, Math.PI * 2); ctx.fillStyle = '#e8c9a0'; ctx.fill();
+  ctx.strokeStyle = '#5a3b22'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x + 8, gy + 4); ctx.lineTo(x + 12, gy - h * .9); ctx.stroke();
+}
+
+function draw(now) {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#f4ead8'; ctx.fillRect(0, 0, W, H);
+  drawHeader(state === 'race' || state === 'ending' ? gt : now);
+  const lh = laneH();
+  P.forEach((p, i) => drawLane(i, p, laneY(i), lh, state === 'race' || state === 'ending' ? gt : now));
+  popups.forEach(q => {
+    const p = P[q.i]; if (!p) return;
+    const rise = (900 - q.life) / 900 * 28;
+    ctx.globalAlpha = Math.max(0, q.life / 900);
+    ctx.fillStyle = q.col; ctx.font = 'bold 14px Georgia'; ctx.textAlign = 'center';
+    ctx.fillText(q.text, pilgrimX(p), laneY(q.i) + lh * .3 - rise);
+    ctx.globalAlpha = 1;
+  });
+}
+
+/* ---------- flow ---------- */
+function start() {
+  audio(); reset(N); state = 'race';
+  document.getElementById('title').classList.add('hidden');
+  document.getElementById('end').classList.add('hidden');
+}
+function showEnd() {
+  state = 'end';
+  const rest = P.map((p, i) => i).filter(i => P[i].finish < 0).sort((a, b) => P[b].prog - P[a].prog);
+  const ol = document.getElementById('board'); ol.textContent = '';
+  order.concat(rest).forEach((i, r) => {
+    const p = P[i], li = document.createElement('li');
+    li.textContent = (r + 1) + '. Pilgrim ' + NAMES[i] + ': ' + (p.finish >= 0
+      ? 'reached the summit at ' + fmt(p.finish)
+      : 'resting on hill ' + Math.min(7, Math.floor(p.prog) + 1) + ' of 7');
+    ol.appendChild(li);
+  });
+  document.getElementById('end').classList.remove('hidden');
+}
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (state === 'race') update(dt);
+  if (state === 'ending') { endT -= dt * 1000; if (endT <= 0) showEnd(); }
+  popups.forEach(q => q.life -= dt * 1000);
+  popups = popups.filter(q => q.life > 0);
+  draw(now);
+  requestAnimationFrame(frame);
+}
+
+document.querySelectorAll('#counts button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#counts button').forEach(x => x.classList.toggle('on', x === b));
+  reset(+b.dataset.n);
+});
+document.getElementById('start').onclick = start;
+document.getElementById('again').onclick = () => {
+  reset(N); state = 'title';
+  document.getElementById('end').classList.add('hidden');
+  document.getElementById('title').classList.remove('hidden');
+};
+addEventListener('keydown', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const m = KEYS[k];
+  if (!m || state !== 'race') return;
+  e.preventDefault();
+  if (!e.repeat) press(m[0], m[1]);
+});
+
+reset(2);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

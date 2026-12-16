@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kul Gramotsavam: Throwball</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#2b1a10;color:#fff3d6;font-family:system-ui,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:12px 0}
+#wrap{width:min(96vw,960px)}
+.screen{display:none;background:#1f1209ee;border:3px solid #f5b841;border-radius:14px;padding:24px;text-align:center}
+.screen.on{display:block}
+canvas{display:none;width:100%;height:auto;border-radius:10px;border:3px solid #f5b841;background:#000}
+canvas.on{display:block}
+h1{margin:4px 0 8px;color:#ffc94d;font-size:clamp(22px,4vw,34px)}
+h2{color:#ffc94d;font-size:20px}
+ul{text-align:left;max-width:700px;margin:8px auto;line-height:1.5}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:left;margin:14px auto;max-width:720px;font-size:14px}
+.keys div{background:#3a2415;border-radius:8px;padding:8px 10px}
+kbd{background:#fff3d6;color:#2b1a10;border-radius:4px;padding:1px 6px;font-weight:700}
+button{font:inherit;background:#e0492b;color:#fff;border:0;border-radius:8px;padding:10px 18px;margin:6px;cursor:pointer;font-weight:700}
+button.alt{background:#2f7d4f}
+a.back{color:#ffc94d;display:inline-block;margin-top:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;margin:8px 0}
+input,select{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid #888}
+.hid{display:none!important}
+</style>
+</head>
+<body>
+<div id="wrap">
+<section id="title" class="screen on">
+  <h1>Kul Gramotsavam: Throwball</h1>
+  <p>A village festival game of throwing a ball over the net. No tackling, no hitting, just good aim and quick feet.</p>
+  <h2>How to play</h2>
+  <ul>
+    <li>Walk under a falling ball to catch it. Double-tap left or right to dive for low balls.</li>
+    <li>Hold your throw key to charge power, release to throw over the net.</li>
+    <li>If a ball lands on your side, or a throw hits the net, the other team scores.</li>
+    <li>The first team to the target score wins the match. Tournament mode plays two semi-finals and a final.</li>
+  </ul>
+  <div class="keys">
+    <div>Team Left, P1: <kbd>A</kbd> <kbd>D</kbd> move, <kbd>E</kbd> throw</div>
+    <div>Team Left, P2: <kbd>F</kbd> <kbd>H</kbd> move, <kbd>Y</kbd> throw</div>
+    <div>Team Right, P3: <kbd>J</kbd> <kbd>L</kbd> move, <kbd>O</kbd> throw</div>
+    <div>Team Right, P4: <kbd>&larr;</kbd> <kbd>&rarr;</kbd> move, <kbd>Enter</kbd> throw</div>
+  </div>
+  <p style="font-size:13px;opacity:.8">Esc returns to this screen during a match.</p>
+  <button onclick="go('setup')">Choose teams</button>
+  <div><a class="back" href="../">&larr; All games</a></div>
+</section>
+
+<section id="setup" class="screen">
+  <h1>Match setup</h1>
+  <div class="row">
+    <label><input type="radio" name="mode" value="quick" checked> Quick match (2 v 2)</label>
+    <label><input type="radio" name="mode" value="tour"> Tournament (4 Kul teams)</label>
+  </div>
+  <div class="row"><label>First to <select id="target"><option value="15" selected>15</option><option value="7">7</option></select></label></div>
+  <div id="teamRows"></div>
+  <div class="row">
+    <button class="alt" onclick="go('title')">Back</button>
+    <button id="startBtn">Start festival</button>
+  </div>
+</section>
+
+<canvas id="c" width="960" height="540"></canvas>
+
+<section id="end" class="screen">
+  <h1 id="endTitle"></h1>
+  <p id="endMsg"></p>
+  <button onclick="go('setup')">New match</button>
+  <button class="alt" onclick="go('title')">Title</button>
+  <div><a class="back" href="../">&larr; All games</a></div>
+</section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('c'), x = cv.getContext('2d');
+const W = 960, H = 540, GY = 470, NX = 480, NT = 330, R = 9, STEP = 1000 / 60;
+const COLORS = [['Festival Red','#d7322b'],['Sky Blue','#2f78d0'],['Leaf Green','#2e9b4a'],['Saffron','#f29a1b'],['Royal Purple','#7b3fb0'],['Teal','#13a194']];
+const KEYS = [{l:'KeyA',r:'KeyD',t:'KeyE'},{l:'KeyF',r:'KeyH',t:'KeyY'},{l:'KeyJ',r:'KeyL',t:'KeyO'},{l:'ArrowLeft',r:'ArrowRight',t:'Enter'}];
+const CODES = new Set(KEYS.flatMap(k => [k.l, k.r, k.t]).concat(['ArrowUp','ArrowDown','Space']));
+const DEF = ['Kul Lions','Kul Tigers','Kul Eagles','Kul Peacocks'];
+const FLAG = ['#d7322b','#f29a1b','#2e9b4a','#2f78d0','#7b3fb0','#ffffff'];
+const CROWD = Array.from({length:150}, (_, i) => ({x:Math.random()*W, y:255+Math.random()*40, r:3.5+Math.random()*2.5, c:['#f5d0a0','#8a4b2a','#2a2a40','#ffcc33','#e8553d','#ffffff','#c68642'][i%7], ph:Math.random()*6.3}));
+let G = null, AC = null, master = null, drumOn = false, dTimer = 0, nextStep = 0, step = 0, last = 0, acc = 0;
+const down = new Set(), tap = {};
+
+// ---------- setup screen ----------
+$('teamRows').innerHTML = [0,1,2,3].map(k =>
+  `<div class="row" id="tr${k}"><b>Kul team ${k+1}</b>
+   <select id="col${k}">${COLORS.map((c,j) => `<option value="${j}"${j===k?' selected':''}>${c[0]}</option>`).join('')}</select>
+   <input id="nm${k}" maxlength="18" value="${DEF[k]}"></div>`).join('');
+function syncRows(){
+  const tour = document.querySelector('input[name=mode]:checked').value === 'tour';
+  for (let k = 2; k < 4; k++) $('tr'+k).classList.toggle('hid', !tour);
+}
+document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = syncRows);
+syncRows();
+
+function go(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  cv.classList.toggle('on', id === 'game');
+  if (id !== 'game') { if (G) G.run = false; stopDrums(); }
+}
+
+$('startBtn').onclick = () => {
+  audio();
+  const tour = document.querySelector('input[name=mode]:checked').value === 'tour';
+  G = {tour, target:+$('target').value, wins:[], stage:0, excite:0, run:false,
+       teams:[0,1,2,3].slice(0, tour ? 4 : 2).map(k => ({name:$('nm'+k).value.trim() || DEF[k], color:COLORS[+$('col'+k).value][1]}))};
+  go('game');
+  startMatch([0,1]);
+};
+
+// ---------- audio (WebAudio only) ----------
+function audio(){
+  if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .5; master.connect(AC.destination); }
+  if (AC.state === 'suspended') AC.resume();
+}
+function tone(t, f, d, type, v){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t+d);
+  o.connect(g).connect(master); o.start(t); o.stop(t+d+.02);
+}
+function noise(t, d, f, v){
+  const n = Math.floor(AC.sampleRate*d), b = AC.createBuffer(1, n, AC.sampleRate), c = b.getChannelData(0);
+  for (let i = 0; i < n; i++) c[i] = Math.random()*2-1;
+  const s = AC.createBufferSource(), flt = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = b; flt.type = 'bandpass'; flt.frequency.value = f; flt.Q.value = .8;
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t+d);
+  s.connect(flt).connect(g).connect(master); s.start(t); s.stop(t+d+.02);
+}
+function kick(t){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t+.12);
+  g.gain.setValueAtTime(.9, t); g.gain.exponentialRampToValueAtTime(.001, t+.2);
+  o.connect(g).connect(master); o.start(t); o.stop(t+.22);
+}
+function drumStep(t, s){
+  if (s === 0 || s === 6 || s === 8) kick(t);
+  if (s === 4 || s === 12) noise(t, .12, 2200, .4);
+  if (s % 2 === 0) noise(t, .03, 7000, .07);
+  if (s === 15) tone(t, 330, .15, 'triangle', .15);
+}
+function drums(){
+  if (!AC || drumOn) return;
+  drumOn = true; step = 0; nextStep = AC.currentTime + .05;
+  dTimer = setInterval(() => {
+    while (drumOn && nextStep < AC.currentTime + .12) { drumStep(nextStep, step); step = (step+1) % 16; nextStep += .16; }
+  }, 25);
+}
+function stopDrums(){ drumOn = false; clearInterval(dTimer); }
+function cheer(){
+  if (!AC) return;
+  const t = AC.currentTime;
+  noise(t, 1.3, 1000, .5); noise(t+.05, 1.1, 1800, .3);
+  for (let k = 0; k < 6; k++) tone(t+k*.07, 450+Math.random()*450, .12, 'square', .035);
+}
+function sfx(f, type, d, v){ if (AC) tone(AC.currentTime, f, d, type, v); }
+
+// ---------- match flow ----------
+function homes(){ G.P.forEach((p, i) => { p.x = (p.team ? 630 : 180) + (i & 1) * 150; p.dv = 0; p.ch = 0; }); }
+
+function startMatch(pair){
+  G.pair = pair; G.S = [0,0]; G.tm = pair.map(k => G.teams[k]);
+  G.run = true; G.over = null; G.state = 'point'; G.mt = 150;
+  G.P = [0,1,2,3].map(i => ({team:i>>1, x:0, dv:0, dvx:0, ch:0}));
+  G.ball = {x:0, y:0, vx:0, vy:0, team:0, holder:0, cool:0};
+  homes();
+  G.msg = (G.tour ? (G.stage === 2 ? 'Final' : 'Semi-final ' + (G.stage+1)) : 'Match on') + ': ' + G.tm[0].name + ' vs ' + G.tm[1].name;
+  drums();
+}
+
+function point(t, why){
+  const B = G.ball;
+  G.S[t]++; G.state = 'point'; G.mt = 110; G.excite = 150; cheer();
+  B.holder = t*2; B.team = t; B.vx = B.vy = 0; B.cool = 0;
+  homes();
+  G.msg = why + ' ' + G.tm[t].name + ' scores!';
+  if (G.S[t] >= G.target) { G.over = t; G.mt = 200; G.msg = G.tm[t].name + ' wins the match!'; }
+}
+
+function matchOver(side){
+  const wt = G.pair[side];
+  if (!G.tour) return endGame(wt, G.S.join(' - '));
+  G.wins.push(wt); G.stage++;
+  if (G.stage === 1) startMatch([2,3]);
+  else if (G.stage === 2) startMatch([G.wins[0], G.wins[1]]);
+  else endGame(wt, G.S.join(' - '));
+}
+
+function endGame(t, score){
+  $('endTitle').textContent = G.tour ? 'Kul Gramotsavam Champions!' : 'Match Winners!';
+  $('endMsg').textContent = G.teams[t].name + ' win ' + score + '. The village cheers for the winners!';
+  go('end'); cheer(); setTimeout(cheer, 800);
+}
+
+function dive(i, dir){
+  if (G.state !== 'play') return;
+  const p = G.P[i]; p.dv = 14; p.dvx = dir * 6.5;
+}
+
+function throwBall(i, pw){
+  const p = G.P[i], B = G.ball, d = p.team ? -1 : 1;
+  B.holder = -1; B.team = p.team; B.x = p.x + d*12; B.y = GY - 80;
+  B.vx = d * (2.2 + 5.6*pw); B.vy = -(8.2 + 5.8*pw); B.cool = 18;
+  p.ch = 0; sfx(700, 'square', .08, .08);
+}
+
+// ---------- input ----------
+addEventListener('keydown', e => {
+  if (e.code === 'Escape') { if (cv.classList.contains('on')) go('title'); return; }
+  if (!cv.classList.contains('on')) return;
+  if (CODES.has(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  down.add(e.code);
+  KEYS.forEach((k, i) => {
+    if (e.code !== k.l && e.code !== k.r) return;
+    const now = performance.now();
+    if (tap[e.code] && now - tap[e.code] < 280) { dive(i, e.code === k.l ? -1 : 1); tap[e.code] = 0; }
+    else tap[e.code] = now;
+  });
+});
+addEventListener('keyup', e => {
+  down.delete(e.code);
+  if (!G || !G.P) return;
+  KEYS.forEach((k, i) => {
+    if (e.code !== k.t) return;
+    const p = G.P[i];
+    if (G.state === 'play' && G.ball.holder === i && p.ch > 0) throwBall(i, Math.max(.2, p.ch / 50));
+    p.ch = 0;
+  });
+});
+addEventListener('blur', () => down.clear());
+
+// ---------- simulation ----------
+function update(){
+  const B = G.ball, P = G.P;
+  if (G.excite > 0) G.excite--;
+  if (G.state === 'point') {
+    if (--G.mt <= 0) {
+      if (G.over != null) { const w = G.over; G.over = null; matchOver(w); return; }
+      G.state = 'play';
+    }
+  } else {
+    for (let i = 0; i < 4; i++) {
+      const p = P[i], k = KEYS[i];
+      if (p.dv > 0) { p.dv--; p.x += p.dvx; }
+      else p.x += ((down.has(k.r) ? 1 : 0) - (down.has(k.l) ? 1 : 0)) * 3.2;
+      p.x = Math.max(p.team ? 490 : 20, Math.min(p.team ? 940 : 470, p.x));
+      if (B.holder === i && down.has(k.t)) p.ch = Math.min(50, p.ch + 1);
+    }
+    if (B.holder < 0 && B.cool <= 0) {
+      for (let i = 0; i < 4; i++) {
+        const p = P[i], d = p.dv > 0;
+        if (Math.abs(B.x - p.x) < (d ? 42 : 26) && B.y > GY - (d ? 34 : 104) && B.y < GY - 2) {
+          B.holder = i; B.team = p.team; B.vx = B.vy = 0; sfx(300, 'triangle', .06, .2);
+          break;
+        }
+      }
+    }
+    if (B.holder < 0) {
+      const px = B.x;
+      B.vy += .35; B.x += B.vx; B.y += B.vy; if (B.cool > 0) B.cool--;
+      if ((px - NX) * (B.x - NX) <= 0 && B.y + R > NT) return point(1 - B.team, 'Ball hit the net!');
+      if (B.x < -12) return point(1, 'Out of bounds!');
+      if (B.x > W + 12) return point(0, 'Out of bounds!');
+      if (B.y + R >= GY) { B.y = GY - R; return point(B.x < NX ? 1 : 0, 'Ball landed on their side!'); }
+    }
+  }
+  if (B.holder >= 0) { B.x = P[B.holder].x; B.y = GY - 92; }
+}
+
+// ---------- drawing ----------
+function draw(t){
+  const ex = G.excite > 0, B = G.ball, P = G.P;
+  x.textBaseline = 'middle'; x.textAlign = 'left';
+
+  const sky = x.createLinearGradient(0, 0, 0, GY);
+  sky.addColorStop(0, '#6cc1f0'); sky.addColorStop(1, '#fde2a6');
+  x.fillStyle = sky; x.fillRect(0, 0, W, H);
+
+  x.fillStyle = '#86b96a'; x.beginPath(); x.moveTo(0, 240);
+  for (let i = 0; i <= W; i += 40) x.lineTo(i, 215 - Math.sin(i*.015)*20);
+  x.lineTo(W, 300); x.lineTo(0, 300); x.fill();
+
+  for (let i = 0; i < 7; i++) {
+    const hx = 30 + i*135;
+    x.fillStyle = ['#efd9a7','#f3c4a0','#dfeccc'][i%3]; x.fillRect(hx, 235, 72, 50);
+    x.fillStyle = '#a8432f'; x.beginPath(); x.moveTo(hx-8, 235); x.lineTo(hx+36, 200); x.lineTo(hx+80, 235); x.fill();
+    x.fillStyle = '#6b3e22'; x.fillRect(hx+28, 255, 16, 30);
+  }
+
+  CROWD.forEach(c => {
+    const b = Math.abs(Math.sin(t*(ex ? 9 : 2.2) + c.ph)) * (ex ? 9 : 2);
+    x.fillStyle = c.c; x.beginPath(); x.arc(c.x, c.y - b, c.r, 0, 6.3); x.fill();
+  });
+  x.fillStyle = '#7a4a24'; x.fillRect(0, 296, W, 8);
+
+  x.strokeStyle = '#5a3a1a'; x.lineWidth = 2; x.beginPath();
+  x.moveTo(0, 62); x.quadraticCurveTo(W/2, 100, W, 62); x.stroke();
+  for (let k = 0; k < 16; k++) {
+    const u = (k + .5) / 16, fx = W*u, fy = (1-u)*(1-u)*62 + 2*(1-u)*u*100 + u*u*62, w = Math.sin(t*4 + k)*3;
+    x.fillStyle = FLAG[k%6]; x.beginPath(); x.moveTo(fx-9, fy); x.lineTo(fx+9, fy); x.lineTo(fx, fy+24+w); x.fill();
+  }
+
+  x.fillStyle = '#e8c77e'; x.fillRect(0, GY, W, H-GY);
+  x.fillStyle = '#8fc46a'; x.fillRect(0, GY-6, W, 8);
+  x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 3; x.strokeRect(20, GY+12, 920, H-GY-26);
+
+  x.fillStyle = '#4a3420'; x.fillRect(NX-3, NT-8, 6, GY-NT+8);
+  x.fillStyle = 'rgba(255,255,255,.45)'; x.fillRect(NX-2, NT, 4, GY-NT);
+  x.strokeStyle = 'rgba(40,40,40,.5)'; x.lineWidth = 1;
+  for (let y = NT; y < GY; y += 10) { x.beginPath(); x.moveTo(NX-14, y); x.lineTo(NX+14, y); x.stroke(); }
+  x.fillStyle = '#fff'; x.fillRect(NX-4, NT-3, 8, 4);
+
+  P.forEach((p, i) => {
+    const c = G.tm[p.team].color, cx = p.x, holding = B.holder === i;
+    if (p.dv > 0) {
+      x.fillStyle = c; x.fillRect(cx-20, GY-14, 40, 12);
+      x.fillStyle = '#c68642'; x.beginPath(); x.arc(cx + (p.dvx > 0 ? 22 : -22), GY-14, 7, 0, 6.3); x.fill();
+    } else {
+      x.fillStyle = '#333'; x.fillRect(cx-6, GY-24, 5, 24); x.fillRect(cx+1, GY-24, 5, 24);
+      x.fillStyle = c; x.fillRect(cx-10, GY-50, 20, 28);
+      x.strokeStyle = c; x.lineWidth = 4; x.beginPath();
+      if (holding) { x.moveTo(cx-9, GY-46); x.lineTo(cx-8, GY-88); x.moveTo(cx+9, GY-46); x.lineTo(cx+8, GY-88); }
+      else { x.moveTo(cx-9, GY-46); x.lineTo(cx-16, GY-30); x.moveTo(cx+9, GY-46); x.lineTo(cx+16, GY-30); }
+      x.stroke();
+      x.fillStyle = '#c68642'; x.beginPath(); x.arc(cx, GY-58, 8, 0, 6.3); x.fill();
+    }
+    x.fillStyle = '#fff'; x.font = 'bold 12px sans-serif'; x.textAlign = 'center';
+    x.fillText('P' + (i+1), cx, GY-74);
+    if (holding && p.ch > 0) {
+      x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(cx-26, GY-116, 52, 7);
+      x.fillStyle = '#ffd23f'; x.fillRect(cx-26, GY-116, 52*p.ch/50, 7);
+    }
+  });
+
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(B.x, B.y, R, 0, 6.3); x.fill();
+  x.strokeStyle = '#d7322b'; x.lineWidth = 2; x.stroke();
+
+  x.fillStyle = 'rgba(20,10,4,.75)'; x.fillRect(0, 0, W, 40);
+  x.font = 'bold 17px sans-serif';
+  x.fillStyle = G.tm[0].color; x.fillRect(12, 11, 18, 18);
+  x.fillStyle = '#fff'; x.textAlign = 'left'; x.fillText(G.tm[0].name + '  ' + G.S[0], 38, 21);
+  x.fillStyle = G.tm[1].color; x.fillRect(W-30, 11, 18, 18);
+  x.fillStyle = '#fff'; x.textAlign = 'right'; x.fillText(G.S[1] + '  ' + G.tm[1].name, W-36, 21);
+  x.fillStyle = '#ffe08a'; x.font = '13px sans-serif'; x.textAlign = 'center';
+  x.fillText('First to ' + G.target + '   |   Esc: title', W/2, 21);
+
+  if (G.state === 'point' && G.msg) {
+    x.font = 'bold 24px sans-serif';
+    const tw = x.measureText(G.msg).width + 36;
+    x.fillStyle = 'rgba(20,10,4,.7)'; x.fillRect(W/2 - tw/2, 150, tw, 46);
+    x.fillStyle = '#ffe08a'; x.textAlign = 'center'; x.fillText(G.msg, W/2, 174);
+  }
+}
+
+// ---------- main loop (fixed 60 Hz step) ----------
+function loop(ts){
+  if (!last) last = ts;
+  acc += Math.min(ts - last, 100); last = ts;
+  while (acc >= STEP) {
+    if (G && G.run && cv.classList.contains('on')) update();
+    acc -= STEP;
+  }
+  if (G && cv.classList.contains('on')) draw(ts / 1000);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

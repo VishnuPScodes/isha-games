@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Gurukul of Light</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#050922;font-family:Georgia,'Times New Roman',serif;color:#3b2611;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#back{position:fixed;top:12px;left:12px;z-index:5;color:#f4e3b5;text-decoration:none;background:rgba(30,20,8,.6);padding:6px 12px;border-radius:20px;border:1px solid #c9a062;font-size:14px}
+#hud{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:4;display:none;background:linear-gradient(#f7ecd0,#e6cd96);border:2px solid #7a4d1f;border-radius:12px;padding:6px 14px;text-align:center;font-size:14px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#hud .sc{display:inline-block;margin:0 6px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
+#overlay{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;background:rgba(4,6,20,.55);padding:16px}
+.card{width:min(560px,100%);max-height:100%;overflow:auto;background:radial-gradient(ellipse at center,#fbf1d6 0%,#ecd7a6 100%);border:3px double #7a4d1f;border-radius:16px;padding:22px 24px;box-shadow:0 10px 40px rgba(0,0,0,.6);text-align:center}
+.card h1{margin:4px 0 2px;font-size:30px;color:#5a3412;letter-spacing:1px}
+.card h2{margin:6px 0;font-size:21px;color:#5a3412}
+.card p,.card li{font-size:15px;line-height:1.45}
+.card ul{text-align:left;padding-left:22px;margin:10px 0}
+.sub{font-style:italic;color:#7a4d1f}
+.btn{display:inline-block;margin:6px 4px;padding:10px 20px;border:2px solid #4a2c0c;border-radius:24px;background:linear-gradient(#9a6428,#6b3f14);color:#fbeed0;font:inherit;font-size:16px;cursor:pointer;text-decoration:none}
+.btn:active{transform:scale(.97)}
+.btn.alt{background:#efdcae;color:#4a2c0c}
+input,select{font:inherit;font-size:15px;padding:6px 8px;border:1px solid #7a4d1f;border-radius:8px;background:#fffaf0;color:#3b2611}
+.row{display:flex;gap:8px;align-items:center;margin:6px 0;justify-content:center;flex-wrap:wrap}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<a id="back" href="../">← All games</a>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<div id="overlay"><div class="card" id="card"></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const cv=$('c'), ctx=cv.getContext('2d');
+const COLORS=['#f0a030','#e0557f','#2fb39b','#6aa6f0'];
+const COLOR_NAMES=['Saffron','Lotus','Teal','Sky'];
+const DEFAULT_KULS=['Kul of Dawn','Kul of Cedar','Kul of Snow','Kul of Ganga'];
+const TRIALS=[
+  {name:'Light the Lamps',shape:'triangle',kind:'lamp',msg:'A lamp kindles in the gurukul!'},
+  {name:'Bloom the Flowers',shape:'circle',kind:'flower',msg:'A flower blooms in the courtyard!'},
+  {name:'Lift the Stones',shape:'zigzag',kind:'stone',msg:'A stone rises gently into the air!'}];
+const ROUNDS=3, PASS_SCORE=0.55, SQ=250, NPTS=64, PHI=0.5*(-1+Math.sqrt(5));
+const RAW={
+  triangle:[[0,-1],[.87,.5],[-.87,.5],[0,-1]],
+  square:[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]],
+  circle:Array.from({length:41},(_,i)=>[Math.cos(i/40*2*Math.PI),Math.sin(i/40*2*Math.PI)]),
+  zigzag:[[-1,-.6],[-.5,.6],[0,-.6],[.5,.6],[1,-.6]]
+};
+
+/* ---------- $1 Unistroke Recognizer ---------- */
+const dst=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function pathLen(p){let d=0;for(let i=1;i<p.length;i++)d+=dst(p[i-1],p[i]);return d}
+function resample(pts,n){
+  const I=pathLen(pts)/(n-1); if(!(I>0))return null;
+  const q=pts.map(p=>({x:p.x,y:p.y})), out=[q[0]]; let D=0;
+  for(let i=1;i<q.length;i++){
+    const d=dst(q[i-1],q[i]);
+    if(D+d>=I){
+      const t=(I-D)/d, p={x:q[i-1].x+t*(q[i].x-q[i-1].x),y:q[i-1].y+t*(q[i].y-q[i-1].y)};
+      out.push(p); q.splice(i,0,p); D=0;
+    } else D+=d;
+  }
+  while(out.length<n)out.push(q[q.length-1]);
+  return out.slice(0,n);
+}
+function rotAbout(v,c,th){const dx=v.x-c.x,dy=v.y-c.y,co=Math.cos(th),si=Math.sin(th);return{x:dx*co-dy*si+c.x,y:dx*si+dy*co+c.y}}
+function normalize(pts){
+  let p=resample(pts,NPTS); if(!p)return null;
+  const c={x:0,y:0}; p.forEach(v=>{c.x+=v.x;c.y+=v.y}); c.x/=NPTS; c.y/=NPTS;        // centroid
+  const a=Math.atan2(c.y-p[0].y,c.x-p[0].x);                                          // indicative angle
+  p=p.map(v=>rotAbout(v,c,-a));                                                       // rotate
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  p.forEach(v=>{x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y)});
+  const w=Math.max(x1-x0,1e-6), h=Math.max(y1-y0,1e-6);
+  p=p.map(v=>({x:v.x*SQ/w,y:v.y*SQ/h}));                                              // scale to square
+  const m={x:0,y:0}; p.forEach(v=>{m.x+=v.x/NPTS;m.y+=v.y/NPTS});
+  return p.map(v=>({x:v.x-m.x,y:v.y-m.y}));                                           // translate to origin
+}
+function rotBy(pts,th){const co=Math.cos(th),si=Math.sin(th);return pts.map(v=>({x:v.x*co-v.y*si,y:v.x*si+v.y*co}))}
+function avgDist(a,b){let d=0;for(let i=0;i<a.length;i++)d+=dst(a[i],b[i]);return d/a.length}
+function bestDist(pts,T){                                                             // golden-section search over +-45 deg
+  let a=-Math.PI/4,b=Math.PI/4, x1=PHI*a+(1-PHI)*b, x2=(1-PHI)*a+PHI*b;
+  let f1=avgDist(rotBy(pts,x1),T), f2=avgDist(rotBy(pts,x2),T);
+  while(b-a>2*Math.PI/180){
+    if(f1<f2){b=x2;x2=x1;f2=f1;x1=PHI*a+(1-PHI)*b;f1=avgDist(rotBy(pts,x1),T);}
+    else{a=x1;x1=x2;f1=f2;x2=(1-PHI)*a+PHI*b;f2=avgDist(rotBy(pts,x2),T);}
+  }
+  return Math.min(f1,f2);
+}
+const TEMPL=Object.keys(RAW).map(name=>({name,pts:normalize(RAW[name].map(([x,y])=>({x,y})))}));
+function recognize(pts){
+  if(pathLen(pts)<40)return null;
+  const p=normalize(pts); if(!p)return null;
+  let best=Infinity,name='';
+  for(const t of TEMPL){const d=bestDist(p,t.pts); if(d<best){best=d;name=t.name}}
+  return{name,score:Math.max(0,1-best/(0.5*Math.SQRT2*SQ))};
+}
+
+/* ---------- audio (WebAudio) ---------- */
+let ac=null, drone=false;
+function audio(){
+  if(!ac){const C=window.AudioContext||window.webkitAudioContext; if(C)ac=new C();}
+  if(ac&&ac.state==='suspended')ac.resume();
+  if(ac&&!drone){drone=true;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=98;g.gain.value=.025;o.connect(g);g.connect(ac.destination);o.start();}
+}
+function tone(f,d,type,v,when){
+  if(!ac)return; const t=ac.currentTime+(when||0), o=ac.createOscillator(), g=ac.createGain();
+  o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d+.05);
+}
+const playOk=()=>[523,659,784,1047].forEach((f,i)=>tone(f,.5,'sine',.12,i*.12));
+const playFail=()=>tone(160,.5,'sawtooth',.05);
+const playFan=()=>[392,523,659,784,1047].forEach((f,i)=>tone(f,.8,'triangle',.12,i*.18));
+
+/* ---------- game state ---------- */
+let W=0,H=0,phase='title',players=[],turns=[],idx=0,world=[],stroke=null,turnStart=0,count=2;
+let stars=[],lanterns=[];
+const cur=()=>{const T=turns[idx];return T?players[T.pi]:null};
+
+function resize(){
+  const dpr=window.devicePixelRatio||1; W=innerWidth; H=innerHeight;
+  cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  stars=Array.from({length:120},()=>({x:Math.random()*W,y:Math.random()*H*.7,r:Math.random()*1.4+.3,t:Math.random()*6}));
+}
+addEventListener('resize',resize);
+
+/* ---------- drawing ---------- */
+function lantern(x,y,s,c,a){
+  if(s<.01)return; ctx.save(); ctx.globalAlpha=a;
+  const g=ctx.createRadialGradient(x,y,0,x,y,30*s); g.addColorStop(0,c); g.addColorStop(1,c+'00');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,30*s,0,7); ctx.fill();
+  ctx.fillStyle=c; ctx.beginPath(); ctx.ellipse(x,y,7*s,9*s,0,0,7); ctx.fill();
+  ctx.fillStyle='#fff3c4'; ctx.beginPath(); ctx.ellipse(x,y,3*s,4*s,0,0,7); ctx.fill();
+  ctx.restore();
+}
+function flower(x,y,s,c){
+  if(s<.01)return; ctx.save(); ctx.fillStyle=c; ctx.shadowColor=c; ctx.shadowBlur=10;
+  for(let k=0;k<6;k++){const th=k*Math.PI/3; ctx.beginPath(); ctx.ellipse(x+Math.cos(th)*10*s,y+Math.sin(th)*10*s,8*s,5*s,th,0,7); ctx.fill();}
+  ctx.shadowBlur=0; ctx.fillStyle='#ffe27a'; ctx.beginPath(); ctx.arc(x,y,4*s,0,7); ctx.fill(); ctx.restore();
+}
+function stone(x,y,s,c){
+  if(s<.01)return; ctx.save(); ctx.shadowColor=c; ctx.shadowBlur=18; ctx.fillStyle='#8c93a6';
+  ctx.beginPath(); ctx.ellipse(x,y,22*s,14*s,0,0,7); ctx.fill();
+  ctx.shadowBlur=0; ctx.fillStyle='rgba(255,255,255,.25)';
+  ctx.beginPath(); ctx.ellipse(x-6*s,y-5*s,8*s,4*s,-.3,0,7); ctx.fill(); ctx.restore();
+}
+function drawWorld(now){
+  for(const L of lanterns){
+    L.y-=L.v; if(L.y<-30){L.y=H+20;L.x=Math.random()*W;}
+    lantern(L.x+Math.sin(now/1000+L.p)*14,L.y,L.s,'#ffb45a',.55);
+  }
+  const k={lamp:0,flower:0,stone:0};
+  for(const it of world){
+    const i=k[it.kind]++, x=W*(.08+.84*((i*.618+.13)%1)), e=1-Math.pow(1-Math.min(1,(now-it.t0)/900),3);
+    if(it.kind==='lamp')lantern(x,H*(.2+.12*((i*.37)%1))+Math.sin(now/700+i)*5,e,it.color,1);
+    else if(it.kind==='flower')flower(x,H*.9,e,it.color);
+    else stone(x,H*(.42+.14*((i*.53)%1))+Math.sin(now/900+i)*6,e,it.color);
+  }
+}
+function drawGuide(){
+  const T=turns[idx]; if(!T)return;
+  const sc=Math.min(W,H)*.12, pts=RAW[TRIALS[T.t].shape];
+  ctx.save(); ctx.strokeStyle='rgba(255,220,140,.6)'; ctx.lineWidth=3; ctx.setLineDash([8,8]); ctx.beginPath();
+  pts.forEach(([x,y],i)=>i?ctx.lineTo(W/2+x*sc,H*.36+y*sc):ctx.moveTo(W/2+x*sc,H*.36+y*sc));
+  ctx.stroke(); ctx.restore();
+}
+function frame(now){
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#050922'); g.addColorStop(.6,'#1b2050'); g.addColorStop(1,'#2b2148');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  for(const s of stars){ctx.globalAlpha=.4+.6*Math.abs(Math.sin(now/1000+s.t));ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();}
+  ctx.globalAlpha=1;
+  ctx.fillStyle='#161c46'; ctx.beginPath(); ctx.moveTo(0,H);
+  for(let x=0;x<=W;x+=12)ctx.lineTo(x,H*.66-(Math.sin(x*.009)*.5+.5)*H*.2-(Math.sin(x*.023+1.3)*.5+.5)*H*.07);
+  ctx.lineTo(W,H); ctx.fill();
+  ctx.fillStyle='#0c112e'; ctx.fillRect(0,H*.86,W,H*.14);
+  drawWorld(now);
+  if(phase==='draw'){
+    drawGuide();
+    ctx.fillStyle='#fbeed0'; ctx.font='16px Georgia'; ctx.textAlign='center';
+    ctx.fillText('Time '+((performance.now()-turnStart)/1000).toFixed(1)+'s',W/2,H-30);
+  }
+  if(stroke&&stroke.length>1){
+    const P=cur(); ctx.save(); ctx.strokeStyle=P?P.color:'#fff'; ctx.lineWidth=6; ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.shadowColor=ctx.strokeStyle; ctx.shadowBlur=14; ctx.beginPath(); ctx.moveTo(stroke[0].x,stroke[0].y);
+    for(const p of stroke)ctx.lineTo(p.x,p.y); ctx.stroke(); ctx.restore();
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- input ---------- */
+const pt=e=>({x:e.clientX,y:e.clientY});
+cv.addEventListener('pointerdown',e=>{if(phase!=='draw')return;e.preventDefault();cv.setPointerCapture(e.pointerId);stroke=[pt(e)];});
+cv.addEventListener('pointermove',e=>{if(stroke&&phase==='draw')stroke.push(pt(e));});
+const release=()=>{if(!stroke||phase!=='draw')return;const s=stroke;stroke=null;evaluate(s);};
+cv.addEventListener('pointerup',release);
+cv.addEventListener('pointercancel',release);
+
+/* ---------- UI cards ---------- */
+function card(html,actions={}){
+  $('card').innerHTML=html;
+  for(const id in actions)$(id).onclick=()=>{audio();actions[id]()};
+  $('overlay').classList.remove('hidden');
+}
+const hideCard=()=>$('overlay').classList.add('hidden');
+function hudShow(on){$('hud').style.display=on?'block':'none'}
+function renderHUD(){
+  const T=turns[idx], tr=T?TRIALS[T.t]:null;
+  $('hud').innerHTML=(tr?`<b>${esc(tr.name)}</b> · Round ${T.r+1}/${ROUNDS}<br>`:'')+
+    players.map(p=>`<span class="sc"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}: <b>${p.score}</b></span>`).join('');
+}
+
+function showTitle(){
+  phase='title'; hudShow(false);
+  card(`<h1>Gurukul of Light</h1>
+    <div class="sub">Lamps, flowers and stones at a Himalayan gurukul</div>
+    <p>Long ago, students of many Kuls learned to call light, bloom and lift with patient hands.</p>
+    <h2>How to play</h2>
+    <ul>
+      <li>2 to 4 Kuls take turns on one device, passing it along.</li>
+      <li>Three trials: <b>Light the Lamps</b> (triangle), <b>Bloom the Flowers</b> (circle) and <b>Lift the Stones</b> (zigzag).</li>
+      <li>On your turn, trace the glowing yantra shown on screen with a mouse or your finger.</li>
+      <li>Accuracy and speed earn points for your Kul Cup.</li>
+    </ul>
+    <button class="btn" id="bStart">Enter the gurukul</button>`,{bStart:showSetup});
+}
+
+function setCount(n){
+  count=n;
+  for(let i=0;i<4;i++)$('r'+i).style.display=i<n?'flex':'none';
+}
+function swapColors(i){
+  const sel=$('k'+i), nv=+sel.value, old=+sel.dataset.prev;
+  const j=[0,1,2,3].find(x=>x!==i&&+$('k'+x).value===nv);
+  if(j!==undefined){$('k'+j).value=old;$('k'+j).dataset.prev=old;}
+  sel.dataset.prev=nv;
+}
+function showSetup(){
+  phase='setup'; hudShow(false);
+  let rows='';
+  for(let i=0;i<4;i++)rows+=`<div class="row" id="r${i}">
+    <input id="n${i}" value="${DEFAULT_KULS[i]}" maxlength="20" style="width:190px" aria-label="Kul name">
+    <select id="k${i}" data-prev="${i}" aria-label="Kul colour">${COLOR_NAMES.map((n,j)=>`<option value="${j}"${j===i?' selected':''}>${n}</option>`).join('')}</select></div>`;
+  card(`<h1>Choose your Kuls</h1><p>Each Kul is a group of students. Choose 2 to 4.</p>
+    <div class="row"><button class="btn alt" id="c2">2 Kuls</button><button class="btn alt" id="c3">3 Kuls</button><button class="btn alt" id="c4">4 Kuls</button></div>
+    ${rows}
+    <div class="row"><button class="btn alt" id="bBack">Back</button><button class="btn" id="bGo">Begin the trials</button></div>`,
+    {c2:()=>setCount(2),c3:()=>setCount(3),c4:()=>setCount(4),bBack:showTitle,bGo:startGame});
+  for(let i=0;i<4;i++)$('k'+i).onchange=()=>swapColors(i);
+  setCount(count);
+}
+
+function startGame(){
+  players=[];
+  for(let i=0;i<count;i++){
+    const sel=+$('k'+i).value;
+    players.push({name:$('n'+i).value.trim()||DEFAULT_KULS[i],color:COLORS[sel],score:0});
+  }
+  turns=[];
+  for(let t=0;t<TRIALS.length;t++)for(let r=0;r<ROUNDS;r++)players.forEach((_,pi)=>turns.push({t,r,pi}));
+  idx=0; world=[]; hudShow(true); nextTurn();
+}
+
+function nextTurn(){
+  if(idx>=turns.length)return endGame();
+  const T=turns[idx], P=players[T.pi], tr=TRIALS[T.t];
+  phase='pass'; renderHUD();
+  card(`<div class="sub">Trial ${T.t+1} of ${TRIALS.length} · Round ${T.r+1} of ${ROUNDS}</div>
+    <h2>${tr.name}</h2>
+    <p>Pass the device to</p>
+    <h1 style="color:${P.color}">${esc(P.name)}</h1>
+    <p>Trace the <b>${tr.shape}</b> yantra shown on the screen.</p>
+    <button class="btn" id="bReady">I am ready</button>`,
+    {bReady:()=>{hideCard();stroke=null;phase='draw';turnStart=performance.now();}});
+}
+
+function evaluate(s){
+  const T=turns[idx], P=players[T.pi], tr=TRIALS[T.t], secs=(performance.now()-turnStart)/1000;
+  const r=recognize(s);
+  if(!r){
+    phase='result';
+    card(`<p>That stroke was too short to read. Try again, a little larger.</p>
+      <button class="btn" id="bRetry">Try again</button>`,{bRetry:()=>{hideCard();phase='draw';turnStart=performance.now();}});
+    return;
+  }
+  const ok=r.name===tr.shape && r.score>=PASS_SCORE;
+  const speed=Math.max(0,1-secs/30);
+  const pts=ok?Math.round(1000*r.score*(0.6+0.4*speed)):0;
+  P.score+=pts;
+  if(ok){world.push({kind:tr.kind,color:P.color,t0:performance.now()});playOk();}
+  else playFail();
+  phase='result'; renderHUD();
+  const last=idx+1>=turns.length;
+  card(`<div class="sub">${esc(P.name)}</div>
+    <h2>${ok?tr.msg:'The yantra wavers...'}</h2>
+    <p>Read as a <b>${r.name}</b>. Accuracy ${Math.round(r.score*100)}%. Time ${secs.toFixed(1)}s.</p>
+    <p><b>+${pts} points</b></p>
+    <button class="btn" id="bNext">${last?'See the Kul Cup':'Next'}</button>`,
+    {bNext:()=>{idx++;nextTurn();}});
+}
+
+function endGame(){
+  phase='end'; hudShow(false); playFan();
+  const sorted=[...players].sort((a,b)=>b.score-a.score);
+  const top=sorted[0], tied=sorted.length>1&&sorted[1].score===top.score;
+  const cup=`<svg width="110" height="120" viewBox="0 0 120 130" aria-hidden="true">
+    <defs><linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#b07a16"/></linearGradient></defs>
+    <path d="M30 14h60v30c0 22-14 38-30 38S30 66 30 44z" fill="url(#gd)" stroke="#6b4a0c" stroke-width="3"/>
+    <path d="M30 24H14c0 18 8 26 18 28M90 24h16c0 18-8 26-18 28" fill="none" stroke="#b07a16" stroke-width="5"/>
+    <rect x="54" y="82" width="12" height="20" fill="#b07a16"/>
+    <rect x="36" y="102" width="48" height="12" rx="3" fill="url(#gd)" stroke="#6b4a0c" stroke-width="2"/></svg>`;
+  card(`<h1>The Kul Cup</h1>
+    ${cup}
+    <h2>${tied?'A shared blessing':esc(top.name)+' carries the cup'}</h2>
+    ${sorted.map(p=>`<div class="row"><span class="dot" style="background:${p.color}"></span>${esc(p.name)} <b>${p.score}</b></div>`).join('')}
+    <p class="sub">The lamps are lit and the stones have learned to float. Every Kul walked this path with care.
+    Go in peace, and let your light serve others.</p>
+    <button class="btn" id="bAgain">Play again</button>
+    <a class="btn alt" href="../">← All games</a>`,{bAgain:showSetup});
+}
+
+/* ---------- boot ---------- */
+resize();
+lanterns=Array.from({length:12},()=>({x:Math.random()*W,y:Math.random()*H,v:.2+Math.random()*.4,s:.6+Math.random()*.6,p:Math.random()*6}));
+showTitle();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

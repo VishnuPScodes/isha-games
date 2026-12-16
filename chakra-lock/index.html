@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chakra Lock</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 30%,#1d1030,#07050f 70%);color:#eae6f5;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+a{color:#c9b6ff}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;font-size:14px}
+.screen{display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
+.screen.on{display:flex}
+h1{font-weight:300;letter-spacing:4px;margin:6px 0}
+p{max-width:560px;line-height:1.55;color:#cfc8e6}
+button{background:#2a1d44;color:#eae6f5;border:1px solid #6d5aa0;border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer;margin:4px}
+button:hover:not(:disabled){background:#3d2a60}
+button:disabled{opacity:.35;cursor:default}
+.levels{display:grid;grid-template-columns:repeat(5,64px);gap:8px;margin:16px 0}
+.levels button{width:64px;height:48px;margin:0;font-size:16px}
+.bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:14px}
+#gameWrap{flex:1;display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;padding:8px}
+.panel{width:220px;background:rgba(255,255,255,.04);border:1px solid #3a2c5c;border-radius:12px;padding:12px;font-size:13px;line-height:1.45;text-align:left}
+.panel h3{margin:0 0 6px;font-size:14px;font-weight:600}
+.panel ul{padding-left:16px;margin:6px 0}
+.panel .lbl{color:#9d93b8;margin:8px 0 0;max-width:none}
+canvas{width:min(70vmin,560px);height:auto;display:block}
+#status{text-align:center;font-size:15px;min-height:24px;color:#e9d9a0;padding:4px}
+.keys{font-size:12px;color:#9d93b8;text-align:center;padding:8px;max-width:620px}
+.prog{font-size:13px;color:#9d93b8}
+@media (max-width:760px){.panel{width:100%;max-width:560px}}
+</style>
+</head>
+<body>
+<header>
+  <a href="../">&larr; All games</a>
+  <span style="letter-spacing:2px">CHAKRA LOCK</span>
+  <button id="sound">Sound: on</button>
+</header>
+
+<section id="title" class="screen on">
+  <h1>CHAKRA LOCK</h1>
+  <p>Seven rings, red to violet, each carrying a mark that must come to rest at the top. Player A (left hand) turns the odd rings 1, 3, 5, 7: <b>W / S</b> to choose, <b>A / D</b> to turn. Player B (right hand) turns the even rings 2, 4, 6: <b>&uarr; / &darr;</b> to choose, <b>&larr; / &rarr;</b> to turn.</p>
+  <p>Turning a ring also nudges its neighbours by half a step, so move together. Each player only sees fragments about the <i>other</i> player's rings. Talk, listen, and take turns. When all seven are aligned, the central Linga glows.</p>
+  <div class="levels" id="levels"></div>
+  <div class="prog" id="progressTxt"></div>
+  <p class="prog">Ten levels, each a little more intertwined than the last.</p>
+</section>
+
+<section id="game" class="screen">
+  <div class="bar">
+    <span>Level <b id="lvl">1</b> of 10</span>
+    <span>Moves <b id="moves">0</b></span>
+    <button id="restart">Restart level</button>
+    <button id="menu">Levels</button>
+  </div>
+  <div id="gameWrap">
+    <div class="panel">
+      <h3>Player A (left)</h3>
+      <div id="ownA"></div>
+      <div class="lbl">W / S select &middot; A / D turn</div>
+      <div class="lbl">Fragments on Player B's rings:</div>
+      <ul id="listA"></ul>
+    </div>
+    <canvas id="cv" width="600" height="600"></canvas>
+    <div class="panel">
+      <h3>Player B (right)</h3>
+      <div id="ownB"></div>
+      <div class="lbl">&uarr; / &darr; select &middot; &larr; / &rarr; turn</div>
+      <div class="lbl">Fragments on Player A's rings:</div>
+      <ul id="listB"></ul>
+    </div>
+  </div>
+  <div id="status"></div>
+  <div class="keys">Each side sees only hints about the other side's rings. M toggles sound. Esc returns to the level list.</div>
+</section>
+
+<section id="end" class="screen">
+  <h1>HARMONY IN SEVEN RINGS</h1>
+  <p>You and your partner brought all seven rings into balance. Thank you for listening, waiting, and finding the rhythm between you. Carry this quiet steadiness with you.</p>
+  <div>
+    <button id="again">Play again</button>
+    <a href="../">&larr; All games</a>
+  </div>
+</section>
+
+<script>
+const U = 24, N = 7;
+const COL = ['#ff3b3b', '#ff8a1f', '#ffd21f', '#3ddc6b', '#3bb8ff', '#4b5cff', '#b04bff'];
+const NAMES = ['Root', 'Sacral', 'Solar Plexus', 'Heart', 'Throat', 'Third Eye', 'Crown'];
+const RA = [0, 2, 4, 6], RB = [1, 3, 5];
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+
+let x = [0, 0, 0, 0, 0, 0, 0];   // positions in half-notches (24 per turn, 12 notches)
+let moves = 0, level = 1, cw = [0, 0], sel = { A: 0, B: 0 }, busy = false, timer = null;
+let progress = 0, audio = null, out = null, master = null, muted = false;
+
+try { progress = +(localStorage.getItem('chakraLock.progress') || 0) || 0; } catch (e) {}
+function saveProgress() { try { localStorage.setItem('chakraLock.progress', String(progress)); } catch (e) {} }
+
+function wrap(v) { return ((v % U) + U) % U; }
+function R(i) { return 270 - i * 28; }
+
+function rot(i, d) {
+  x[i] = wrap(x[i] + 2 * d);
+  for (let k = 1; k <= 2; k++) {
+    const w = cw[k - 1];
+    if (!w) continue;
+    [i - k, i + k].forEach(j => { if (j >= 0 && j < N) x[j] = wrap(x[j] + w * d); });
+  }
+}
+function solved() { return x.every(v => v === 0); }
+
+function show(id) {
+  ['title', 'game', 'end'].forEach(s => $(s).classList.toggle('on', s === id));
+  if (id === 'title') buildLevels();
+}
+
+function buildLevels() {
+  const g = $('levels');
+  g.innerHTML = '';
+  for (let L = 1; L <= 10; L++) {
+    const b = document.createElement('button');
+    b.textContent = L;
+    b.disabled = L > progress + 1;
+    b.onclick = () => startLevel(L);
+    g.appendChild(b);
+  }
+  $('progressTxt').textContent = progress >= 10 ? 'All ten levels complete.' : 'Progress: ' + progress + ' of 10 levels complete.';
+}
+
+function startLevel(L) {
+  clearTimeout(timer);
+  level = L; cw = [L >= 4 ? 1 : 0, L >= 8 ? 1 : 0];
+  moves = 0; sel = { A: 0, B: 0 }; busy = false;
+  do {
+    x = [0, 0, 0, 0, 0, 0, 0];
+    for (let s = 0; s < 3 + L * 2; s++) rot(Math.floor(Math.random() * N), Math.random() < 0.5 ? 1 : -1);
+  } while (solved());
+  ensureAudio();
+  show('game');
+  render();
+  $('status').textContent = 'Level ' + L + ': bring all seven rings to rest at the top mark.';
+}
+
+function act(i, d) {
+  if (busy) return;
+  rot(i, d);
+  moves++;
+  tone(d > 0 ? 620 : 480, 0.12, 0.03, 0);
+  render();
+  if (solved()) onSolved();
+}
+
+function onSolved() {
+  busy = true;
+  progress = Math.max(progress, level);
+  saveProgress();
+  chord();
+  $('status').textContent = 'Harmony restored in ' + moves + ' moves. The Linga glows.';
+  timer = setTimeout(() => { if (level < 10) startLevel(level + 1); else show('end'); }, 2400);
+}
+
+function toMenu() { clearTimeout(timer); busy = false; show('title'); }
+
+function hint(i) {
+  let e = wrap(-x[i]);
+  if (e > 12) e -= U;
+  if (e === 0) return 'resting on the mark.';
+  const a = Math.abs(e), dir = e > 0 ? 'clockwise' : 'counter-clockwise';
+  const link = level >= 4 ? ' It also shifts when its neighbours turn.' : '';
+  if (level <= 3) { const n = a / 2; return 'turn ' + dir + ' about ' + n + ' ' + (n === 1 ? 'notch' : 'notches') + '.' + link; }
+  if (level <= 7) return 'turn ' + dir + ': ' + (a <= 3 ? 'a little' : a <= 8 ? 'some' : 'a lot') + '.' + link;
+  return 'off-centre, direction unclear.' + link;
+}
+
+function fillPanels() {
+  $('listA').innerHTML = RB.map(i => '<li>Ring ' + (i + 1) + ' (' + NAMES[i] + '): ' + hint(i) + '</li>').join('');
+  $('listB').innerHTML = RA.map(i => '<li>Ring ' + (i + 1) + ' (' + NAMES[i] + '): ' + hint(i) + '</li>').join('');
+  $('ownA').textContent = 'You turn rings ' + RA.map(i => i + 1).join(', ') + '. Selected: ring ' + (RA[sel.A] + 1) + '.';
+  $('ownB').textContent = 'You turn rings ' + RB.map(i => i + 1).join(', ') + '. Selected: ring ' + (RB[sel.B] + 1) + '.';
+}
+
+function drawCanvas() {
+  const W = cv.width, c = W / 2, sv = solved();
+  ctx.clearRect(0, 0, W, W);
+  for (let i = 0; i < N; i++) {
+    const r = R(i), al = x[i] === 0;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2);
+    ctx.strokeStyle = COL[i]; ctx.lineWidth = 14;
+    ctx.globalAlpha = al ? 0.6 : 0.22;
+    ctx.shadowColor = COL[i]; ctx.shadowBlur = al ? 26 : 8;
+    ctx.stroke();
+    ctx.restore();
+    const sa = RA[sel.A] === i, sb = RB[sel.B] === i;
+    if (sa || sb) {
+      ctx.save();
+      ctx.setLineDash([6, 5]); ctx.lineWidth = 2;
+      if (sa) { ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.arc(c, c, r + 13, 0, Math.PI * 2); ctx.stroke(); }
+      if (sb) { ctx.strokeStyle = '#ffd966'; ctx.beginPath(); ctx.arc(c, c, r - 13, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.restore();
+    }
+    for (let k = 0; k < 12; k++) {
+      const a = -Math.PI / 2 + k * Math.PI / 6 + x[i] * Math.PI / 12;
+      const px = c + r * Math.cos(a), py = c + r * Math.sin(a);
+      ctx.save();
+      ctx.shadowColor = COL[i]; ctx.shadowBlur = k === 0 ? 14 : 4;
+      ctx.fillStyle = k === 0 ? '#ffffff' : COL[i];
+      ctx.globalAlpha = k === 0 ? 1 : 0.85;
+      ctx.beginPath(); ctx.arc(px, py, k === 0 ? 7 : 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+  // fixed top marker
+  ctx.fillStyle = '#ffd966';
+  ctx.beginPath(); ctx.moveTo(c, 6); ctx.lineTo(c - 9, 22); ctx.lineTo(c + 9, 22); ctx.closePath(); ctx.fill();
+  // central Linga
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.shadowColor = '#ffe9a8'; ctx.shadowBlur = sv ? 60 : 8;
+  const g = ctx.createRadialGradient(0, -10, 4, 0, 0, 50);
+  g.addColorStop(0, sv ? '#fffbe8' : '#8f7ac7');
+  g.addColorStop(1, sv ? '#c9a6ff' : '#2b1f47');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(0, -6, 22, 40, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 34, 30, 9, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function render() {
+  drawCanvas();
+  fillPanels();
+  $('lvl').textContent = level;
+  $('moves').textContent = moves;
+}
+
+window.addEventListener('keydown', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === 'm') { toggleMute(); return; }
+  if (!$('game').classList.contains('on')) return;
+  if (k === 'Escape') { toMenu(); return; }
+  if (!['w', 's', 'a', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (k === 'w' || k === 's') sel.A = (sel.A + (k === 's' ? 1 : 3)) % 4;
+  else if (k === 'a' || k === 'd') act(RA[sel.A], k === 'd' ? 1 : -1);
+  else if (k === 'ArrowUp' || k === 'ArrowDown') sel.B = (sel.B + (k === 'ArrowDown' ? 1 : 2)) % 3;
+  else act(RB[sel.B], k === 'ArrowRight' ? 1 : -1);
+  render();
+});
+
+// ---- WebAudio: soft ambient drone and tiny tones ----
+function ensureAudio() {
+  if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  audio = new AC();
+  out = audio.createGain(); out.gain.value = muted ? 0 : 1; out.connect(audio.destination);
+  master = audio.createGain(); master.gain.value = 0.5; master.connect(out);
+  [[98, 0.05, 'sine'], [147, 0.035, 'sine'], [196.5, 0.012, 'triangle']].forEach(([f, v, t]) => {
+    const o = audio.createOscillator(); o.type = t; o.frequency.value = f;
+    const g = audio.createGain(); g.gain.value = v;
+    o.connect(g); g.connect(master); o.start();
+  });
+  const lfo = audio.createOscillator(); lfo.frequency.value = 0.07;
+  const lg = audio.createGain(); lg.gain.value = 0.15;
+  lfo.connect(lg); lg.connect(master.gain); lfo.start();
+}
+
+function tone(f, dur, vol, delay) {
+  if (!audio || muted) return;
+  const t = audio.currentTime + (delay || 0);
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = f; o.connect(g); g.connect(out);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+function chord() { tone(262, 2, 0.08, 0); tone(330, 2, 0.06, 0.2); tone(392, 2.6, 0.06, 0.4); }
+
+function toggleMute() {
+  muted = !muted;
+  if (out) out.gain.value = muted ? 0 : 1;
+  $('sound').textContent = muted ? 'Sound: off' : 'Sound: on';
+}
+
+$('sound').addEventListener('click', () => { ensureAudio(); toggleMute(); });
+$('restart').addEventListener('click', () => startLevel(level));
+$('menu').addEventListener('click', toMenu);
+$('again').addEventListener('click', () => show('title'));
+
+show('title');
+</script>
+</body>
+</html>
