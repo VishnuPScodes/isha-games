@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#3a3d6b">
+<title>Asana Silhouette</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#2a2740;color:#fff7ea;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:14px;opacity:0;pointer-events:none;transition:opacity .5s ease}
+.screen.on{opacity:1;pointer-events:auto}
+.reduce .screen,.reduce #hud,.reduce #info{transition:none}
+.card{background:rgba(34,24,44,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,230,200,.18);border-radius:22px;padding:24px 22px;max-width:470px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25);max-height:calc(100% - 16px);overflow:auto}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:clamp(32px,8vw,46px);letter-spacing:.02em}
+h2{font-family:Georgia,serif;font-weight:400;font-size:24px;margin-bottom:6px}
+.sub{opacity:.82;margin:8px 0 16px;line-height:1.5;font-size:15px}
+.small{font-size:13px;opacity:.75;line-height:1.45}
+.btn{display:inline-block;border:none;border-radius:999px;padding:12px 24px;margin:5px;font-size:16px;cursor:pointer;background:linear-gradient(135deg,#f8bd77,#e07f61);color:#2a1610;font-weight:600;box-shadow:0 6px 18px rgba(224,121,94,.3);transition:transform .2s ease,opacity .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn.ghost{background:rgba(255,255,255,.1);color:#fff7ea;box-shadow:none;border:1px solid rgba(255,255,255,.22)}
+.btn.sm{padding:8px 14px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.opt{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:12px 8px;cursor:pointer;color:#fff7ea;font-size:15px;transition:background .2s,transform .2s}
+.opt:hover{background:rgba(255,255,255,.16);transform:translateY(-2px)}
+.opt.sel{border-color:#ffc98a;background:rgba(255,190,120,.2)}
+.opt b{display:block;font-size:26px;margin-bottom:4px;font-weight:400}
+.opt.lock{opacity:.45;cursor:default}
+.modes{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.mode{text-align:left;padding:14px 16px}
+.mode strong{font-family:Georgia,serif;font-size:18px;font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
+.chip{font-size:13px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);cursor:pointer;color:#fff7ea}
+.chip.sel{border-color:#ffc98a;background:rgba(255,190,120,.22)}
+.chip.lock{opacity:.45;cursor:default}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:10px 12px;pointer-events:none;opacity:0;transition:opacity .4s;gap:8px}
+#hud.on{opacity:1}
+#hud.on .pill,#hud.on button{pointer-events:auto}
+.pill{background:rgba(20,14,30,.42);border-radius:999px;padding:7px 13px;font-size:14px;white-space:nowrap}
+.hbtn{background:rgba(20,14,30,.42);border:none;color:#fff7ea;border-radius:999px;width:36px;height:36px;font-size:16px;cursor:pointer;margin-left:4px}
+#matchWrap{display:flex;flex-direction:column;align-items:center;gap:4px}
+#matchBar{width:120px;height:6px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden}
+#matchFill{height:100%;width:0;background:linear-gradient(90deg,#f0a27a,#ffe3a3);transition:width .15s}
+#ready{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:none}
+#info{position:fixed;top:64px;left:50%;transform:translate(-50%,-8px);background:rgba(34,24,44,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,230,200,.2);border-radius:16px;padding:10px 16px;text-align:center;opacity:0;transition:opacity .5s,transform .5s;pointer-events:none;max-width:92vw}
+#info.on{opacity:1;transform:translate(-50%,0)}
+#info .sk{font-family:Georgia,serif;font-size:20px}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:rgba(34,24,44,.7);padding:8px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1}
+#tut{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);text-align:center;display:none;max-width:92vw}
+#tutText{background:rgba(34,24,44,.62);padding:10px 18px;border-radius:16px;font-size:16px;line-height:1.4;margin-bottom:6px}
+#banner{position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);font-family:Georgia,serif;font-size:clamp(26px,6vw,38px);opacity:0;transition:opacity .5s;pointer-events:none;text-shadow:0 2px 16px rgba(0,0,0,.35);text-align:center}
+#banner.on{opacity:1}
+.emoji{font-size:24px;letter-spacing:2px;margin:8px 0}
+.big{font-family:Georgia,serif;font-size:42px}
+.fact{background:rgba(255,255,255,.07);border-radius:14px;padding:12px;margin:12px 0;font-size:14px;line-height:1.5;text-align:left}
+.toggles{margin-top:12px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- In-game HUD -->
+<div id="hud">
+  <div><span class="pill" id="hWall">Wall 1/10</span> <span class="pill" id="hScore">0</span></div>
+  <div id="matchWrap"><span class="pill" id="hMatch">Match 0%</span><div id="matchBar"><div id="matchFill"></div></div></div>
+  <div><button class="hbtn" id="hSound" title="Sound">&#9835;</button><button class="hbtn" id="hMotion" title="Reduced motion">&#9680;</button><button class="hbtn" id="hHome" title="Menu">&#8962;</button></div>
+</div>
+<button class="btn" id="ready">Ready &#9656;</button>
+<div id="info"></div>
+<div id="toast"></div>
+<div id="banner"></div>
+<div id="tut"><div id="tutText"></div><button class="btn ghost sm" id="tutSkip">Skip tutorial</button></div>
+
+<!-- Title -->
+<div class="screen on" id="sTitle"><div class="card">
+  <h1>Asana Silhouette</h1>
+  <p class="sub">A wall of light drifts toward you, carrying the shape of an asana. Shape your yogi to flow through it.</p>
+  <button class="btn" id="bBegin">Begin</button>
+  <div class="row"><button class="btn ghost sm" id="bHow">How to play</button><button class="btn ghost sm" id="bKul">Change Kul</button></div>
+  <div class="row toggles"><button class="btn ghost sm" id="tSound"></button><button class="btn ghost sm" id="tMotion"></button></div>
+</div></div>
+
+<!-- Kul select -->
+<div class="screen" id="sKul"><div class="card">
+  <h2>Choose your Kul</h2>
+  <p class="sub">Your Kul travels with you on every result you share.</p>
+  <div class="grid" id="kulGrid"></div>
+</div></div>
+
+<!-- Mode select -->
+<div class="screen" id="sMode"><div class="card">
+  <h2>Choose your practice</h2>
+  <p class="small" id="mStats"></p>
+  <div class="modes">
+    <button class="opt mode" data-mode="daily"><strong>Daily Challenge</strong><br><span class="small">Ten walls, the same for everyone today.</span></button>
+    <button class="opt mode" data-mode="practice"><strong>Practice</strong><br><span class="small">Twelve gentler walls with a guiding glow.</span></button>
+    <button class="opt mode" data-mode="duo"><strong>2-Player</strong><br><span class="small">Take turns on the same six walls. Highest total match wins.</span></button>
+  </div>
+  <p class="small">Theme</p>
+  <div class="chips" id="themeChips"></div>
+  <button class="btn ghost sm" id="bBack">Back</button>
+</div></div>
+
+<!-- Results -->
+<div class="screen" id="sRes"><div class="card">
+  <h2 id="rTitle">Beautifully done</h2>
+  <div class="small" id="rKul"></div>
+  <div class="big" id="rScore">0</div>
+  <div class="emoji" id="rEmoji"></div>
+  <p class="small" id="rStats"></p>
+  <div class="fact" id="rFact"></div>
+  <div class="row"><button class="btn" id="bShare">Share result</button><button class="btn ghost" id="bAgain">Play again</button><button class="btn ghost" id="bMenu">Menu</button></div>
+</div></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Asana Silhouette - shape a 2-bone-IK yogi to pass through walls of light
+   ===================================================================== */
+const SLUG = 'asana-silhouette';
+const LINK = 'https://isha-games.vercel.app/' + SLUG + '/';
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, S = 1, CX = 0, GY = 0;
+
+/* ---------- Storage (always wrapped) ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('asil_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('asil_' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+};
+let prefersReduce = false;
+try { prefersReduce = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+const settings = { sound: store.get('sound', true), reduce: store.get('reduce', prefersReduce) };
+
+/* ---------- Seeded PRNG + dates ---------- */
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function dayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+/* ---------- Audio (Web Audio only, starts on first gesture) ---------- */
+let AC = null, master = null;
+function initAudio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = settings.sound ? 0.7 : 0; master.connect(AC.destination);
+    // Soft drone: low Sa + Pa through a lowpass with a slow breathing LFO
+    const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600;
+    const dg = AC.createGain(); dg.gain.value = 0.035; lp.connect(dg); dg.connect(master);
+    [110, 164.8, 220.4].forEach((f, i) => { const o = AC.createOscillator(); o.type = i === 2 ? 'triangle' : 'sine'; o.frequency.value = f; const g = AC.createGain(); g.gain.value = i === 2 ? 0.25 : 0.6; o.connect(g); g.connect(lp); o.start(); });
+    const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 0.08; lg.gain.value = 0.015; lfo.connect(lg); lg.connect(dg.gain); lfo.start();
+  } catch (e) { AC = null; }
+}
+function tone(f, dur, type, vol, delay) {
+  if (!AC || !settings.sound) return;
+  const t = AC.currentTime + (delay || 0), o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'sine'; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.12, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+}
+function bell(f, d) { tone(f, 2.4, 'sine', 0.13, d); tone(f * 2.76, 1.3, 'sine', 0.035, d); tone(f * 5.4, 0.6, 'sine', 0.012, d); }
+function flute(f, d) { tone(f, 0.7, 'sine', 0.08, d); tone(f * 2, 0.5, 'sine', 0.012, d); }
+const PENTA = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3];
+function setSound(on) { settings.sound = on; store.set('sound', on); if (master) master.gain.value = on ? 0.7 : 0; syncToggles(); }
+function setReduce(on) { settings.reduce = on; store.set('reduce', on); document.body.classList.toggle('reduce', on); initMotes(); syncToggles(); }
+
+/* ---------- Content ---------- */
+const KULS = [
+  { id: 'nandi', name: 'Nandi', e: '🐂', d: 'Steadfast patience' },
+  { id: 'garuda', name: 'Garuda', e: '🦅', d: 'Soaring vision' },
+  { id: 'naga', name: 'Naga', e: '🐍', d: 'Quiet awareness' },
+  { id: 'gaja', name: 'Gaja', e: '🐘', d: 'Gentle strength' }
+];
+const FACTS = [
+  'The Sanskrit word "asana" literally means "seat". Early yoga texts used it for a steady, comfortable posture for meditation; the many standing and balancing poses came later.',
+  'Many asanas are named after animals and natural forms - tree, cobra, crow, mountain, camel - reflecting a long tradition of learning from nature.',
+  'Virabhadrasana, the Warrior poses, are named after Virabhadra, a fierce warrior figure from Indian mythology.',
+  'Natarajasana, Dancer pose, takes its name from Nataraja, the form of Shiva as the cosmic dancer.',
+  'Balancing poses train proprioception: your body\'s inner sense of where each part is in space.',
+  'The Hatha Yoga Pradipika, a classic medieval text on hatha yoga, describes a small set of asanas, including Paschimottanasana, which is still widely practised today.',
+  'In traditional practice, a posture held with steady, easy breath is valued more than pushing into an extreme shape.',
+  '"Hatha" is often explained as "ha" (sun) and "tha" (moon) - a practice of balancing opposite qualities within.',
+  'Tadasana, Mountain pose, looks simple, yet it is the base from which most standing poses begin and return.'
+];
+
+/* ---------- Skeleton & poses ----------
+   Angles in degrees: dir(a) = (sin a, cos a): 0 = down, 90 = forward (+x), 180 = up, -90 = back.
+   Arms: forearm = upper + bend (elbow folds forward). Legs: shin = upper - bend (knee folds back).
+   The player's IK uses the same bend sides, so every pose is reachable. */
+const L = { torso: 56, neck: 16, head: 10, ua: 28, fa: 26, th: 34, sh: 34 };
+// [sanskrit, english, benefit, difficulty, torso, armA, armB, legA, legB]
+const POSES = [
+  ['Tadasana', 'Mountain', 'Builds steady posture and awareness of alignment.', 0, 180, [6, 0], [-6, 0], [2, 0], [-2, 0]],
+  ['Urdhva Hastasana', 'Upward Salute', 'Stretches the sides of the body and the shoulders.', 1, 180, [172, 0], [188, 0], [3, 0], [-3, 0]],
+  ['Vrikshasana', 'Tree', 'Strengthens the standing leg and steadies focus.', 2, 180, [160, 30], [160, 30], [0, 0], [70, 150]],
+  ['Virabhadrasana I', 'Warrior I', 'Strengthens the legs and opens the chest and hips.', 2, 172, [176, 0], [176, 0], [62, 62], [-42, 0]],
+  ['Virabhadrasana II', 'Warrior II', 'Builds stamina and strengthens the legs and ankles.', 1, 180, [90, 0], [-90, 0], [62, 62], [-42, 0]],
+  ['Virabhadrasana III', 'Warrior III', 'Strengthens the ankles and legs and improves balance.', 3, 90, [90, 0], [90, 0], [14, 0], [-88, 0]],
+  ['Trikonasana', 'Triangle', 'Stretches the hamstrings, hips and spine.', 2, 112, [0, 0], [180, 0], [35, 0], [-35, 0]],
+  ['Bhujangasana', 'Cobra', 'Gently strengthens the back and opens the chest.', 1, 155, [-20, 40], [-20, 40], [-90, 0], [-90, 0]],
+  ['Navasana', 'Boat', 'Strengthens the core and the hip flexors.', 2, -140, [90, 0], [90, 0], [130, 0], [130, 0]],
+  ['Bakasana', 'Crow', 'Strengthens the arms and wrists and builds focus.', 3, 70, [-10, 25], [-10, 25], [55, 150], [55, 150]],
+  ['Natarajasana', 'Dancer', 'Opens the chest and shoulders and improves balance.', 3, 150, [160, 0], [-110, 0], [12, 0], [-100, 80]],
+  ['Utkatasana', 'Chair', 'Strengthens the thighs, ankles and back.', 1, 160, [160, 0], [160, 0], [50, 70], [50, 70]],
+  ['Balasana', "Child's Pose", 'A resting pose that gently stretches the back and hips.', 1, 95, [95, 0], [95, 0], [70, 160], [70, 160]],
+  ['Adho Mukha Svanasana', 'Downward-Facing Dog', 'Stretches the hamstrings and calves, strengthens the shoulders.', 2, 55, [57, 0], [57, 0], [-25, 0], [-25, 0]],
+  ['Phalakasana', 'Plank', 'Strengthens the arms, shoulders and core.', 1, 116, [0, 0], [0, 0], [-64, 0], [-64, 0]],
+  ['Paschimottanasana', 'Seated Forward Bend', 'Stretches the spine and the backs of the legs.', 2, 100, [95, 0], [95, 0], [90, 0], [90, 0]],
+  ['Dandasana', 'Staff', 'Strengthens the back muscles and improves posture.', 1, 180, [0, 0], [0, 0], [90, 0], [90, 0]],
+  ['Setu Bandhasana', 'Bridge', 'Opens the chest and strengthens the back and legs.', 2, -70, [90, 0], [90, 0], [95, 95], [95, 95]],
+  ['Ustrasana', 'Camel', 'Opens the front of the body and strengthens the back.', 3, -140, [-5, 0], [-5, 0], [0, 90], [0, 90]],
+  ['Malasana', 'Garland', 'Opens the hips and gently stretches the ankles.', 2, 170, [20, 150], [20, 150], [100, 110], [100, 110]],
+  ['Sukhasana', 'Easy Pose', 'Calms the mind and gently opens the hips.', 1, 180, [10, 30], [10, 30], [85, 170], [85, 170]],
+  ['Uttanasana', 'Standing Forward Bend', 'Stretches the hamstrings and calms the mind.', 2, 40, [-70, 0], [-70, 0], [0, 0], [0, 0]],
+  ['Ardha Chandrasana', 'Half Moon', 'Strengthens the legs and core and improves balance.', 3, 95, [0, 0], [180, 0], [16, 0], [-95, 0]],
+  ['Anjaneyasana', 'Low Lunge', 'Stretches the hip flexors and the front of the thighs.', 2, 175, [175, 0], [175, 0], [88, 88], [-5, 85]]
+];
+const dir = a => { const r = a * Math.PI / 180; return [Math.sin(r), Math.cos(r)]; };
+const add = (p, d, l) => [p[0] + d[0] * l, p[1] + d[1] * l];
+
+/* Forward kinematics of a pose definition, grounded (lowest point at y = 0), optionally mirrored. */
+function fkPose(def, mirror) {
+  const hip = [0, 0], td = dir(def[4]);
+  const sh = add(hip, td, L.torso), head = add(sh, td, L.neck);
+  const el = [], ha = [], kn = [], ft = [];
+  [def[5], def[6]].forEach(a => { const e = add(sh, dir(a[0]), L.ua); el.push(e); ha.push(add(e, dir(a[0] + a[1]), L.fa)); });
+  [def[7], def[8]].forEach(l => { const k = add(hip, dir(l[0]), L.th); kn.push(k); ft.push(add(k, dir(l[0] - l[1]), L.sh)); });
+  const b = { hip, sh, head, el, ha, kn, ft };
+  let maxY = Math.max(head[1] + L.head - 2, ...allPts(b).map(p => p[1]));
+  eachPt(b, p => { p[1] -= maxY; if (mirror) p[0] = -p[0]; });
+  return b;
+}
+function allPts(b) { return [b.hip, b.sh, b.head, ...b.el, ...b.ha, ...b.kn, ...b.ft]; }
+function eachPt(b, fn) { allPts(b).forEach(fn); }
+
+/* Two-bone IK: side s = +1/-1 picks which way the middle joint bends. */
+function ik(root, target, a, b, s) {
+  const dx = target[0] - root[0], dy = target[1] - root[1], d = Math.hypot(dx, dy) || 1e-4;
+  const ux = dx / d, uy = dy / d, dc = Math.min(a + b - 0.01, Math.max(Math.abs(a - b) + 0.01, d));
+  const c = (a * a + dc * dc - b * b) / (2 * a * dc), sn = Math.sqrt(Math.max(0, 1 - c * c));
+  const px = uy, py = -ux;
+  return [[root[0] + a * (ux * c + s * px * sn), root[1] + a * (uy * c + s * py * sn)], [root[0] + ux * dc, root[1] + uy * dc]];
+}
+
+/* ---------- The player's yogi ---------- */
+const yogi = { hip: [0, -68], ang: 180, hands: [[0, 0], [0, 0]], feet: [[0, 0], [0, 0]], face: 1, wob: 0 };
+function setYogiFrom(b, face) {
+  yogi.hip = b.hip.slice(); yogi.ang = Math.atan2(b.sh[0] - b.hip[0], b.sh[1] - b.hip[1]) * 180 / Math.PI;
+  yogi.hands = b.ha.map(p => p.slice()); yogi.feet = b.ft.map(p => p.slice()); yogi.face = face; yogi.wob = 0;
+}
+function resetYogi(face) { setYogiFrom(fkPose(POSES[0], face < 0), face); }
+function flipYogi() {
+  yogi.hip[0] = -yogi.hip[0]; yogi.ang = -yogi.ang; yogi.face = -yogi.face;
+  yogi.hands.forEach(p => p[0] = -p[0]); yogi.feet.forEach(p => p[0] = -p[0]);
+}
+function solveYogi() {
+  const td = dir(yogi.ang), sh = add(yogi.hip, td, L.torso), head = add(sh, td, L.neck);
+  const el = [], ha = [], kn = [], ft = [];
+  for (let i = 0; i < 2; i++) {
+    const A = ik(sh, yogi.hands[i], L.ua, L.fa, -yogi.face); el.push(A[0]); ha.push(A[1]);
+    const B = ik(yogi.hip, yogi.feet[i], L.th, L.sh, yogi.face); kn.push(B[0]); ft.push(B[1]);
+  }
+  return { hip: yogi.hip.slice(), sh, head, el, ha, kn, ft };
+}
+/* Centre of gravity (rough body-mass weights) */
+function cog(b) {
+  const w = [[b.hip, 4], [b.sh, 3], [b.head, 1.5], [b.el[0], .4], [b.el[1], .4], [b.ha[0], .4], [b.ha[1], .4], [b.kn[0], 1.2], [b.kn[1], 1.2], [b.ft[0], .8], [b.ft[1], .8]];
+  let x = 0, t = 0; w.forEach(([p, m]) => { x += p[0] * m; t += m; }); return x / t;
+}
+/* Balance: if standing on one foot only, the yogi leans + wobbles when the COG drifts off the foot. */
+let balanceMsgT = 0;
+function applyBalance(b, dt, time) {
+  const near = p => p[1] > -4;
+  const supports = [b.hip, b.sh, b.head, ...b.el, ...b.ha, ...b.kn].filter(near).length;
+  const onFeet = b.ft.filter(near);
+  let target = 0;
+  if (supports === 0 && onFeet.length === 1) {
+    const foot = onFeet[0], off = cog(b) - foot[0], T = 13;
+    if (Math.abs(off) > T) {
+      const lean = Math.sign(off) * Math.min(0.32, (Math.abs(off) - T) * 0.018);
+      target = lean + (settings.reduce ? 0 : Math.sin(time * 5) * Math.abs(lean) * 0.6);
+      balanceMsgT += dt; if (balanceMsgT > 1.2) { toast('Find your centre: keep your weight over the standing foot'); balanceMsgT = -4; }
+    }
+    yogi.wob += (target - yogi.wob) * Math.min(1, dt * 5);
+    if (Math.abs(yogi.wob) > 0.001) {
+      const c = Math.cos(yogi.wob), s = Math.sin(yogi.wob), fx = foot[0], fy = foot[1];
+      eachPt(b, p => { const dx = p[0] - fx, dy = p[1] - fy; p[0] = fx + dx * c - dy * s; p[1] = fy + dx * s + dy * c; });
+    }
+  } else yogi.wob *= 0.85;
+  return b;
+}
+
+/* ---------- Match score: weighted joint distance (arms/legs may swap sides) ---------- */
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function matchPct(b, t) {
+  let s = dist(b.hip, t.hip) + dist(b.sh, t.sh) + dist(b.head, t.head);
+  const arm = (i, j) => dist(b.el[i], t.el[j]) * .6 + dist(b.ha[i], t.ha[j]);
+  const leg = (i, j) => dist(b.kn[i], t.kn[j]) * .6 + dist(b.ft[i], t.ft[j]);
+  s += Math.min(arm(0, 0) + arm(1, 1), arm(0, 1) + arm(1, 0));
+  s += Math.min(leg(0, 0) + leg(1, 1), leg(0, 1) + leg(1, 0));
+  const avg = s / 9.4;
+  return Math.max(0, Math.min(100, 100 * (1 - Math.max(0, avg - 3) / 36)));
+}
+
+/* ---------- Themes (unlocked by walls passed) ---------- */
+const THEMES = {
+  dawn: { name: 'Dawn', need: 0, sky: ['#3a3d6b', '#c9787a', '#f6c99b'], sun: '255,226,176', hill: ['#6e5068', '#8a6070'], ground: ['#7a5a44', '#4a3628'], wall: ['#fff6e2', '#ffd3a0'], rim: '#ffffff', yogi: '#4a2622', yogi2: '#6e3c32', acc: '#ffb36b', mote: '255,236,205' },
+  dusk: { name: 'Dusk', need: 8, sky: ['#1f1b3a', '#6b3f6b', '#e48a5c'], sun: '255,170,120', hill: ['#3a2440', '#52304e'], ground: ['#3e2a32', '#22161e'], wall: ['#ffe4c4', '#ffb88a'], rim: '#fff3e0', yogi: '#2a1626', yogi2: '#43263c', acc: '#ffad7a', mote: '255,200,170' },
+  night: { name: 'Temple Night', need: 25, sky: ['#070b1f', '#18214a', '#3b3a6b'], sun: '200,210,255', hill: ['#121733', '#1c2244'], ground: ['#1f1b2c', '#100d18'], wall: ['#dfe6ff', '#a9b8ff'], rim: '#ffffff', yogi: '#f2d49b', yogi2: '#c9a86a', acc: '#ffd27a', mote: '255,230,170' },
+  sandal: { name: 'Sandalwood Noon', need: 50, sky: ['#8fb8c9', '#e9d6ae', '#f7e7c6'], sun: '255,250,225', hill: ['#b99a78', '#cdb08c'], ground: ['#a07850', '#6e5034'], wall: ['#fffaf0', '#ffe2b5'], rim: '#fff', yogi: '#5e3219', yogi2: '#80492a', acc: '#e48a3a', mote: '255,250,230' }
+};
+let themeId = store.get('theme', 'dawn');
+const totalPasses = () => store.get('passes', 0);
+function themeUnlocked(id) { return totalPasses() >= THEMES[id].need; }
+if (!THEMES[themeId] || !themeUnlocked(themeId)) themeId = 'dawn';
+const TH = () => THEMES[themeId];
+
+/* ---------- Layout & background cache ---------- */
+const bgCv = document.createElement('canvas'), bgCtx = bgCv.getContext('2d');
+const wallCv = document.createElement('canvas'), wallCtx = wallCv.getContext('2d');
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = W * DPR | 0; cv.height = H * DPR | 0;
+  S = Math.min(W / 300, H * 0.62 / 200); CX = W / 2; GY = H * 0.86;
+  buildBg(); if (G && G.target) buildWall(G.target);
+}
+function buildBg() {
+  const th = TH(); bgCv.width = cv.width; bgCv.height = cv.height;
+  const c = bgCtx; c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  let g = c.createLinearGradient(0, 0, 0, GY);
+  g.addColorStop(0, th.sky[0]); g.addColorStop(.6, th.sky[1]); g.addColorStop(1, th.sky[2]);
+  c.fillStyle = g; c.fillRect(0, 0, W, GY + 1);
+  const sx = W * 0.74, sy = GY - H * 0.3, R = Math.max(W, H) * 0.45;
+  g = c.createRadialGradient(sx, sy, 0, sx, sy, R);
+  g.addColorStop(0, 'rgba(' + th.sun + ',.85)'); g.addColorStop(.06, 'rgba(' + th.sun + ',.55)'); g.addColorStop(.3, 'rgba(' + th.sun + ',.12)'); g.addColorStop(1, 'rgba(' + th.sun + ',0)');
+  c.fillStyle = g; c.fillRect(0, 0, W, GY);
+  // two layers of soft hills
+  th.hill.forEach((col, k) => {
+    c.fillStyle = col; c.beginPath(); c.moveTo(0, GY);
+    for (let x = 0; x <= W + 8; x += 8) c.lineTo(x, GY - H * (0.12 - k * 0.05) - Math.sin(x * 0.006 + k * 2) * H * 0.03 - Math.sin(x * 0.017 + k) * H * 0.012);
+    c.lineTo(W, GY); c.fill();
+  });
+  g = c.createLinearGradient(0, GY, 0, H); g.addColorStop(0, th.ground[0]); g.addColorStop(1, th.ground[1]);
+  c.fillStyle = g; c.fillRect(0, GY, W, H - GY);
+  // faint perspective lines toward the vanishing point
+  const vy = GY - 80 * S; c.strokeStyle = 'rgba(255,240,220,.07)'; c.lineWidth = 1;
+  for (let i = -6; i <= 6; i++) { const bx = CX + i * W * 0.14, t = (H - GY) / (H - vy); c.beginPath(); c.moveTo(bx, H); c.lineTo(bx + (CX - bx) * t, GY); c.stroke(); }
+}
+
+/* ---------- Drawing helpers (world units: origin = stage centre on ground, +y down) ---------- */
+function worldT(c) { c.setTransform(DPR * S, 0, 0, DPR * S, DPR * CX, DPR * GY); }
+function poly(c, pts) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.stroke(); }
+function strokeBody(c, b, w, col, col2, headR) {
+  c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = w;
+  c.strokeStyle = col2; poly(c, [b.sh, b.el[1], b.ha[1]]); poly(c, [b.hip, b.kn[1], b.ft[1]]);
+  c.strokeStyle = col; poly(c, [b.hip, b.kn[0], b.ft[0]]); poly(c, [b.hip, b.sh, b.head]); poly(c, [b.sh, b.el[0], b.ha[0]]);
+  c.fillStyle = col; c.beginPath(); c.arc(b.head[0], b.head[1], headR, 0, 7); c.fill();
+}
+function rrect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+/* Pre-render the wall of light with its silhouette cut-out (once per wall) */
+function buildWall(t) {
+  const th = TH(), k = Math.min(S * DPR, 4); wallCv.width = 280 * k | 0; wallCv.height = 200 * k | 0;
+  const c = wallCtx; c.setTransform(k, 0, 0, k, 140 * k, 200 * k);
+  const g = c.createLinearGradient(0, -200, 0, 0); g.addColorStop(0, th.wall[0]); g.addColorStop(1, th.wall[1]);
+  c.fillStyle = g; rrect(c, -140, -200, 280, 200, 14); c.fill();
+  c.globalAlpha = .18; c.fillStyle = '#fff'; for (let y = -192; y < 0; y += 12) c.fillRect(-140, y, 280, 1.5); c.globalAlpha = 1;
+  c.globalCompositeOperation = 'destination-out'; strokeBody(c, t, 17, '#000', '#000', 13);
+  c.globalCompositeOperation = 'source-atop'; strokeBody(c, t, 24, th.rim, th.rim, 16);
+  c.globalCompositeOperation = 'source-over';
+}
+const VP = [0, -80];
+const persp = z => z <= 1 ? 1 / (1 + 3.2 * (1 - z)) : 1 + (z - 1) * 2.2;
+function drawWall(z, alpha) {
+  const s = persp(z); worldT(ctx); ctx.translate(VP[0], VP[1]); ctx.scale(s, s); ctx.translate(-VP[0], -VP[1]);
+  ctx.globalAlpha = alpha * 0.35; const g = ctx.createRadialGradient(0, -100, 10, 0, -100, 220);
+  g.addColorStop(0, 'rgba(' + TH().mote + ',.8)'); g.addColorStop(1, 'rgba(' + TH().mote + ',0)'); ctx.fillStyle = g; ctx.fillRect(-240, -320, 480, 400);
+  ctx.globalAlpha = alpha; ctx.drawImage(wallCv, -140, -200, 280, 200); ctx.globalAlpha = 1;
+}
+function drawYogi(b, handlesOn) {
+  const th = TH(); worldT(ctx);
+  ctx.globalAlpha = .22; strokeBody(ctx, b, 17, th.acc, th.acc, 14); ctx.globalAlpha = 1;
+  strokeBody(ctx, b, 10, th.yogi, th.yogi2, L.head);
+  if (!handlesOn) return;
+  handleList(b).forEach(h => {
+    const act = drags.some(d => d.h.k === h.k && d.h.i === h.i), pulse = tutPulse(h) ? 1 + Math.sin(now * 6) * .25 : 1;
+    ctx.fillStyle = th.acc; ctx.globalAlpha = act ? 1 : .85;
+    ctx.beginPath(); ctx.arc(h.p[0], h.p[1], (h.k === 'head' ? 5 : 6) * (act ? 1.25 : 1), 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(h.p[0], h.p[1], (h.k === 'head' ? 13 : 9.5) * pulse, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 1;
+  });
+}
+function drawLotus(p, t) {
+  worldT(ctx); ctx.save(); ctx.translate(p[0], p[1]); const s = 1 + Math.sin(t * 4) * .08; ctx.scale(s, s);
+  ctx.fillStyle = 'rgba(255,190,200,.85)';
+  for (let i = -2; i <= 2; i++) { ctx.save(); ctx.rotate(i * .45); ctx.beginPath(); ctx.ellipse(0, -7, 3.5, 8, 0, 0, 7); ctx.fill(); ctx.restore(); }
+  ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, -3, 15, 0, 7); ctx.stroke(); ctx.restore();
+}
+
+/* ---------- Particles: background motes/petals + effect sparkles ---------- */
+let motes = [], parts = [];
+function initMotes() {
+  const n = settings.reduce ? 12 : 42; motes = [];
+  for (let i = 0; i < n; i++) motes.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.2, vx: .004 + Math.random() * .01, vy: -.004 - Math.random() * .008, ph: Math.random() * 7, petal: Math.random() < .3 });
+}
+function drawMotes(dt) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); const m = settings.reduce ? .3 : 1, col = TH().mote;
+  motes.forEach(o => {
+    o.x += o.vx * dt * m; o.y += o.vy * dt * m; o.ph += dt;
+    if (o.y < -.05) { o.y = 1.02; o.x = Math.random(); } if (o.x > 1.05) o.x = -.05;
+    const x = o.x * W + Math.sin(o.ph * .7) * 10, y = o.y * H;
+    ctx.globalAlpha = .35 + Math.sin(o.ph) * .2;
+    if (o.petal) { ctx.fillStyle = 'rgba(255,190,200,.9)'; ctx.beginPath(); ctx.ellipse(x, y, o.r * 2.2, o.r, o.ph, 0, 7); ctx.fill(); }
+    else { ctx.fillStyle = 'rgba(' + col + ',1)'; ctx.beginPath(); ctx.arc(x, y, o.r, 0, 7); ctx.fill(); }
+  });
+  ctx.globalAlpha = 1;
+}
+function burstAlong(b, n, col, speed) {
+  const segs = [[b.hip, b.sh], [b.sh, b.head], [b.sh, b.el[0]], [b.el[0], b.ha[0]], [b.sh, b.el[1]], [b.el[1], b.ha[1]], [b.hip, b.kn[0]], [b.kn[0], b.ft[0]], [b.hip, b.kn[1]], [b.kn[1], b.ft[1]]];
+  n = settings.reduce ? n / 4 | 0 : n;
+  for (let i = 0; i < n; i++) {
+    const s = segs[i % segs.length], t = Math.random(), a = Math.random() * 7, v = speed * (.3 + Math.random());
+    parts.push({ x: s[0][0] + (s[1][0] - s[0][0]) * t, y: s[0][1] + (s[1][1] - s[0][1]) * t, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * .5, life: 1 + Math.random(), max: 2, r: 1 + Math.random() * 1.8, col });
+  }
+}
+function drawParts(dt) {
+  worldT(ctx);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.life -= dt; if (p.life <= 0) { parts.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 4 * dt;
+    ctx.globalAlpha = Math.min(1, p.life / p.max * 1.6); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- Input: drag hands, feet, head (torso lean) and hips; multi-touch ---------- */
+let drags = [];
+function handleList(b) {
+  return [{ k: 'ha', i: 0, p: b.ha[0] }, { k: 'ha', i: 1, p: b.ha[1] }, { k: 'ft', i: 0, p: b.ft[0] }, { k: 'ft', i: 1, p: b.ft[1] }, { k: 'head', i: 0, p: b.head }, { k: 'hip', i: 0, p: b.hip }];
+}
+const toWorld = e => [(e.clientX - CX) / S, (e.clientY - GY) / S];
+cv.addEventListener('pointerdown', e => {
+  initAudio(); if (!G || !lastBody) return;
+  const w = toWorld(e), R = (e.pointerType === 'mouse' ? 16 : 26);
+  let best = null, bd = 1e9;
+  handleList(lastBody).forEach(h => { if (drags.some(d => d.h.k === h.k && d.h.i === h.i)) return; const d = dist(w, h.p) - (h.k === 'ha' || h.k === 'ft' ? 3 : 0); if (d < bd) { bd = d; best = h; } });
+  if (best && bd < R) { drags.push({ id: e.pointerId, h: best }); try { cv.setPointerCapture(e.pointerId); } catch (er) {} flute(PENTA[(best.k === 'ha' ? 4 : best.k === 'ft' ? 1 : 2) + best.i], 0); e.preventDefault(); }
+});
+cv.addEventListener('pointermove', e => {
+  const d = drags.find(x => x.id === e.pointerId); if (!d) return;
+  const w = toWorld(e), y = Math.min(w[1], 0), x = Math.max(-135, Math.min(135, w[0]));
+  if (d.h.k === 'ha') yogi.hands[d.h.i] = [x, Math.max(-195, y)];
+  else if (d.h.k === 'ft') yogi.feet[d.h.i] = [x, Math.max(-195, y)];
+  else if (d.h.k === 'head') yogi.ang = Math.atan2(w[0] - yogi.hip[0], w[1] - yogi.hip[1]) * 180 / Math.PI;
+  else yogi.hip = [Math.max(-110, Math.min(110, w[0])), Math.max(-120, y)];
+});
+function endDrag(e) {
+  const i = drags.findIndex(x => x.id === e.pointerId); if (i < 0) return;
+  drags.splice(i, 1); const b = solveYogi(); // snap unreachable targets back onto the limb
+  yogi.hands = b.ha.map(p => p.slice()); yogi.feet = b.ft.map(p => p.slice());
+}
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+
+/* ---------- Game state ---------- */
+let G = null, lastBody = null, now = 0, tut = null;
+function genWalls(rng, n) {
+  const out = [], used = new Set();
+  for (let i = 0; i < n; i++) {
+    const maxD = i < 2 ? 1 : i < 5 ? 2 : 3;
+    let pool = POSES.map((_, j) => j).filter(j => j > 0 && POSES[j][3] <= maxD && !used.has(j));
+    if (!pool.length) pool = POSES.map((_, j) => j).filter(j => j > 0 && !used.has(j));
+    const p = pool[Math.floor(rng() * pool.length)]; used.add(p);
+    out.push({ p, m: i >= 3 && rng() < 0.35 });
+  }
+  return out;
+}
+function startGame(mode) {
+  const seed = mode === 'daily' ? hashStr(SLUG + dayStr()) : (Math.random() * 4294967296) >>> 0;
+  const n = { daily: 10, practice: 12, duo: 6, tutorial: 1 }[mode];
+  G = { mode, walls: mode === 'tutorial' ? [{ p: 1, m: false }] : genWalls(mulberry32(seed), n), wi: 0, player: 0, scores: [0, 0], sums: [0, 0], marks: [[], []], combo: [0, 0], bestCombo: 0, passes: [0, 0], state: 'idle', z: 0, t: 0, fast: false, dur: 10, target: null };
+  parts = []; resetYogi(1); showScreen(null); $('hud').classList.add('on');
+  if (mode !== 'tutorial') beginWall(); else updateHud();
+}
+function wallDuration() {
+  const i = G.wi;
+  if (G.mode === 'tutorial') return 16;
+  if (G.mode === 'practice') return Math.max(7, 12 - i * 0.4);
+  return Math.max(5, 10.5 - i * 0.55);
+}
+function beginWall() {
+  const w = G.walls[G.wi], face = w.m ? -1 : 1;
+  G.def = POSES[w.p]; G.target = fkPose(G.def, w.m); G.z = 0; G.state = 'approach'; G.fast = false; G.dur = wallDuration();
+  buildWall(G.target);
+  if (G.mode === 'duo') { resetYogi(face); banner('Player ' + (G.player + 1) + (w.m ? ' · mirrored' : '')); }
+  else if (yogi.face !== face) { flipYogi(); toast('Mirrored wall: your yogi turns to face it'); }
+  $('ready').style.display = 'block'; updateHud(); flute(PENTA[G.wi % 5], 0);
+}
+function evaluateWall() {
+  const pct = Math.round(matchPct(lastBody, G.target)), p = G.player, pass = pct >= 80;
+  G.state = 'result'; G.t = 0; G.lastPct = pct; G.lastPass = pass; $('ready').style.display = 'none';
+  if (pass) {
+    G.combo[p]++; G.passes[p]++; G.bestCombo = Math.max(G.bestCombo, G.combo[p]);
+    G.scores[p] += pct + (G.combo[p] - 1) * 10; bell(PENTA[5]); bell(PENTA[7], .18);
+    burstAlong(G.target, 90, TH().acc, 40); burstAlong(G.target, 40, '#ffffff', 25);
+  } else {
+    G.combo[p] = 0; G.scores[p] += Math.round(pct / 2); tone(196, 1.4, 'sine', .08); tone(146.8, 1.8, 'sine', .06, .1);
+    burstAlong(G.target, 70, 'rgba(' + TH().mote + ',1)', 14);
+  }
+  G.sums[p] += pct; G.marks[p].push(pct >= 92 ? '🌕' : pct >= 80 ? '🌔' : pct >= 60 ? '🌓' : '🌑');
+  const d = G.def;
+  showInfo('<div class="sk">' + d[0] + '</div><div>' + d[1] + ' · <b>' + pct + '%</b> ' + (pass ? (G.combo[p] > 1 ? '· flow x' + G.combo[p] : '· passed through') : '· the wall gently dissolves') + '</div><div class="small">' + d[2] + '</div>');
+  updateHud();
+}
+function nextWall() {
+  if (G.mode === 'tutorial') return tutorialDone();
+  if (G.mode === 'duo' && G.player === 0) G.player = 1; else { G.player = 0; G.wi++; }
+  if (G.wi >= G.walls.length) return endGame();
+  beginWall();
+}
+function quitToMenu() { G = null; drags = []; tut = null; $('hud').classList.remove('on'); $('ready').style.display = 'none'; $('tut').style.display = 'none'; hideInfo(); showMode(); }
+
+/* ---------- Main loop ---------- */
+let lastT = performance.now();
+function frame(t) {
+  const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t; now += dt;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bgCv, 0, 0);
+  drawMotes(dt);
+  if (G) {
+    // wall
+    if (G.state === 'approach') {
+      G.z += dt / G.dur * (G.fast ? 5 : 1);
+      if (G.z >= 1) { G.z = 1; evaluateWall(); }
+    }
+    if (G.target && G.state !== 'idle') {
+      let z = G.z, a = 0.35 + 0.65 * Math.min(1, G.z * 1.3);
+      if (G.state === 'result') { G.t += dt; if (G.lastPass) { z = 1 + G.t * 0.35; a = Math.max(0, 1 - G.t / 1.1); } else a = Math.max(0, 1 - G.t / 1.3); }
+      if (a > 0) drawWall(z, a);
+      // guiding glow of the target at full size as the wall nears
+      const gs = (G.mode === 'practice' || G.mode === 'tutorial') ? 0.15 : 0.55;
+      if (G.state === 'approach' && G.z > gs) { worldT(ctx); ctx.globalAlpha = Math.min(.22, (G.z - gs) * .6); strokeBody(ctx, G.target, 15, '#ffffff', '#ffffff', 12); ctx.globalAlpha = 1; }
+      if (G.state === 'result' && G.t > 1.7) nextWall();
+    }
+    // yogi
+    lastBody = applyBalance(solveYogi(), dt, now);
+    if (tut) tutorialStep(dt);
+    drawYogi(lastBody, G && (G.state !== 'result'));
+    drawParts(dt);
+    if (G && G.target && G.state === 'approach') setMatch(matchPct(lastBody, G.target));
+  } else drawParts(dt);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- HUD / UI helpers ---------- */
+function updateHud() {
+  if (!G) return;
+  const n = G.walls.length;
+  $('hWall').textContent = G.mode === 'tutorial' ? 'Tutorial' : (G.mode === 'duo' ? 'P' + (G.player + 1) + ' · ' : '') + 'Wall ' + Math.min(n, G.wi + 1) + '/' + n;
+  $('hScore').textContent = G.mode === 'duo' ? 'P1 ' + G.sums[0] + ' · P2 ' + G.sums[1] : 'Score ' + G.scores[0] + (G.combo[0] > 1 ? ' · flow x' + G.combo[0] : '');
+}
+let lastMatch = -1;
+function setMatch(p) { const r = Math.round(p); if (r === lastMatch) return; lastMatch = r; $('hMatch').textContent = 'Match ' + r + '%'; $('matchFill').style.width = r + '%'; $('hMatch').style.color = r >= 80 ? '#ffe3a3' : ''; }
+let toastT = 0;
+function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2400); }
+let infoT = 0;
+function showInfo(html) { const el = $('info'); el.innerHTML = html; el.classList.add('on'); clearTimeout(infoT); infoT = setTimeout(hideInfo, 3600); }
+function hideInfo() { $('info').classList.remove('on'); }
+let bannerT = 0;
+function banner(txt) { const el = $('banner'); el.textContent = txt; el.classList.add('on'); clearTimeout(bannerT); bannerT = setTimeout(() => el.classList.remove('on'), 1400); }
+function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+function syncToggles() {
+  $('tSound').textContent = 'Sound: ' + (settings.sound ? 'on' : 'off'); $('tMotion').textContent = 'Reduced motion: ' + (settings.reduce ? 'on' : 'off');
+  $('hSound').style.opacity = settings.sound ? 1 : .45; $('hMotion').style.opacity = settings.reduce ? 1 : .55;
+}
+
+/* ---------- Tutorial: learn by doing (~20 s) ---------- */
+const TUT = [
+  { text: 'Drag a glowing hand up to the lotus.', mark: [24, -170], k: 'ha' },
+  { text: 'Now drag a foot out to the lotus.', mark: [34, -20], k: 'ft' },
+  { text: 'A wall of light arrives. Match its shape (drag the head to lean, the hips to rise or sink). Tap Ready when set.', mark: null }
+];
+function startTutorial() { startGame('tutorial'); tut = { step: 0, t: 0 }; $('tut').style.display = 'block'; $('tutText').textContent = TUT[0].text; }
+function tutPulse(h) { return tut && TUT[tut.step] && TUT[tut.step].k === h.k; }
+function tutorialStep(dt) {
+  const s = TUT[tut.step]; if (!s) return; tut.t += dt;
+  if (s.mark) {
+    drawLotus(s.mark, now);
+    const pts = s.k === 'ha' ? lastBody.ha : lastBody.ft;
+    if (pts.some(p => dist(p, s.mark) < 14)) {
+      bell(PENTA[3 + tut.step * 2]); burstAlong(lastBody, 20, TH().acc, 20);
+      tut.step++; tut.t = 0; $('tutText').textContent = TUT[tut.step].text;
+      if (tut.step === 2) beginWall();
+    }
+  }
+}
+function tutorialDone() {
+  const passed = G.lastPass; store.set('tutDone', true);
+  $('tutText').textContent = passed ? 'Beautiful. You flowed through the wall.' : 'Breathe. Each wall is a fresh beginning.';
+  tut = null; G.state = 'idle';
+  setTimeout(() => { if (G && G.mode === 'tutorial') quitToMenu(); }, 1600);
+}
+
+/* ---------- Menus ---------- */
+function showMode() {
+  const st = store.get('streak', 0), best = store.get('bestDaily', 0), bp = store.get('bestPractice', 0);
+  $('mStats').textContent = 'Daily streak ' + st + ' · Daily best ' + best + ' · Practice best ' + bp + ' · Walls passed ' + totalPasses();
+  const tc = $('themeChips'); tc.innerHTML = '';
+  Object.keys(THEMES).forEach(id => {
+    const t = THEMES[id], un = themeUnlocked(id), b = document.createElement('button');
+    b.className = 'chip' + (id === themeId ? ' sel' : '') + (un ? '' : ' lock');
+    b.textContent = un ? t.name : t.name + ' · pass ' + t.need + ' walls';
+    b.onclick = () => { if (!un) return; themeId = id; store.set('theme', id); buildBg(); showMode(); };
+    tc.appendChild(b);
+  });
+  showScreen('sMode');
+}
+function buildKul() {
+  const g = $('kulGrid'); g.innerHTML = ''; const cur = store.get('kul', null);
+  KULS.forEach(k => {
+    const b = document.createElement('button'); b.className = 'opt' + (cur === k.id ? ' sel' : '');
+    b.innerHTML = '<b>' + k.e + '</b>' + k.name + '<br><span class="small">' + k.d + '</span>';
+    b.onclick = () => { initAudio(); store.set('kul', k.id); bell(PENTA[4]); afterKul(); };
+    g.appendChild(b);
+  });
+}
+let afterKul = () => showScreen('sTitle');
+const myKul = () => KULS.find(k => k.id === store.get('kul', 'nandi')) || KULS[0];
+
+/* ---------- Results, persistence, sharing ---------- */
+let shareText = '';
+function endGame() {
+  const g = G, kul = myKul(), today = dayStr(), n = g.walls.length;
+  $('hud').classList.remove('on'); $('ready').style.display = 'none'; hideInfo();
+  const before = Object.keys(THEMES).filter(themeUnlocked);
+  store.set('passes', totalPasses() + g.passes[0] + g.passes[1]);
+  const newly = Object.keys(THEMES).filter(id => themeUnlocked(id) && !before.includes(id));
+  let streak = store.get('streak', 0), stats = '', title = '', header = '';
+  if (g.mode === 'daily') {
+    const last = store.get('lastDaily', ''), y = new Date(); y.setDate(y.getDate() - 1);
+    if (last !== today) { streak = last === dayStr(y) ? streak + 1 : 1; store.set('streak', streak); store.set('lastDaily', today); }
+    if (g.scores[0] > store.get('bestDaily', 0)) store.set('bestDaily', g.scores[0]);
+  } else if (g.mode === 'practice' && g.scores[0] > store.get('bestPractice', 0)) store.set('bestPractice', g.scores[0]);
+  if (g.mode === 'duo') {
+    const a = g.sums[0], b = g.sums[1];
+    title = a === b ? 'A perfect tie. Harmony.' : 'Player ' + (a > b ? 1 : 2) + ' flows ahead';
+    $('rScore').textContent = a + ' : ' + b;
+    $('rEmoji').innerHTML = 'P1 ' + g.marks[0].join('') + '<br>P2 ' + g.marks[1].join('');
+    stats = 'Total match % over ' + n + ' shared walls. Passes: P1 ' + g.passes[0] + ', P2 ' + g.passes[1] + '.';
+    header = 'Asana Silhouette · 2-Player\nP1 ' + g.marks[0].join('') + ' ' + a + '\nP2 ' + g.marks[1].join('') + ' ' + b;
+  } else {
+    const p = g.passes[0];
+    title = p >= n * 0.8 ? 'Beautifully done' : p >= n / 2 ? 'Steady and graceful' : 'Breathe. Begin again.';
+    $('rScore').textContent = g.scores[0];
+    $('rEmoji').textContent = g.marks[0].join('');
+    const best = g.mode === 'daily' ? store.get('bestDaily', 0) : store.get('bestPractice', 0);
+    stats = p + '/' + n + ' walls passed · longest flow ' + g.bestCombo + ' · best ' + best + (g.mode === 'daily' ? ' · streak ' + streak : '');
+    header = 'Asana Silhouette · ' + (g.mode === 'daily' ? 'Daily ' + today : 'Practice') + '\n' + g.marks[0].join('') + '\nScore ' + g.scores[0] + ' · ' + p + '/' + n + ' walls' + (g.mode === 'daily' ? ' · streak ' + streak : '');
+  }
+  if (newly.length) stats += ' · New theme unlocked: ' + newly.map(id => THEMES[id].name).join(', ');
+  $('rTitle').textContent = title; $('rStats').textContent = stats;
+  $('rKul').textContent = kul.e + ' ' + kul.name + ' Kul';
+  $('rFact').innerHTML = '<b>Did you know?</b> ' + FACTS[Math.floor(Math.random() * FACTS.length)];
+  shareText = header + '\n' + kul.e + ' ' + kul.name + ' Kul\n' + LINK;
+  G.lastMode = g.mode; lastMode = g.mode; G = null; lastBody = null; drags = [];
+  bell(PENTA[2]); bell(PENTA[4], .25); bell(PENTA[6], .5);
+  showScreen('sRes');
+}
+let lastMode = 'daily';
+function copyText(txt) {
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} document.body.removeChild(ta); toast(ok ? 'Result copied - share the calm' : 'Could not copy'); };
+  try { if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(txt).then(() => toast('Result copied - share the calm'), fallback); return; } } catch (e) {}
+  fallback();
+}
+
+/* ---------- Wiring ---------- */
+document.addEventListener('pointerdown', initAudio, { passive: true });
+document.addEventListener('keydown', e => {
+  initAudio();
+  if (G && (e.code === 'Space' || e.code === 'Enter') && G.state === 'approach') { G.fast = true; e.preventDefault(); }
+  if (e.code === 'Escape' && G) quitToMenu();
+});
+$('ready').onclick = () => { if (G && G.state === 'approach') G.fast = true; };
+$('bBegin').onclick = () => { initAudio(); if (!store.get('kul', null)) { afterKul = () => store.get('tutDone', false) ? showMode() : startTutorial(); buildKul(); showScreen('sKul'); } else if (!store.get('tutDone', false)) startTutorial(); else showMode(); };
+$('bHow').onclick = () => { initAudio(); startTutorial(); };
+$('bKul').onclick = () => { afterKul = () => showScreen('sTitle'); buildKul(); showScreen('sKul'); };
+$('bBack').onclick = () => showScreen('sTitle');
+document.querySelectorAll('.mode').forEach(b => b.onclick = () => { initAudio(); startGame(b.dataset.mode); });
+$('tSound').onclick = $('hSound').onclick = () => setSound(!settings.sound);
+$('tMotion').onclick = $('hMotion').onclick = () => setReduce(!settings.reduce);
+$('hHome').onclick = quitToMenu;
+$('tutSkip').onclick = () => { store.set('tutDone', true); quitToMenu(); };
+$('bShare').onclick = () => copyText(shareText);
+$('bAgain').onclick = () => startGame(lastMode);
+$('bMenu').onclick = showMode;
+window.addEventListener('resize', resize);
+
+document.body.classList.toggle('reduce', settings.reduce);
+syncToggles(); resize(); initMotes(); resetYogi(1);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

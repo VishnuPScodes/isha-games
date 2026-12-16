@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Pallanguzhi of the Gunas</title>
+<style>
+  :root{--ink:#3a2418;--card:rgba(255,248,236,.93);--accent:#b8642e;--accent2:#7d4a2a}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1d18;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;z-index:5;background:rgba(40,22,12,.18)}
+  .screen.on{display:flex;animation:fade .6s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  body.rm .screen.on{animation:none}
+  .card{background:var(--card);border-radius:22px;padding:22px 22px 18px;max-width:520px;width:100%;max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 18px 50px rgba(60,30,10,.35);text-align:center;color:#3a2418}
+  h1{font-family:Georgia,"Palatino Linotype",serif;font-weight:normal;font-size:clamp(26px,6vw,40px);margin:4px 0 2px;letter-spacing:.5px}
+  h2{font-family:Georgia,serif;font-weight:normal;font-size:24px;margin:2px 0 10px}
+  p{line-height:1.45;margin:8px 0}
+  .sub{opacity:.75;font-size:14px}
+  button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:11px 20px;margin:5px;background:linear-gradient(#c97a3f,#a5582a);color:#fff8ec;box-shadow:0 3px 10px rgba(120,60,20,.3);transition:transform .15s ease,filter .15s}
+  button:hover{filter:brightness(1.08)} button:active{transform:scale(.96)}
+  button.ghost{background:rgba(120,70,40,.12);color:#5a3420;box-shadow:none}
+  button:disabled{opacity:.45;cursor:default}
+  .gunas{text-align:left;margin:12px auto;max-width:400px;font-size:14px}
+  .gunas div{display:flex;gap:10px;align-items:flex-start;margin:7px 0}
+  .dot{flex:0 0 14px;height:14px;border-radius:50%;margin-top:2px;box-shadow:inset -2px -2px 3px rgba(0,0,0,.25)}
+  .d0{background:#f8f3e7;border:1px solid #cdbfa5}.d1{background:#c4473a}.d2{background:#3a2c26}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+  .kul{border-radius:16px;padding:14px 8px;margin:0;display:flex;flex-direction:column;align-items:center;gap:3px}
+  .kul b{font-size:30px;line-height:1}
+  .mode{display:block;width:100%;margin:8px 0;border-radius:16px;padding:12px;text-align:left}
+  .mode small{display:block;opacity:.85;font-size:12.5px;margin-top:2px}
+  .row{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+  .chip{padding:7px 13px;font-size:13px;margin:3px}
+  .chip.sel{outline:2px solid #6b3a1c;outline-offset:2px}
+  .badge{display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(184,100,46,.15);font-size:13px;margin:4px}
+  .fact{background:rgba(184,100,46,.1);border-radius:14px;padding:10px 14px;font-size:14px;text-align:left;margin:12px 0}
+  .big{font-size:34px;font-family:Georgia,serif;margin:4px 0}
+  #toggles{position:fixed;top:10px;right:10px;z-index:8;display:flex}
+  #toggles button,#hud button{padding:7px 11px;font-size:14px;margin:2px;background:rgba(255,248,236,.75);color:#4a2a18;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+  #hud{position:fixed;top:10px;left:10px;z-index:6;display:none}
+  #status{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;background:rgba(255,248,236,.82);color:#3a2418;padding:8px 18px;border-radius:999px;font-size:14px;display:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 12px rgba(0,0,0,.15)}
+  #tut{position:fixed;left:50%;top:56px;transform:translateX(-50%);z-index:6;background:var(--card);color:#3a2418;border-radius:18px;padding:12px 18px;max-width:min(560px,94vw);width:max-content;text-align:center;display:none;box-shadow:0 8px 24px rgba(0,0,0,.2);font-size:15px}
+  #tut button{padding:8px 16px;margin:8px 4px 0}
+  #toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:20;background:#3a2418;color:#fff3df;padding:9px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none}
+  #toast.on{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Pallanguzhi board"></canvas>
+
+<div id="toggles">
+  <button id="bSnd" aria-label="Toggle sound">🔊</button>
+  <button id="bRm" aria-label="Toggle reduced motion">Motion</button>
+</div>
+<div id="hud"><button id="bMenu">☰ Modes</button><button id="bHint">Hint</button></div>
+<div id="status"></div>
+<div id="tut"><div id="tutText"></div><div id="tutBtns"></div></div>
+<div id="toast"></div>
+
+<!-- Kul selector (first launch) -->
+<div class="screen" id="sKul"><div class="card">
+  <h2>Choose your Kul</h2>
+  <p class="sub">Your clan travels with you on every result.</p>
+  <div class="grid" id="kulGrid"></div>
+</div></div>
+
+<!-- Title -->
+<div class="screen" id="sTitle"><div class="card">
+  <p class="sub">A sowing game from Tamil Nadu</p>
+  <h1>Pallanguzhi of the Gunas</h1>
+  <div class="gunas">
+    <div><span class="dot d0"></span><span><b>Sattva</b> (white, 3 pts): clarity, harmony and lightness of mind.</span></div>
+    <div><span class="dot d1"></span><span><b>Rajas</b> (red, 2 pts): activity, passion and restless movement.</span></div>
+    <div><span class="dot d2"></span><span><b>Tamas</b> (dark, 1 pt): stillness, heaviness and rest.</span></div>
+  </div>
+  <p class="sub">Capture a pile holding all three for a +5 Balance bonus.</p>
+  <button id="bBegin">Begin</button><button class="ghost" id="bHow">How to play</button>
+</div></div>
+
+<!-- Mode select -->
+<div class="screen" id="sModes"><div class="card">
+  <h2>Choose your path</h2>
+  <div id="kulLine"></div>
+  <button class="mode" id="mDaily">☀ Daily Challenge<small id="dailySub"></small></button>
+  <div class="mode" style="background:rgba(184,100,46,.12);color:#3a2418;cursor:default">🪷 Practice vs AI<small>Hints available. Choose a teacher:</small>
+    <div class="row" style="margin-top:6px">
+      <button class="chip" data-lvl="0">Seeker</button><button class="chip" data-lvl="1">Sadhaka</button><button class="chip" data-lvl="2">Yogi</button>
+    </div></div>
+  <button class="mode" id="mPvp">👥 2-Player (same device)<small>Player 1 sows the lower row, Player 2 the upper row.</small></button>
+  <p class="sub" style="margin-top:12px">Themes</p>
+  <div class="row" id="themeRow"></div>
+  <button class="ghost chip" id="bTutAgain">Replay tutorial</button>
+</div></div>
+
+<!-- Results -->
+<div class="screen" id="sRes"><div class="card" id="resCard"></div></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Pallanguzhi of the Gunas — single-file game
+   Sections: storage · rng · rules · AI · audio · render · flow · UI
+   ========================================================= */
+
+const SLUG_URL = 'https://isha-games.vercel.app/pallanguzhi/';
+const $ = id => document.getElementById(id);
+
+/* ---------- Storage (wrapped in try/catch) ---------- */
+const KEY = 'pallanguzhi.v1';
+function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){ return {}; } }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+const S = Object.assign({ kul:null, tut:false, streak:0, lastDaily:'', bestDaily:0, best:0, games:0, wins:0,
+  yogiWin:false, theme:'dawn', sound:true, rm:null }, load());
+if (S.rm === null) S.rm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+/* ---------- Seeded PRNG ---------- */
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function hashStr(s){ let h=2166136261; for (const c of s){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }
+function dayKey(d){ d=d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function shuffle(a,r){ for (let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+/* ---------- Rules ----------
+   Pits 0..6 = Player 1 (lower row, left→right), 7..13 = Player 2 (upper row, right→left).
+   Sowing goes i → i+1 (anticlockwise). Seeds: 0 Sattva, 1 Rajas, 2 Tamas. */
+const VAL = [3,2,1], MAXSTEPS = 300;
+const KULS = [{n:'Nandi',e:'🐂',d:'steadfast devotion'},{n:'Garuda',e:'🦅',d:'soaring vision'},{n:'Naga',e:'🐍',d:'quiet wisdom'},{n:'Gaja',e:'🐘',d:'gentle strength'}];
+const SEED_EMO = ['⚪','🔴','⚫'];
+
+function pileScore(p){
+  const has=[0,0,0]; let pts=0;
+  for (const s of p){ pts+=VAL[s]; has[s]=1; }
+  const bonus = !!(has[0]&&has[1]&&has[2]);
+  return { pts: pts + (bonus?5:0), bonus };
+}
+function newState(r){
+  const pool=[]; for (let i=0;i<70;i++) pool.push(i%3);
+  shuffle(pool,r);
+  const pits=[]; for (let i=0;i<14;i++) pits.push(pool.slice(i*5,i*5+5));
+  return { pits, score:[0,0], turn:0, over:false };
+}
+function sideHas(s,pl){ for (let k=0;k<7;k++) if (s.pits[pl*7+k].length) return true; return false; }
+function legal(s){ const r=[]; for (let k=0;k<7;k++){ const j=s.turn*7+k; if (s.pits[j].length) r.push(j); } return r; }
+
+/* Apply a move; optionally record animation events into ev[]. Returns a new state. */
+function doMove(s,p,ev){
+  const pits=s.pits.map(a=>a.slice()), score=s.score.slice(), pl=s.turn;
+  let i=p, hand=pits[p], steps=0; pits[p]=[];
+  if (ev) ev.push({t:'pick',i:p});
+  for(;;){
+    while (hand.length){ i=(i+1)%14; pits[i].push(hand.shift()); steps++; if (ev) ev.push({t:'sow',i}); }
+    const nx=(i+1)%14;
+    if (pits[nx].length){                          // next pit has seeds: lift and keep sowing
+      if (steps>MAXSTEPS) break;                   // safety against endless laps
+      hand=pits[nx]; pits[nx]=[]; i=nx; if (ev) ev.push({t:'pick',i:nx}); continue;
+    }
+    const c=(nx+1)%14, pile=pits[c]; pits[c]=[];   // next pit empty: capture the one after it
+    const r=pileScore(pile); score[pl]+=r.pts;
+    if (ev) ev.push({t:'cap',i:c,pl,pile,pts:r.pts,bonus:r.bonus});
+    break;
+  }
+  const ns={pits,score,turn:1-pl,over:false};
+  if (!sideHas(ns,ns.turn)){                       // next player cannot move: game ends
+    ns.over=true;
+    for (let side=0;side<2;side++) for (let k=0;k<7;k++){
+      const j=side*7+k; if (!pits[j].length) continue;
+      let pts=0; for (const x of pits[j]) pts+=VAL[x];
+      score[side]+=pts; if (ev) ev.push({t:'cap',i:j,pl:side,pile:pits[j],pts,sweep:true}); pits[j]=[];
+    }
+  }
+  return ns;
+}
+
+/* ---------- AI: minimax with alpha-beta ---------- */
+function mm(s,d,a,b,me){
+  if (d===0||s.over) return s.score[me]-s.score[1-me];
+  const maxi = s.turn===me; let v = maxi?-1e9:1e9;
+  for (const m of legal(s)){
+    const x=mm(doMove(s,m),d-1,a,b,me);
+    if (maxi){ if(x>v)v=x; if(v>a)a=v; } else { if(x<v)v=x; if(v<b)b=v; }
+    if (a>=b) break;
+  }
+  return v;
+}
+function bestMove(s,d){
+  const me=s.turn; let best=null, bv=-1e9;
+  for (const m of legal(s)){ const v=mm(doMove(s,m),d-1,bv,1e9,me); if (v>bv||best===null){ bv=v; best=m; } }
+  return best;
+}
+const LEVELS=['Seeker','Sadhaka','Yogi'];
+function aiPick(s,lvl){
+  if (lvl===0){ const L=legal(s); return Math.random()<0.6 ? L[Math.floor(Math.random()*L.length)] : bestMove(s,1); }
+  return bestMove(s, lvl===1?2:5);
+}
+
+/* ---------- Audio (Web Audio, starts on first gesture) ---------- */
+let AC=null, master=null, noiseBuf=null;
+function ensureAudio(){
+  try{
+    if (!AC){
+      AC=new (window.AudioContext||window.webkitAudioContext)();
+      master=AC.createGain(); master.gain.value=S.sound?0.7:0; master.connect(AC.destination);
+      noiseBuf=AC.createBuffer(1,AC.sampleRate*0.1,AC.sampleRate);
+      const d=noiseBuf.getChannelData(0); for (let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+      startDrone();
+    }
+    if (AC.state==='suspended') AC.resume();
+  }catch(e){}
+}
+function tone(f,dur,vol,type,delay){
+  if (!AC) return; const t=AC.currentTime+(delay||0);
+  const o=AC.createOscillator(), g=AC.createGain(); o.type=type||'sine'; o.frequency.value=f;
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.008); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+0.05);
+}
+function knock(freq,vol){                       // soft wooden click: bandpassed noise + triangle body
+  if (!AC) return; const t=AC.currentTime;
+  const n=AC.createBufferSource(); n.buffer=noiseBuf;
+  const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=freq*3.2; bp.Q.value=4;
+  const g=AC.createGain(); g.gain.setValueAtTime(vol*0.6,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.04);
+  n.connect(bp); bp.connect(g); g.connect(master); n.start(t); n.stop(t+0.06);
+  tone(freq,0.08,vol*0.5,'triangle');
+}
+const sfx={
+  click:i=>knock(520+(i%7)*38+Math.random()*20,0.22),
+  lift:()=>knock(300,0.16),
+  bell:bonus=>{ [1,2.76,5.4].forEach((m,k)=>tone(660*m,1.6/(k+1),0.12/(k+1))); if(bonus) [1,2.76].forEach((m,k)=>tone(990*m,1.8/(k+1),0.1/(k+1),'sine',0.14)); },
+  soft:()=>tone(330,0.4,0.06),
+  chime:()=>[523,587,659,784,880].forEach((f,k)=>tone(f,1.4,0.08,'sine',k*0.12))
+};
+function startDrone(){                          // very soft Sa–Pa drone with a slow swell
+  const g=AC.createGain(); g.gain.value=0.035; g.connect(master);
+  const lfo=AC.createOscillator(), lg=AC.createGain(); lfo.frequency.value=0.08; lg.gain.value=0.015; lfo.connect(lg); lg.connect(g.gain); lfo.start();
+  [[110,0.5],[164.8,0.3],[220,0.22]].forEach(([f,v])=>{ const o=AC.createOscillator(), og=AC.createGain(); o.frequency.value=f; og.gain.value=v; o.connect(og); og.connect(g); o.start(); });
+}
+
+/* ---------- Themes (unlocked by playing) ---------- */
+const THEMES={
+  dawn:{name:'Dawn',need:0,bg:['#fde6c6','#f2b08e','#b47d96'],wood:['#a8652f','#6f3d1b'],ink:'#3a2418',petal:'255,190,170',mote:'255,246,220'},
+  dusk:{name:'Dusk',need:3,bg:['#f7b37c','#b9617a','#3f2d4d'],wood:['#94532a','#5a2e16'],ink:'#fff1de',petal:'255,170,140',mote:'255,220,180'},
+  night:{name:'Temple Night',need:6,bg:['#2b2347','#1b1730','#3d2b21'],wood:['#7d4826','#47250f'],ink:'#f6e7cc',petal:'255,200,120',mote:'255,214,140'}
+};
+const themeOpen = k => S.games>=THEMES[k].need || (k==='night'&&S.yogiWin);
+
+/* ---------- Canvas & layout ---------- */
+const cv=$('c'), ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1,L={}, bgLayer=null, boardLayer=null, sprites=[];
+function mkLayer(){ const c=document.createElement('canvas'); c.width=W*DPR; c.height=H*DPR; const x=c.getContext('2d'); x.setTransform(DPR,0,0,DPR,0,0); return [c,x]; }
+function layout(){
+  W=innerWidth; H=innerHeight; DPR=Math.min(2,window.devicePixelRatio||1);
+  cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
+  const top=60, bot=56, avail=H-top-bot;
+  const sp=Math.min(W*0.94/7.4, avail/5, 118);
+  L={sp, left:(W-sp*7)/2, cy:top+avail/2, bh:sp*2.3, pitR:sp*0.41, rx:sp*1.3, ry:sp*0.5};
+  L.sr=L.pitR*0.21;
+  L.bowlY=[L.cy+L.bh/2+L.ry+12, L.cy-L.bh/2-L.ry-12];
+  buildLayers();
+}
+function pitPos(i){ const sp=L.sp; return i<7 ? {x:L.left+(i+0.5)*sp, y:L.cy+sp*0.56} : {x:L.left+(13-i+0.5)*sp, y:L.cy-sp*0.56}; }
+function seedOff(k,R){ if(!k) return [0,0]; const a=k*2.39996, r=Math.min(R*0.66,R*0.25*Math.sqrt(k)); return [Math.cos(a)*r,Math.sin(a)*r]; }
+function bowlOff(k){ const a=k*2.39996, r=Math.min(1,0.12*Math.sqrt(k))*L.rx*0.78; return [Math.cos(a)*r, Math.sin(a)*r*0.4]; }
+
+function buildLayers(){
+  const T=THEMES[S.theme];
+  // background gradient + sun glow
+  let x; [bgLayer,x]=mkLayer();
+  const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,T.bg[0]); g.addColorStop(0.55,T.bg[1]); g.addColorStop(1,T.bg[2]);
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  const sg=x.createRadialGradient(W*0.5,H*0.05,0,W*0.5,H*0.05,Math.max(W,H)*0.6);
+  sg.addColorStop(0,'rgba(255,240,200,.45)'); sg.addColorStop(1,'rgba(255,240,200,0)'); x.fillStyle=sg; x.fillRect(0,0,W,H);
+  // carved wooden board
+  [boardLayer,x]=mkLayer();
+  const {sp,left,cy,bh,pitR}=L, bx=left-sp*0.2, bw=sp*7.4, by=cy-bh/2;
+  x.save(); x.shadowColor='rgba(40,15,5,.45)'; x.shadowBlur=24; x.shadowOffsetY=10;
+  const wg=x.createLinearGradient(0,by,0,by+bh); wg.addColorStop(0,T.wood[0]); wg.addColorStop(1,T.wood[1]);
+  x.fillStyle=wg; rr(x,bx,by,bw,bh,sp*0.45); x.fill(); x.restore();
+  x.save(); rr(x,bx,by,bw,bh,sp*0.45); x.clip();                 // wood grain
+  const r=mulberry32(7); x.strokeStyle='rgba(40,18,6,.13)'; x.lineWidth=1;
+  for (let k=0;k<22;k++){ const y0=by+r()*bh; x.beginPath(); for (let px=bx;px<=bx+bw;px+=8) x.lineTo(px,y0+Math.sin(px*0.02+k)*3+Math.sin(px*0.007*k)*4); x.stroke(); }
+  x.restore();
+  x.strokeStyle='rgba(255,225,180,.28)'; x.lineWidth=2; rr(x,bx+6,by+6,bw-12,bh-12,sp*0.38); x.stroke();
+  x.strokeStyle='rgba(40,15,5,.25)'; x.beginPath(); x.moveTo(left+sp*0.3,cy); x.lineTo(left+sp*6.7,cy); x.stroke();
+  for (let i=0;i<14;i++){                                          // pit hollows
+    const p=pitPos(i), pg=x.createRadialGradient(p.x,p.y-pitR*0.35,pitR*0.1,p.x,p.y,pitR);
+    pg.addColorStop(0,'rgba(30,12,4,.75)'); pg.addColorStop(0.85,'rgba(60,28,10,.55)'); pg.addColorStop(1,'rgba(255,215,170,.25)');
+    x.fillStyle=pg; x.beginPath(); x.arc(p.x,p.y,pitR,0,7); x.fill();
+  }
+  for (let pl=0;pl<2;pl++){                                        // clay bowls
+    const y=L.bowlY[pl], bgr=x.createRadialGradient(W/2,y-L.ry*0.3,4,W/2,y,L.rx);
+    bgr.addColorStop(0,'#5a3318'); bgr.addColorStop(0.8,'#8a5228'); bgr.addColorStop(1,'#c98a52');
+    x.save(); x.shadowColor='rgba(40,15,5,.35)'; x.shadowBlur=14; x.shadowOffsetY=5;
+    x.fillStyle=bgr; x.beginPath(); x.ellipse(W/2,y,L.rx,L.ry,0,0,7); x.fill(); x.restore();
+  }
+  // seed sprites (pre-rendered for speed)
+  const cols=[['#fffdf6','#e6dcc6','#bfb196'],['#e8705f','#c4473a','#7e241c'],['#6a564c','#3a2c26','#140e0b']];
+  sprites=cols.map(c=>{ const s=L.sr, n=Math.ceil(s*2.8*DPR), cc=document.createElement('canvas'); cc.width=cc.height=n; const q=cc.getContext('2d'); q.scale(DPR,DPR);
+    const m=s*1.4; q.fillStyle='rgba(0,0,0,.28)'; q.beginPath(); q.ellipse(m+s*0.12,m+s*0.2,s,s*0.85,0,0,7); q.fill();
+    const gr=q.createRadialGradient(m-s*0.35,m-s*0.35,s*0.1,m,m,s); gr.addColorStop(0,c[0]); gr.addColorStop(0.6,c[1]); gr.addColorStop(1,c[2]);
+    q.fillStyle=gr; q.beginPath(); q.ellipse(m,m,s,s*0.85,0,0,7); q.fill(); return cc; });
+  document.documentElement.style.setProperty('--ink',T.ink);
+}
+function rr(x,a,b,w,h,r){ x.beginPath(); x.moveTo(a+r,b); x.arcTo(a+w,b,a+w,b+h,r); x.arcTo(a+w,b+h,a,b+h,r); x.arcTo(a,b+h,a,b,r); x.arcTo(a,b,a+w,b,r); x.closePath(); }
+function drawSeed(t,x,y){ const s=L.sr*1.4; ctx.drawImage(sprites[t],x-s,y-s,s*2,s*2); }
+
+/* ---------- Game & display state ---------- */
+const G={mode:'idle', state:null, lvl:1, busy:false, fast:false, hint:-1, hintT:0, dMoves:0, rows:[], names:['You','AI'], par:0, onDone:null, tutStep:0, evIdx:0};
+const D={pits:[], bowls:[[],[]], score:[0,0], hand:null};
+let timers=[], flights=[], texts=[], queue=[], parts=[], NOW=0;
+function syncDisplay(s){ D.pits=s.pits.map(a=>a.slice()); D.score=s.score.slice(); }
+function after(ms,fn){ timers.push({t:NOW+ms,fn}); }
+function clearAnim(){ timers=[]; flights=[]; texts=[]; queue=[]; G.onDone=null; D.hand=null; G.busy=false; }
+const isAI = t => (G.mode==='ai'||G.mode==='daily') && t===1;
+const human = () => G.state && !G.state.over && !G.busy && (G.mode==='pvp'||G.mode==='tut'||!isAI(G.state.turn)) && G.mode!=='idle';
+
+/* ---------- Animation of recorded events ---------- */
+function speed(){ let b = G.mode==='tut' ? 260 : (S.rm ? 80 : Math.max(75,175-G.evIdx*2.5)); return G.fast ? b/3 : b; }
+function fly(sd,a,b,dur,cb,delay){ flights.push({sd,a,b,t0:NOW+(delay||0),dur,cb}); }
+function floatText(txt,x,y,col){ texts.push({txt,x,y,t0:NOW,col:col||'#fff4dc'}); }
+function runEvents(ev,done){ queue=ev.slice(); G.onDone=done; G.evIdx=0; step(); }
+function step(){
+  if (!queue.length){ D.hand=null; const f=G.onDone; G.onDone=null; if (f) f(); return; }
+  const e=queue.shift(), sp=speed(); G.evIdx++; tutHook(e);
+  if (e.t==='pick'){ D.hand={at:e.i,seeds:D.pits[e.i]}; D.pits[e.i]=[]; sfx.lift(); after(sp*1.4,step); }
+  else if (e.t==='sow'){
+    const sd=D.hand.seeds.shift(), a=pitPos(D.hand.at), b=pitPos(e.i); D.hand.at=e.i;
+    fly(sd,a,b,sp,()=>{ D.pits[e.i].push(sd); sfx.click(e.i); step(); });
+  } else {                                                         // capture / end-of-game sweep
+    const pile=D.pits[e.i], p=pitPos(e.i); D.pits[e.i]=[];
+    if (!pile.length){ floatText('empty pit · nothing gathered',p.x,p.y-L.pitR,'#ffe9cc'); sfx.soft(); after(sp*5,step); return; }
+    let n=pile.length; const base=D.bowls[e.pl].length;
+    pile.forEach((sd,k)=>{ const o=seedOff(k,L.pitR), bo=bowlOff(base+k);
+      fly(sd,{x:p.x+o[0],y:p.y+o[1]},{x:W/2+bo[0],y:L.bowlY[e.pl]+bo[1]},sp*3.2,()=>{
+        D.bowls[e.pl].push(sd);
+        if (--n===0){ D.score[e.pl]+=e.pts; sfx.bell(e.bonus);
+          floatText('+'+e.pts+(e.bonus?'  Balance!':''),W/2,L.bowlY[e.pl]-L.ry-6,e.bonus?'#fff0a8':'#fff4dc');
+          burst(W/2,L.bowlY[e.pl]); after(sp*(e.sweep?1:3),step); }
+      },k*sp*0.35); });
+  }
+}
+
+/* ---------- Particles: drifting petals & motes ---------- */
+function initParts(){ parts=[]; for (let i=0;i<26;i++) parts.push(newPart(true)); }
+function newPart(any){ return {x:Math.random()*W, y:any?Math.random()*H:-10, vx:(Math.random()-0.5)*0.15, vy:0.12+Math.random()*0.25, r:1.5+Math.random()*3.5, ph:Math.random()*6, petal:Math.random()<0.4, life:1}; }
+function burst(x,y){ if (S.rm) return; for (let i=0;i<10;i++){ const a=Math.random()*6.28, v=0.6+Math.random()*1.4; parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-0.8,r:2+Math.random()*3,ph:a,petal:true,life:1,fade:true}); } }
+
+/* ---------- Main loop ---------- */
+let lastT=0;
+function frame(now){
+  NOW=now; const dt=Math.min(50,now-(lastT||now)); lastT=now;
+  for (let k=0;k<timers.length;){ if (timers[k].t<=now){ const f=timers.splice(k,1)[0].fn; f(); } else k++; }
+  const T=THEMES[S.theme];
+  ctx.drawImage(bgLayer,0,0,W,H);
+  if (!S.rm){                                                      // petals & motes
+    for (let i=parts.length-1;i>=0;i--){ const p=parts[i];
+      p.ph+=dt*0.002; p.x+=(p.vx+Math.sin(p.ph)*0.12)*dt*0.06; p.y+=p.vy*dt*0.06; if (p.fade){ p.vy+=0.002*dt; p.life-=dt*0.0012; }
+      if (p.y>H+10||p.life<=0){ if (p.fade) { parts.splice(i,1); continue; } Object.assign(p,newPart(false)); }
+      ctx.globalAlpha=Math.max(0,p.life)*0.6;
+      if (p.petal){ ctx.fillStyle='rgba('+T.petal+',.8)'; ctx.beginPath(); ctx.ellipse(p.x,p.y,p.r*1.6,p.r*0.8,p.ph,0,7); ctx.fill(); }
+      else { ctx.fillStyle='rgba('+T.mote+',.9)'; ctx.beginPath(); ctx.arc(p.x,p.y,p.r*0.6,0,7); ctx.fill(); }
+    }
+    ctx.globalAlpha=1;
+  }
+  ctx.drawImage(boardLayer,0,0,W,H);
+  if (D.pits.length===14){
+    const pulse=0.5+0.5*Math.sin(now*0.004);
+    if (human()){                                                   // glow on playable pits
+      for (const j of legal(G.state)){ if (G.mode==='tut'&&j!==1) continue; const p=pitPos(j);
+        ctx.strokeStyle='rgba(255,226,160,'+(0.35+0.4*pulse)+')'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(p.x,p.y,L.pitR+3,0,7); ctx.stroke(); }
+    }
+    if (G.hint>=0 && now-G.hintT<3000){ const p=pitPos(G.hint); ctx.strokeStyle='rgba(255,215,90,'+(0.6+0.4*pulse)+')'; ctx.lineWidth=5; ctx.beginPath(); ctx.arc(p.x,p.y,L.pitR+7,0,7); ctx.stroke(); }
+    ctx.font='600 '+Math.max(10,L.sp*0.17)+'px system-ui'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    for (let i=0;i<14;i++){ const p=pitPos(i), a=D.pits[i];
+      for (let k=0;k<a.length;k++){ const o=seedOff(k,L.pitR); drawSeed(a[k],p.x+o[0],p.y+o[1]); }
+      ctx.fillStyle='rgba(255,230,195,.8)'; ctx.fillText(a.length,p.x,p.y+(i<7?1:-1)*(L.pitR+L.sp*0.1)); }
+    for (let pl=0;pl<2;pl++){ const b=D.bowls[pl], n=Math.min(b.length,110);
+      for (let k=0;k<n;k++){ const o=bowlOff(k); drawSeed(b[k],W/2+o[0],L.bowlY[pl]+o[1]); }
+      ctx.fillStyle=T.ink; ctx.font='600 '+Math.max(13,L.sp*0.2)+'px system-ui';
+      ctx.textAlign='right'; ctx.fillText(G.names[pl]+((G.mode!=='idle'&&G.state&&!G.state.over&&G.state.turn===pl)?' ◂':''),W/2-L.rx-12,L.bowlY[pl]);
+      ctx.textAlign='left'; ctx.font='600 '+Math.max(18,L.sp*0.3)+'px Georgia,serif'; ctx.fillText(D.score[pl],W/2+L.rx+12,L.bowlY[pl]);
+    }
+    ctx.textAlign='center';
+  }
+  // flights (seeds in the air)
+  const done=[];
+  for (const f of flights){ let p=(now-f.t0)/f.dur; if (p<0) p=0; if (p>=1){ done.push(f); p=1; }
+    const e=p<0.5?2*p*p:1-Math.pow(-2*p+2,2)/2, d=Math.hypot(f.b.x-f.a.x,f.b.y-f.a.y), h=S.rm?0:20+d*0.25;
+    drawSeed(f.sd,f.a.x+(f.b.x-f.a.x)*e,f.a.y+(f.b.y-f.a.y)*e-Math.sin(Math.PI*p)*h); }
+  if (done.length){ flights=flights.filter(f=>!done.includes(f)); done.forEach(f=>f.cb()); }
+  if (D.hand && D.hand.seeds.length){                              // seeds still in hand
+    const p=pitPos(D.hand.at), y=p.y-L.pitR-L.sp*0.28; ctx.fillStyle='rgba(255,244,220,.92)';
+    ctx.beginPath(); ctx.arc(p.x,y,L.sp*0.17,0,7); ctx.fill(); ctx.fillStyle='#5a3018'; ctx.font='700 '+Math.max(11,L.sp*0.17)+'px system-ui'; ctx.fillText(D.hand.seeds.length,p.x,y+1); }
+  for (let i=texts.length-1;i>=0;i--){ const t=texts[i], a=(now-t.t0)/1700; if (a>=1){ texts.splice(i,1); continue; }
+    ctx.globalAlpha=1-a*a; ctx.fillStyle=t.col; ctx.font='600 '+Math.max(15,L.sp*0.24)+'px Georgia,serif';
+    ctx.shadowColor='rgba(0,0,0,.4)'; ctx.shadowBlur=6; ctx.fillText(t.txt,t.x,t.y-a*28); ctx.shadowBlur=0; ctx.globalAlpha=1; }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Game flow ---------- */
+function status(t){ const s=$('status'); s.textContent=t; s.style.display=t?'block':'none'; }
+function show(id){ document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id===id)); const inGame=!id; $('hud').style.display=inGame&&G.mode!=='tut'?'block':'none'; $('bHint').style.display=G.mode==='ai'?'inline-block':'none'; if(!inGame){ status(''); $('tut').style.display='none'; } }
+
+function startGame(mode,lvl){
+  clearAnim(); G.mode=mode; G.lvl=lvl||0; G.dMoves=0; G.rows=[]; G.hint=-1; G.fast=false;
+  D.bowls=[[],[]];
+  if (mode==='daily'){
+    const r=mulberry32(hashStr('pallanguzhi-'+dayKey())); let s=newState(r);
+    for (let k=0;k<4;k++){ const L2=legal(s); const ns=doMove(s,L2[Math.floor(r()*L2.length)]); if (ns.over) break; s=ns; }
+    s.score=[0,0]; s.turn=0; G.state=s; G.names=['You','Sadhaka']; G.lvl=1; G.par=dailyPar(s,3);
+  } else {
+    G.state=newState(mulberry32((Math.random()*2**32)>>>0));
+    G.names = mode==='pvp' ? ['Player 1','Player 2'] : ['You',LEVELS[G.lvl]];
+  }
+  syncDisplay(G.state); show(null); beginTurn();
+}
+function beginTurn(){
+  const t=G.state.turn;
+  if (isAI(t)){ status(G.names[1]+' is contemplating…'); after(550,()=>{ const s=G.state; play(G.mode==='daily'?bestMove(s,2):aiPick(s,G.lvl)); }); }
+  else if (G.mode==='pvp') status((t?'Player 2 — tap a glowing pit in the upper row':'Player 1 — tap a glowing pit in the lower row')+' (keys 1–7)');
+  else if (G.mode==='daily') status('Move '+(G.dMoves+1)+' of 3 — tap a glowing pit (keys 1–7)');
+  else status('Your turn — tap a glowing pit (keys 1–7)');
+}
+function play(p){
+  if (G.busy||p==null) return; G.busy=true; G.hint=-1;
+  const ev=[], ns=doMove(G.state,p,ev);
+  if (G.mode==='daily' && G.state.turn===0){ G.dMoves++; G.rows.push(rowFor(ev)); }
+  if (G.mode!=='tut') status(isAI(G.state.turn)?G.names[1]+' sows…':'Sowing… (tap to hurry)');
+  runEvents(ev,()=>{ G.state=ns; syncDisplay(ns); G.busy=false; G.fast=false; afterMove(); });
+}
+function afterMove(){
+  if (G.mode==='tut') return tutDone();
+  if (G.state.over || (G.mode==='daily' && G.dMoves>=3)){ G.busy=true; status(''); after(800,finish); return; }
+  beginTurn();
+}
+function rowFor(ev){
+  let txt='', pts=0;
+  for (const e of ev) if (e.t==='cap'&&e.pl===0&&e.pile.length){ txt+=e.pile.slice(0,7).map(s=>SEED_EMO[s]).join('')+(e.pile.length>7?'…':'')+(e.bonus?'✨':''); pts+=e.pts; }
+  return (txt||'🌑')+' +'+pts;
+}
+/* Best achievable 3-move score against the deterministic Sadhaka reply (the daily "par"). */
+function dailyPar(s,left){
+  if (!left||s.over) return s.score[0]; let best=0;
+  for (const m of legal(s)){ let ns=doMove(s,m); if (!ns.over&&left>1) ns=doMove(ns,bestMove(ns,2)); best=Math.max(best,dailyPar(ns,left-1)); }
+  return best;
+}
+
+/* ---------- Tutorial (learn by doing) ---------- */
+function startTut(){
+  clearAnim(); G.mode='tut'; G.names=['You','Guide']; D.bowls=[[],[]];
+  G.state={pits:[[],[0],[],[2,1],[],[],[],[0,1,2],[1],[2],[0,0],[1],[2,2],[0]],score:[0,0],turn:0,over:false};
+  syncDisplay(G.state); show(null); status('');
+  tut('This is your row, the lower one. <b>Tap the glowing pit</b> to scoop up its seed.');
+}
+function tut(html,btns){ $('tut').style.display='block'; $('tutText').innerHTML=html; const b=$('tutBtns'); b.innerHTML='';
+  (btns||[['Skip tutorial',endTut,true]]).forEach(([t,f,g])=>{ const e=document.createElement('button'); e.textContent=t; if(g)e.className='ghost'; e.onclick=f; b.appendChild(e); }); }
+function tutHook(e){
+  if (G.mode!=='tut') return;
+  if (e.t==='pick'&&e.i===1) tut('Seeds are sown <b>one by one, anticlockwise</b> into the next pits →');
+  if (e.t==='pick'&&e.i===3) tut('The last seed fell, and the <b>next pit has seeds</b>, so you lift them and keep sowing!');
+  if (e.t==='cap') tut('The next pit was <b>empty</b>, so you capture the pit after it.<br>⚪3 + 🔴2 + ⚫1 + <b>Balance 5</b> = 11 ✨');
+}
+function tutDone(){ S.tut=true; save(); after(900,()=>tut('That is the whole dance: sow, continue, capture. Gather balanced piles of all three gunas!',[['Continue',endTut]])); }
+function endTut(){ S.tut=true; save(); clearAnim(); $('tut').style.display='none'; toModes(); }
+
+/* ---------- Results ---------- */
+const FACTS=[
+  'The three gunas (sattva, rajas and tamas) come from Samkhya, one of the oldest schools of Indian philosophy.',
+  '"Guna" in Sanskrit can mean "strand" or "quality", as if nature were a rope woven from three threads.',
+  'Chapter 14 of the Bhagavad Gita is devoted to the three gunas and how they shape perception and action.',
+  'Yogic traditions describe all three gunas as present in everything; it is their balance that keeps shifting.',
+  'Yogic diet traditions sort foods into sattvic, rajasic and tamasic by their effect on body and mind.',
+  'Sattva is linked with clarity, rajas with activity and desire, and tamas with inertia and rest. Each has its place.'
+];
+let shareText='';
+function finish(){
+  const s=G.state, my=s.score[0], op=s.score[1], today=dayKey(), before=Object.keys(THEMES).filter(themeOpen);
+  S.games++; let head, extra='', big;
+  const kul=KULS.find(k=>k.n===S.kul)||KULS[0], counts=[0,0,0]; D.bowls[0].forEach(x=>counts[x]++);
+  if (G.mode==='daily'){
+    const first=S.lastDaily!==today;
+    if (first){ const y=new Date(); y.setDate(y.getDate()-1); S.streak = S.lastDaily===dayKey(y) ? S.streak+1 : 1; S.lastDaily=today; }
+    const isBest=first&&my>S.bestDaily; if (first) S.bestDaily=Math.max(S.bestDaily,my);
+    const stars = my>=G.par ? 3 : my>=G.par*0.7 ? 2 : 1;
+    head = my>=G.par ? 'Perfect harvest' : stars===2 ? 'A steady harvest' : 'Breathe. Begin again.';
+    big = my+' <span class="sub">/ par '+G.par+'</span><br>'+'⭐'.repeat(stars)+'<span style="opacity:.3">'+'⭐'.repeat(3-stars)+'</span>';
+    extra = (first?'':'<p class="sub">Replay. Today\'s first score already counted.</p>')+(isBest?'<p><b>New personal best!</b></p>':'');
+    shareText='Pallanguzhi of the Gunas · Daily '+today+'\n'+kul.e+' '+kul.n+' Kul\n'+G.rows.map((r,i)=>'Move '+(i+1)+': '+r).join('\n')+'\nScore '+my+'/'+G.par+' '+'⭐'.repeat(stars)+' · 🔥'+S.streak+'\n'+SLUG_URL;
+  } else {
+    const n1=G.names[0], n2=G.names[1];
+    if (G.mode==='ai'&&my>op){ S.wins++; if (G.lvl===2) S.yogiWin=true; }
+    if (G.mode==='ai') S.best=Math.max(S.best,my);
+    head = my===op ? 'Perfectly even, like a calm breath' : G.mode==='pvp' ? (my>op?'Player 1':'Player 2')+' gathers the most' : my>op ? 'Balance attained' : 'Breathe. Begin again.';
+    big = my+' <span class="sub">–</span> '+op;
+    shareText='Pallanguzhi of the Gunas 🪷\n'+kul.e+' '+kul.n+' Kul\n'+n1+' '+my+' – '+op+' '+n2+(my>op?' ✨':'')+'\nGathered ⚪×'+counts[0]+' 🔴×'+counts[1]+' ⚫×'+counts[2]+'\n'+SLUG_URL;
+  }
+  save(); sfx.chime();
+  const fresh=Object.keys(THEMES).filter(themeOpen).filter(k=>!before.includes(k));
+  if (fresh.length) setTimeout(()=>toast('New theme unlocked: '+fresh.map(k=>THEMES[k].name).join(', ')),900);
+  $('resCard').innerHTML='<h2>'+head+'</h2><span class="badge">'+kul.e+' '+kul.n+' Kul</span>'+
+    '<div class="big">'+big+'</div>'+extra+
+    '<p class="sub">'+G.names[0]+' gathered ⚪ '+counts[0]+' · 🔴 '+counts[1]+' · ⚫ '+counts[2]+'</p>'+
+    '<p class="sub">Daily streak 🔥 '+S.streak+' · Best daily '+S.bestDaily+' · Best vs AI '+S.best+'</p>'+
+    '<div class="fact"><b>Did you know?</b> '+FACTS[Math.floor(Math.random()*FACTS.length)]+'</div>'+
+    '<button id="rShare">Share result</button><button id="rAgain">Play again</button><button class="ghost" id="rModes">Modes</button>';
+  $('rShare').onclick=()=>copy(shareText);
+  $('rAgain').onclick=()=>startGame(G.mode,G.lvl);
+  $('rModes').onclick=toModes;
+  show('sRes');
+}
+function copy(t){
+  const ok=()=>toast('Copied! Paste it anywhere.'), fb=()=>{ try{ const a=document.createElement('textarea'); a.value=t; a.style.position='fixed'; a.style.opacity='0'; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); ok(); }catch(e){ toast('Could not copy'); } };
+  try{ if (navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(t).then(ok,fb); else fb(); }catch(e){ fb(); }
+}
+let toastT=0; function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.remove('on'),2400); }
+
+/* ---------- Menus ---------- */
+function idleBoard(){ clearAnim(); G.mode='idle'; G.names=['','']; G.state=newState(mulberry32(11)); D.bowls=[[],[]]; syncDisplay(G.state); }
+function toModes(){
+  if (G.mode!=='idle') idleBoard();
+  const kul=KULS.find(k=>k.n===S.kul)||KULS[0];
+  $('kulLine').innerHTML='<span class="badge">'+kul.e+' '+kul.n+' Kul</span><button class="ghost chip" id="bKulChg">change</button>';
+  $('bKulChg').onclick=()=>show('sKul');
+  $('dailySub').textContent=(S.lastDaily===dayKey()?'Played today · replay for fun':'Same position for everyone today · best score in 3 moves')+' · 🔥 '+S.streak;
+  const tr=$('themeRow'); tr.innerHTML='';
+  for (const k in THEMES){ const b=document.createElement('button'), open=themeOpen(k);
+    b.className='chip ghost'+(S.theme===k?' sel':''); b.textContent=(open?'':'🔒 ')+THEMES[k].name+(open?'':' ('+THEMES[k].need+' games)');
+    b.disabled=!open; b.onclick=()=>{ S.theme=k; save(); buildLayers(); toModes(); }; tr.appendChild(b); }
+  show('sModes');
+}
+function buildKul(){
+  const g=$('kulGrid'); g.innerHTML='';
+  KULS.forEach(k=>{ const b=document.createElement('button'); b.className='kul'; b.innerHTML='<b>'+k.e+'</b>'+k.n+'<small style="opacity:.8">'+k.d+'</small>';
+    b.onclick=()=>{ S.kul=k.n; save(); if ($('sModes').dataset.seen) toModes(); else show('sTitle'); }; g.appendChild(b); });
+}
+
+/* ---------- Input ---------- */
+function tryPit(j){
+  if (!human()) return; const s=G.state;
+  if (j<s.turn*7||j>=s.turn*7+7||!s.pits[j].length) return;
+  if (G.mode==='tut'&&j!==1) return;
+  play(j);
+}
+cv.addEventListener('pointerdown',e=>{
+  if (G.busy&&G.mode!=='tut'){ G.fast=true; return; }
+  for (let i=0;i<14;i++){ const p=pitPos(i); if (Math.hypot(e.clientX-p.x,e.clientY-p.y)<L.pitR*1.15) return tryPit(i); }
+});
+addEventListener('keydown',e=>{
+  ensureAudio();
+  if (!G.state||G.mode==='idle') return;
+  const k=parseInt(e.key,10);
+  if (k>=1&&k<=7) tryPit(G.state.turn===0?k-1:14-k);
+  if ((e.key==='h'||e.key==='H')&&G.mode==='ai') hint();
+});
+addEventListener('pointerdown',ensureAudio,true);
+function hint(){ if (!human()) return; G.hint=bestMove(G.state,4); G.hintT=NOW; }
+
+$('bBegin').onclick=()=>{ $('sModes').dataset.seen='1'; S.tut?toModes():startTut(); };
+$('bHow').onclick=()=>{ $('sModes').dataset.seen='1'; startTut(); };
+$('bTutAgain').onclick=startTut;
+$('mDaily').onclick=()=>startGame('daily');
+$('mPvp').onclick=()=>startGame('pvp');
+document.querySelectorAll('[data-lvl]').forEach(b=>b.onclick=()=>startGame('ai',+b.dataset.lvl));
+$('bMenu').onclick=toModes;
+$('bHint').onclick=hint;
+function syncToggles(){ $('bSnd').textContent=S.sound?'🔊':'🔇'; $('bRm').textContent=S.rm?'Motion: calm':'Motion: on'; document.body.classList.toggle('rm',S.rm); if (master) master.gain.value=S.sound?0.7:0; }
+$('bSnd').onclick=()=>{ S.sound=!S.sound; save(); syncToggles(); };
+$('bRm').onclick=()=>{ S.rm=!S.rm; save(); syncToggles(); };
+addEventListener('resize',()=>{ layout(); initParts(); });
+
+/* ---------- Boot ---------- */
+layout(); initParts(); syncToggles(); buildKul(); idleBoard();
+show(S.kul?'sTitle':'sKul');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

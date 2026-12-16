@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Surya Flow</title>
+<meta name="theme-color" content="#151b3d">
+<style>
+:root{--gold:#ffd28a;--cream:#fff3e0;--glass:rgba(28,22,44,.55);--line:rgba(255,220,170,.2)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#151b3d;color:var(--cream);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,h3,.serif{font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;font-weight:normal;letter-spacing:.02em}
+h1{font-size:clamp(40px,9vw,72px);color:var(--gold);text-shadow:0 0 30px rgba(255,200,120,.45)}
+h2{font-size:26px;color:var(--gold);margin-bottom:6px}
+p{line-height:1.5}
+.muted{opacity:.72;font-size:14px}
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .6s ease;z-index:5}
+.screen.on{opacity:1;pointer-events:auto}
+.panel{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:22px;padding:24px 22px;max-width:520px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25);max-height:92vh;overflow:auto}
+.btn{display:block;width:100%;margin:10px 0;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:rgba(255,210,140,.1);color:var(--cream);font-size:17px;cursor:pointer;text-align:left;transition:background .25s,transform .2s}
+.btn:hover,.btn:focus-visible{background:rgba(255,210,140,.22);outline:none}
+.btn:active{transform:scale(.98)}
+.btn b{display:block;font-family:Palatino,Georgia,serif;font-weight:normal;font-size:20px;color:var(--gold)}
+.btn small{opacity:.75;font-size:13px}
+.btn.c{text-align:center}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.row .btn{flex:1;min-width:130px}
+.chip{display:inline-block;padding:7px 12px;margin:4px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--cream);font-size:13px;cursor:pointer}
+.chip.sel{background:rgba(255,210,140,.28);border-color:var(--gold)}
+.chip[disabled]{opacity:.45;cursor:default}
+.kuls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.kul{padding:16px 8px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--cream);cursor:pointer;font-size:15px}
+.kul span{display:block;font-size:34px;margin-bottom:4px}
+.kul:hover{background:rgba(255,210,140,.18)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:rgba(255,210,140,.16);border:1px solid var(--line);font-size:14px;cursor:pointer}
+.big{font-size:46px;color:var(--gold);font-family:Palatino,Georgia,serif;margin:4px 0}
+.stats{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin:8px 0 12px;font-size:14px}
+.stats div b{display:block;font-size:20px;color:var(--gold);font-weight:normal}
+.fact{margin:14px 0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.06);font-size:14px;text-align:left}
+.fact i{color:var(--gold);font-style:normal}
+#top{position:fixed;top:calc(10px + env(safe-area-inset-top));right:10px;display:flex;gap:8px;z-index:20}
+#top button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(20,16,36,.45);color:var(--cream);font-size:16px;cursor:pointer}
+#top button.off{opacity:.45}
+#hud{position:fixed;top:calc(12px + env(safe-area-inset-top));left:14px;right:160px;display:none;z-index:6;font-size:15px;pointer-events:none}
+#hud .sc{font-size:26px;color:var(--gold);font-family:Palatino,Georgia,serif}
+#hud .rd{opacity:.8;font-size:13px}
+#hudR{position:fixed;top:calc(58px + env(safe-area-inset-top));right:14px;text-align:right;display:none;z-index:6;pointer-events:none}
+#harm{width:160px;height:8px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden;margin:6px auto 0}
+#harm i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd28a,#ffb3c7);transition:width .4s}
+#hudC{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;display:none;z-index:6;pointer-events:none;font-size:13px}
+#card{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));display:none;align-items:center;gap:12px;padding:8px 16px 8px 8px;border-radius:18px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:6;pointer-events:none;transition:opacity .3s}
+#card canvas{position:static;width:84px;height:60px}
+#card .nm{font-family:Palatino,Georgia,serif;font-size:18px;color:var(--gold)}
+#card .en{font-size:13px;opacity:.8}
+#card .k{font-size:30px;min-width:48px;height:48px;line-height:46px;text-align:center;border-radius:12px;border:1px solid var(--gold);color:var(--gold);padding:0 6px}
+#card .k small{font-size:14px}
+#pad{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));display:none;justify-content:center;gap:24px;z-index:7}
+.grp{display:flex;gap:8px;align-items:center}
+.grp em{font-style:normal;font-size:12px;opacity:.7;margin-right:4px}
+.pb{width:60px;height:60px;border-radius:50%;border:1px solid var(--line);background:rgba(20,16,36,.45);color:var(--cream);font-size:24px;cursor:pointer;touch-action:none}
+.pb.hit{background:rgba(255,210,140,.4)}
+#tip{position:fixed;top:calc(70px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(92vw,520px);text-align:center;display:none;z-index:8;font-size:17px;padding:12px 16px;border-radius:16px;background:var(--glass);border:1px solid var(--line)}
+#tip button{margin-top:8px;background:none;border:none;color:var(--gold);text-decoration:underline;cursor:pointer;font-size:13px}
+#toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);padding:10px 18px;border-radius:999px;background:rgba(20,16,36,.8);border:1px solid var(--line);opacity:0;transition:opacity .4s;z-index:30;pointer-events:none}
+#mini{display:block;margin:10px auto;width:200px;height:130px;position:static}
+.tap{margin-top:26px;opacity:.85;animation:pulse 3s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+body.rm .screen,body.rm #card{transition:none}
+body.rm .tap{animation:none}
+@media (max-height:560px){#card{bottom:auto;top:calc(56px + env(safe-area-inset-top))}#card canvas{display:none}.pb{width:50px;height:50px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="top">
+  <button id="bSound" aria-label="Toggle sound" title="Sound">♪</button>
+  <button id="bMotion" aria-label="Toggle reduced motion" title="Reduced motion">◐</button>
+  <button id="bPause" aria-label="Pause" title="Pause" style="display:none">❚❚</button>
+</div>
+
+<div id="hud"><div class="sc" id="hScore">0</div><div id="hChain"></div><div class="rd" id="hRound"></div></div>
+<div id="hudC"><div id="hcTxt"></div><div id="harm"><i></i></div></div>
+<div id="hudR"><div class="sc serif" id="hScore2" style="font-size:26px;color:var(--gold)">0</div><div id="hChain2"></div></div>
+<div id="card"><canvas id="cardCv" width="168" height="120"></canvas><div><div class="nm" id="cNm"></div><div class="en" id="cEn"></div></div><div class="k" id="cKey"></div></div>
+<div id="pad"></div>
+<div id="tip"><div id="tipTxt"></div><button id="bSkip">Skip tutorial</button></div>
+<div id="toast"></div>
+
+<!-- Title -->
+<div class="screen" id="sTitle"><div style="text-align:center">
+  <h1>Surya Flow</h1>
+  <p class="serif" style="font-size:19px;opacity:.85">Salute the sun, one breath at a time</p>
+  <p class="tap">Tap or press any key to begin</p>
+</div></div>
+
+<!-- Kul select -->
+<div class="screen" id="sKul"><div class="panel">
+  <h2>Choose your Kul</h2>
+  <p class="muted">Your Kul travels with you on every result you share.</p>
+  <div class="kuls" id="kulList"></div>
+</div></div>
+
+<!-- Mode select -->
+<div class="screen" id="sModes"><div class="panel">
+  <h2>Surya Flow</h2>
+  <div id="mBadge" style="margin:4px 0 6px"></div>
+  <button class="btn" data-mode="daily"><b>Daily Challenge</b><small id="mDaily"></small></button>
+  <button class="btn" data-mode="practice"><b>Practice</b><small id="mPrac"></small></button>
+  <button class="btn" data-mode="duo"><b>2-Player Harmony</b><small>Side by side · P1 W A S D · P2 arrow keys</small></button>
+  <p class="muted" style="margin-top:10px">Themes</p>
+  <div id="themes"></div>
+  <p style="margin-top:12px"><span class="chip" id="bTut">Replay tutorial</span></p>
+</div></div>
+
+<!-- Interlude between rounds -->
+<div class="screen" id="sInter"><div class="panel">
+  <p class="muted" id="iHead"></p>
+  <canvas id="mini" width="400" height="260"></canvas>
+  <h2 id="iName"></h2>
+  <p id="iNote" style="font-size:15px"></p>
+  <p class="muted" id="iNext" style="margin-top:12px"></p>
+  <button class="btn c" id="bCont">Continue</button>
+</div></div>
+
+<!-- Pause -->
+<div class="screen" id="sPause"><div class="panel" style="max-width:360px">
+  <h2>Resting</h2><p class="muted">The sun will wait for you.</p>
+  <button class="btn c" id="bResume">Resume</button>
+  <button class="btn c" id="bQuit">Return to menu</button>
+</div></div>
+
+<!-- Results -->
+<div class="screen" id="sRes"><div class="panel">
+  <p class="serif" id="rHead" style="font-size:22px;color:var(--gold)"></p>
+  <div id="rBadge" style="margin:6px 0"></div>
+  <div class="big" id="rScore"></div>
+  <div class="stats" id="rStats"></div>
+  <div id="rGrid" style="font-size:20px;line-height:1.3;letter-spacing:2px"></div>
+  <p class="muted" id="rNote"></p>
+  <div class="fact" id="rFact"></div>
+  <div class="row"><button class="btn c" id="bShare">Share result</button><button class="btn c" id="bAgain">Play again</button></div>
+  <button class="btn c" id="bMenu">Menu</button>
+</div></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Surya Flow — breath-timed Surya Namaskar rhythm game
+   ========================================================= */
+
+// ---------- Small utilities ----------
+const $ = s => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const angLerp = (a, b, t) => a + (((b - a + 540) % 360) - 180) * t;
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], t))).join(',')})`; };
+const SLUG = 'surya-flow', LINK = 'https://isha-games.vercel.app/' + SLUG + '/';
+
+// Seeded PRNG (mulberry32) + string hash for the Daily Challenge
+function hashStr(s) { let h = 1779033703 ^ s.length; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } return h >>> 0; }
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const dstr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = () => dstr(new Date());
+const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dstr(d); };
+
+// ---------- Persistent storage (localStorage wrapped in try/catch) ----------
+const STORE = 'surya-flow-v1';
+let S = { kul: null, tut: false, sound: true, reduced: false, theme: 'dawn', sessions: 0, best: { daily: 0, practice: 0 }, streak: 0, lastDaily: null, daily: {}, mastery: false };
+try { const raw = localStorage.getItem(STORE); if (raw) S = Object.assign(S, JSON.parse(raw)); else if (matchMedia('(prefers-reduced-motion: reduce)').matches) S.reduced = true; } catch (e) { /* storage unavailable */ }
+function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* ignore */ } }
+
+// ---------- Content ----------
+const KULS = { Nandi: '🐂', Garuda: '🦅', Naga: '🐍', Gaja: '🐘' };
+const kulTag = () => S.kul ? `${KULS[S.kul]} ${S.kul} Kul` : '';
+
+// Pose = hip position (x,y in figure units, y up) + segment angles in degrees:
+// [torso, head, upperArm, forearm, thighA, shinA, thighB, shinB]  (A = near leg, B = far leg)
+const PZ = {
+  prayer: { x: 0, y: 50, a: [90, 90, -75, 50, -90, -90, -91, -89] },
+  raised: { x: 2, y: 50, a: [100, 105, 110, 115, -88, -92, -92, -88] },
+  fold:   { x: -6, y: 50, a: [-70, -60, -70, -175, -80, -95, -82, -93] },
+  lungeR: { x: -2, y: 18, a: [35, 60, -88, -90, 15, -90, -140, 180] },
+  plank:  { x: -9, y: 19.5, a: [23, 30, -90, -90, -157, -157, -156, -158] },
+  eight:  { x: -10, y: 15, a: [-20, 20, 150, -55, -145, 180, -146, 180] },
+  cobra:  { x: -5, y: 3, a: [40, 65, -120, -45, 180, 180, 179, 180] },
+  dog:    { x: 0, y: 45, a: [-40, -55, -40, -40, -120, -120, -118, -122] }
+};
+PZ.lungeL = { x: -2, y: 18, a: [35, 60, -88, -90, -140, 180, 15, -90] }; // other leg leads
+
+const POSES = [
+  { sa: 'Pranamasana', en: 'Prayer pose', p: PZ.prayer, br: 'ex', k: 'D', note: 'A centring pose: palms together at the heart, feet grounded, shoulders soft.' },
+  { sa: 'Hasta Uttanasana', en: 'Raised arms', p: PZ.raised, br: 'in', k: 'U', note: 'Stretches the whole front of the body: arms, chest and abdomen.' },
+  { sa: 'Padahastasana', en: 'Hand to foot', p: PZ.fold, br: 'ex', k: 'D', note: 'Stretches the hamstrings, calves and the back of the spine.' },
+  { sa: 'Ashwa Sanchalanasana', en: 'Equestrian', p: PZ.lungeR, br: 'in', k: 'L', note: 'Stretches the hip flexors and front thigh of the extended leg.' },
+  { sa: 'Dandasana', en: 'Stick (plank)', p: PZ.plank, br: 'hold', k: 'L', note: 'Lengthens the body from heels to crown while strengthening arms and core.' },
+  { sa: 'Ashtanga Namaskara', en: 'Eight-limbed salute', p: PZ.eight, br: 'ex', k: 'D', note: 'Feet, knees, hands, chest and chin rest down; the upper back gently arches.' },
+  { sa: 'Bhujangasana', en: 'Cobra', p: PZ.cobra, br: 'in', k: 'U', note: 'Stretches the chest, shoulders and abdomen while strengthening the back.' },
+  { sa: 'Adho Mukha Svanasana', en: 'Downward dog', p: PZ.dog, br: 'ex', k: 'R', note: 'Stretches the hamstrings, calves, shoulders and the length of the spine.' },
+  { sa: 'Ashwa Sanchalanasana', en: 'Equestrian', p: PZ.lungeL, br: 'in', k: 'R', note: 'The other leg steps forward, stretching the opposite hip flexor.' },
+  { sa: 'Padahastasana', en: 'Hand to foot', p: PZ.fold, br: 'ex', k: 'D', note: 'Stretches the hamstrings, calves and the back of the spine.' },
+  { sa: 'Hasta Uttanasana', en: 'Raised arms', p: PZ.raised, br: 'in', k: 'U', note: 'Stretches the whole front of the body: arms, chest and abdomen.' },
+  { sa: 'Pranamasana', en: 'Prayer pose', p: PZ.prayer, br: 'ex', k: 'D', note: 'Return to stillness, palms together.' }
+];
+const SPOT = [1, 2, 3, 4, 5, 6, 7, 0]; // pose spotlight order between rounds
+const BR_LABEL = { in: 'Inhale', ex: 'Exhale', hold: 'Hold' };
+const ARROW = { U: '↑', D: '↓', L: '←', R: '→' }, WASD = { U: 'W', L: 'A', D: 'S', R: 'D' };
+
+const FACTS = [
+  'Surya Namaskar means "salutation to the sun" in Sanskrit: Surya is the sun, and namaskar is a respectful greeting.',
+  'In Ashtanga Namaskara, eight parts of the body touch the floor: two feet, two knees, two hands, the chest and the chin.',
+  'Breath leads the sequence: as a general rule you inhale when the body opens or lifts and exhale as it folds forward.',
+  'Many practitioners count one full round as 24 steps: the 12-step sequence done twice, once leading with each leg.',
+  'Surya Namaskar is traditionally practised at sunrise, facing east, on an empty stomach.',
+  'Some traditions pair each of the 12 steps with one of twelve names of the sun, such as Mitra, Ravi and Surya.',
+  'In hatha yoga, the right energy channel, Pingala, is called the solar channel and is associated with warmth and activity.',
+  'Because it moves the spine forward and back many times, Surya Namaskar is often used to warm up before other asanas.'
+];
+
+// Cosmetic themes, unlocked by playing
+const THEMES = {
+  dawn:   { name: 'Dawn', s0: ['#151b3d', '#4a3a6b'], s1: ['#e9a27a', '#ffe6b8'], f0: '#2a2340', f1: '#9a6b55', n0: '#1a1630', n1: '#5e3f33', sun: '#ffd59a', fig: '#fff3df', acc: '#ffcf87', req: () => true, reqTxt: '' },
+  dusk:   { name: 'Dusk', s0: ['#1d1233', '#5a2a4e'], s1: ['#c86f73', '#f8c08a'], f0: '#2b1834', f1: '#7a4055', n0: '#1e1128', n1: '#4e2436', sun: '#ffb38a', fig: '#ffeede', acc: '#ffb09a', req: () => S.sessions >= 2, reqTxt: 'Finish 2 sessions' },
+  temple: { name: 'Temple Night', s0: ['#060a1c', '#172353'], s1: ['#2a3f7d', '#e8b062'], f0: '#141a33', f1: '#3d3a5c', n0: '#0b0e20', n1: '#28253f', sun: '#ffe2a8', fig: '#ffeccc', acc: '#ffd27a', req: () => S.sessions >= 5 || S.mastery, reqTxt: '5 sessions or a full sunrise', temple: true }
+};
+if (!THEMES[S.theme] || !THEMES[S.theme].req()) S.theme = 'dawn';
+
+// ---------- Audio (Web Audio only; created on first gesture) ----------
+const AU = {
+  ctx: null, master: null, noise: null,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try {
+      const c = this.ctx = new AC(), now = c.currentTime;
+      this.master = c.createGain(); this.master.gain.value = S.sound ? .7 : 0; this.master.connect(c.destination);
+      // Soft tanpura-like drone: low sines, slightly detuned, through a lowpass, slowly breathing
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650;
+      const dg = c.createGain(); dg.gain.setValueAtTime(0, now); dg.gain.linearRampToValueAtTime(.55, now + 4);
+      lp.connect(dg); dg.connect(this.master);
+      [[110, .05], [109.7, .04], [164.8, .028], [220.5, .016]].forEach(([f, g]) => { const o = c.createOscillator(), gg = c.createGain(); o.frequency.value = f; gg.gain.value = g; o.connect(gg); gg.connect(lp); o.start(); });
+      const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = .07; lg.gain.value = .18; lfo.connect(lg); lg.connect(dg.gain); lfo.start();
+      // Noise buffer for breath sounds
+      const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this.noise = b;
+    } catch (e) { this.ctx = null; }
+  },
+  mute() { if (this.master) this.master.gain.setTargetAtTime(S.sound ? .7 : 0, this.ctx.currentTime, .1); },
+  bell(f, v = .2) { // temple-bell: inharmonic sine partials with long decay
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
+    [[1, 1], [2.76, .35], [5.4, .12]].forEach(([m, a]) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + 2.4 / m + .4); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 3); });
+  },
+  flute(f, dur = .7, v = .1) { // flute-like sine with gentle vibrato
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain();
+    o.frequency.value = f; l.frequency.value = 5; lg.gain.value = f * .006; l.connect(lg); lg.connect(o.frequency);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .08); g.gain.setTargetAtTime(0, t + dur * .6, dur * .25);
+    o.connect(g); g.connect(this.master); o.start(t); l.start(t); o.stop(t + dur * 2); l.stop(t + dur * 2);
+  },
+  breath(dur, inhale) { // whisper of filtered noise
+    if (!this.ctx || !this.noise) return; const c = this.ctx, t = c.currentTime;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(inhale ? 500 : 1100, t); f.frequency.linearRampToValueAtTime(inhale ? 1100 : 450, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.022, t + dur * .4); g.gain.linearRampToValueAtTime(0, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t + dur + .05);
+  }
+};
+const PENTA = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
+
+// ---------- Canvas & layout ----------
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() { W = innerWidth; H = innerHeight; DPR = Math.min(2, devicePixelRatio || 1); cv.width = W * DPR; cv.height = H * DPR; }
+addEventListener('resize', resize); resize();
+function layout() {
+  const duo = scene === 'game' && G && G.mode === 'duo';
+  const oy = H * (H > W ? .6 : .64);
+  const u = duo ? Math.min(H * .0026, W * .5 * .0042) : Math.min(H * .0029, W * .0042);
+  return { oy, u, xs: duo ? [W * .27, W * .73] : [W * .5] };
+}
+
+// Ambient light motes + petals
+const stars = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random() * .6, r: Math.random() * 1.3 + .3, p: Math.random() * 6 }));
+let motes = [], petals = [], pops = [];
+function seedMotes() { motes = Array.from({ length: S.reduced ? 12 : 40 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 2 + .6, vy: -(Math.random() * 8 + 4), ph: Math.random() * 6 })); }
+seedMotes();
+function burst(x, y, col) {
+  if (S.reduced) return;
+  for (let i = 0; i < 8; i++) { const a = Math.random() * Math.PI * 2, s = 40 + Math.random() * 60; petals.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 30, rot: Math.random() * 6, vr: (Math.random() - .5) * 4, life: 1.6, col }); }
+}
+function pop(text, x, y, col) { pops.push({ text, x, y, life: 1.2, col }); }
+
+// ---------- Stick-figure yogi ----------
+function figurePts(P) {
+  const r = Math.PI / 180, A = P.a, at = (o, g, l) => ({ x: o.x + Math.cos(g * r) * l, y: o.y + Math.sin(g * r) * l });
+  const hip = { x: P.x, y: P.y }, neck = at(hip, A[0], 34), elbow = at(neck, A[2], 17), kA = at(hip, A[4], 25), kB = at(hip, A[6], 25);
+  return { hip, neck, head: at(neck, A[1], 11), elbow, hand: at(elbow, A[3], 16), elbow2: at(neck, A[2] + 7, 17), kA, fA: at(kA, A[5], 25), kB, fB: at(kB, A[7], 25) };
+}
+function drawFigure(c, P, ox, oy, u, col, glow, breath = 0) {
+  const q = figurePts(P), X = p => ox + p.x * u, Y = p => oy - p.y * u;
+  const seg = (pts, w, a) => { c.globalAlpha = a; c.lineWidth = w; c.beginPath(); c.moveTo(X(pts[0]), Y(pts[0])); for (let i = 1; i < pts.length; i++) c.lineTo(X(pts[i]), Y(pts[i])); c.stroke(); };
+  c.save(); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = c.fillStyle = col;
+  if (glow) { c.shadowColor = col; c.shadowBlur = 12 * u / 2.4; }
+  const w = Math.max(1.6, 3.2 * u), back = { x: q.elbow2.x + Math.cos((P.a[3] + 7) * Math.PI / 180) * 16, y: q.elbow2.y + Math.sin((P.a[3] + 7) * Math.PI / 180) * 16 };
+  seg([q.hip, q.kB, q.fB], w, .55); seg([q.neck, q.elbow2, back], w, .55);
+  seg([q.hip, q.neck], w * (1.25 + breath * .15), 1); seg([q.hip, q.kA, q.fA], w, 1); seg([q.neck, q.elbow, q.hand], w, 1);
+  c.globalAlpha = 1; c.beginPath(); c.arc(X(q.head), Y(q.head), 7 * u, 0, Math.PI * 2); c.fill();
+  c.restore();
+}
+const clonePose = P => ({ x: P.x, y: P.y, a: P.a.slice() });
+const mixPose = (A, B, t) => ({ x: lerp(A.x, B.x, t), y: lerp(A.y, B.y, t), a: A.a.map((v, i) => angLerp(v, B.a[i], t)) });
+
+// ---------- Game state ----------
+let scene = 'menu', G = null, paused = false, sunVis = .1, clock = 0;
+const demo = { idx: 0, t: 0, pl: mkPlayer() };
+const PERF = .16, GOOD = .42; // timing windows (seconds)
+
+function mkPlayer() { return { score: 0, chain: 0, best: 0, perf: 0, good: 0, miss: 0, j: null, pose: clonePose(PZ.prayer), from: null, to: null, a0: 0, ad: 1 }; }
+function animTo(pl, P, now, dur) { pl.from = clonePose(pl.pose); pl.to = P; pl.a0 = now; pl.ad = dur; }
+function stepAnim(pl, now) { if (!pl.to) return; const k = clamp((now - pl.a0) / pl.ad); pl.pose = mixPose(pl.from, pl.to, ease(k)); if (k >= 1) { pl.pose = clonePose(pl.to); pl.to = null; } }
+function ringTarget(i) { const b = POSES[i].br; return b === 'in' ? 1 : b === 'ex' ? 0 : ringTarget((i + 11) % 12); }
+
+function startGame(mode) {
+  AU.init();
+  const daily = mode === 'daily', rnd = mulberry(hashStr(SLUG + today()));
+  // Key mapping: fixed for practice/duo; a seeded arrow permutation for the Daily Challenge
+  let perm = { U: 'U', D: 'D', L: 'L', R: 'R' };
+  if (daily) { const d = ['U', 'D', 'L', 'R']; for (let i = 3; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } perm = { U: d[0], D: d[1], L: d[2], R: d[3] }; }
+  const rounds = mode === 'tutorial' ? 1 : mode === 'practice' ? 5 : 3;
+  G = {
+    mode, rounds, round: 0, cyc: 0, idx: 0, t: 0, interval: 2, seg: null, old: null, halt: false, endAt: 0, inter: false,
+    base: mode === 'tutorial' ? 2.6 : daily ? 2.15 + rnd() * .25 : 2.3, step: daily ? .3 : .25,
+    keys: POSES.map(p => perm[p.k]), players: mode === 'duo' ? [mkPlayer(), mkPlayer()] : [mkPlayer()],
+    harmony: 0, harmonyHits: 0, syncSum: 0, syncN: 0, cycles: [], cur: { p: 0, g: 0, n: 0 }, sun: 0, done: 0,
+    total: rounds * (rounds + 1) / 2, tutHits: 0, factSeed: daily ? rnd() : Math.random()
+  };
+  scene = 'game'; paused = false; show(null);
+  $('#bPause').style.display = ''; buildPad();
+  ['#hud', '#hudC', '#hudR'].forEach(s => $(s).style.display = 'none');
+  if (mode === 'duo') { $('#hud').style.display = $('#hudR').style.display = $('#hudC').style.display = 'block'; }
+  else if (mode !== 'tutorial') $('#hud').style.display = 'block';
+  $('#tip').style.display = mode === 'tutorial' ? 'block' : 'none';
+  if (mode === 'tutorial') tip('Watch the ring breathe. When the golden arc closes the circle, press the arrow shown below.');
+  startRound(1);
+}
+
+function startRound(r) {
+  G.round = r; G.cyc = 0; G.idx = 0; G.halt = false; G.inter = false;
+  G.interval = Math.max(1.15, G.base - (r - 1) * G.step);
+  G.old = null; G.seg = { t0: G.t, t1: G.t + G.interval * 1.6, v0: G.seg ? ringAt(G.t) : 0.5, v1: ringTarget(0), bump: 0 };
+  G.players.forEach(p => p.j = null);
+  AU.breath(G.interval * 1.6, ringTarget(0) > .5);
+  updateCard(); updateHud();
+}
+
+// Ring value 0..1 from the breath segment schedule
+function ringAt(t) {
+  const s = (G.old && t < G.seg.t0) ? G.old : G.seg, p = clamp((t - s.t0) / (s.t1 - s.t0));
+  return s.v0 + (s.v1 - s.v0) * ease(p) + s.bump * Math.sin(Math.PI * p);
+}
+const hidden = () => G && G.mode !== 'tutorial' && G.round >= 3;
+
+// A key press from player pi in direction d
+function press(pi, d) {
+  flashPad(pi, d);
+  if (scene !== 'game' || paused || !G || G.inter || G.halt) return;
+  const pl = G.players[pi]; if (!pl || pl.j) return;
+  const diff = G.t - G.seg.t1, L = layout(), x = L.xs[pi] || L.xs[0], y = L.oy - 140 * L.u;
+  if (diff < -GOOD) { pop('breathe…', x, y, 'rgba(255,240,220,.6)'); return; }
+  const want = G.keys[G.idx];
+  if (d !== want) pl.j = { r: 'miss', d: diff, wrong: true };
+  else pl.j = { r: Math.abs(diff) <= PERF ? 'perfect' : 'good', d: diff };
+  if (pl.j.r !== 'miss') animTo(pl, POSES[G.idx].p, G.t, Math.min(.85, G.interval * .55));
+  if (G.players.every(p => p.j)) resolve();
+}
+
+// Score the current beat and schedule the next one
+function resolve() {
+  const L = layout(), duo = G.mode === 'duo', cur = G.idx;
+  let anyMiss = false;
+  G.players.forEach((pl, i) => {
+    const j = pl.j || { r: 'miss' }, x = L.xs[i] || L.xs[0], y = L.oy - 140 * L.u;
+    if (j.r === 'perfect') {
+      pl.chain++; pl.perf++; pl.best = Math.max(pl.best, pl.chain);
+      const mult = 1 + Math.min(3, Math.floor(pl.chain / 4) * .5); pl.score += Math.round(100 * mult);
+      pop(pl.chain >= 4 ? `Perfect ×${mult}` : 'Perfect', x, y, '#ffe1a0'); burst(x, L.oy - 60 * L.u, THEMES[S.theme].acc);
+      AU.bell(PENTA[Math.min(PENTA.length - 1, Math.floor(pl.chain / 2))] * (duo && i ? 1.5 : 1), .16);
+    } else if (j.r === 'good') {
+      pl.chain = 0; pl.good++; pl.score += 50; pop(j.d < 0 ? 'Good · early' : 'Good · late', x, y, '#f4e6d0'); AU.flute(PENTA[2] / 2 * (duo && i ? 1.5 : 1), .6, .08);
+    } else {
+      pl.chain = 0; pl.miss++; anyMiss = true; pop(j.wrong ? 'another pose…' : 'pause · breathe', x, y, 'rgba(230,220,255,.75)'); AU.flute(220, .9, .05);
+    }
+  });
+  if (duo) { // sync accuracy + harmony meter
+    const [a, b] = G.players.map(p => p.j);
+    if (a && b && a.r !== 'miss' && b.r !== 'miss') { const s = clamp(1 - Math.abs(a.d - b.d) / .4); G.syncSum += s; G.players.forEach(p => p.score += Math.round(40 * s)); }
+    G.syncN++;
+    if (a && b && a.r === 'perfect' && b.r === 'perfect') {
+      G.harmony += .12; G.harmonyHits++;
+      if (G.harmony >= 1) { G.harmony = 0; G.players.forEach(p => p.score += 400); pop('Harmony ✦ +400', W / 2, L.oy - 175 * L.u, '#ffd0e0'); AU.bell(PENTA[0] / 2, .25); AU.bell(PENTA[4] / 2, .18); }
+    } else G.harmony = Math.max(0, G.harmony - .04);
+  }
+  // cycle bookkeeping (first player's accuracy drives the sunrise in solo)
+  const j0 = G.players[0].j; G.cur.n++; if (j0 && j0.r === 'perfect') G.cur.p++; else if (j0 && j0.r === 'good') G.cur.g++;
+  G.players.forEach(p => p.j = null);
+  const old = G.seg;
+  if (!duo && anyMiss) { // solo miss: yogi pauses, breath ring resets gently, same pose again
+    const v = ringAt(G.t); G.old = null;
+    G.seg = { t0: G.t, t1: G.t + G.interval * 1.3, v0: v, v1: old.v1, bump: old.v1 > .5 ? -.45 : .45 };
+    AU.breath(G.interval * 1.3, old.v1 > .5); updateHud(); return;
+  }
+  if (G.mode === 'tutorial') {
+    G.tutHits++;
+    const msgs = ['Lovely. Each pose arrives on a breath: inhale as you open, exhale as you fold.', 'A press right as the arc closes is Perfect. Perfect breaths in a row multiply your score.', 'Feel the rhythm rather than chase it.', 'Beautiful. You are ready.'];
+    tip(msgs[Math.min(3, G.tutHits - 1)]);
+    if (G.tutHits >= 4) { G.halt = true; G.endAt = G.t + 1.6; return; }
+  }
+  // advance to next pose
+  G.idx++;
+  if (G.idx >= 12) {
+    G.idx = 0; G.cycles.push({ r: G.round, ...G.cur });
+    G.done++; G.sun = clamp(G.sun + ((G.cur.p + G.cur.g * .5) / Math.max(1, G.cur.n)) / G.total);
+    G.cur = { p: 0, g: 0, n: 0 }; G.cyc++;
+    AU.bell(PENTA[0], .12); AU.bell(PENTA[4], .08);
+    if (G.cyc >= G.round) { G.halt = true; G.endAt = G.t + 1.2; updateHud(); return; }
+  }
+  G.old = old; G.seg = { t0: old.t1, t1: old.t1 + G.interval, v0: old.v1, v1: ringTarget(G.idx), bump: 0 };
+  setTimeout(() => G && scene === 'game' && AU.breath(G.interval, ringTarget(G.idx) > .5), Math.max(0, (old.t1 - G.t) * 1000));
+  updateCard(); updateHud();
+}
+
+function update(dt) {
+  if (!G || G.inter || paused) return;
+  G.t += dt;
+  G.players.forEach(p => stepAnim(p, G.t));
+  if (G.halt) { if (G.t >= G.endAt) afterRound(); return; }
+  if (G.t > G.seg.t1 + GOOD) resolve();
+}
+
+function afterRound() {
+  G.halt = false;
+  if (G.mode === 'tutorial') { S.tut = true; save(); endRun(); goModes(); return; }
+  if (G.round >= G.rounds) { finish(); return; }
+  // Interlude: spotlight one pose and what it stretches
+  G.inter = true;
+  const p = POSES[SPOT[(G.round - 1) % SPOT.length]];
+  $('#iHead').textContent = `Round ${G.round} complete · the sun climbs`;
+  $('#iName').textContent = `${p.sa} · ${p.en}`; $('#iNote').textContent = p.note;
+  const nr = G.round + 1;
+  $('#iNext').textContent = `Next: ${nr} cycle${nr > 1 ? 's' : ''}, a little quicker.` + (nr >= 3 ? ' The pose card hides now: flow from memory.' : '');
+  drawMini($('#mini'), p.p);
+  $('#card').style.display = 'none'; show('sInter');
+}
+function drawMini(c, P) {
+  const m = c.getContext('2d'); m.clearRect(0, 0, c.width, c.height);
+  const u = Math.min(c.width / 130, c.height / 135);
+  m.strokeStyle = 'rgba(255,210,140,.35)'; m.lineWidth = 2; m.beginPath(); m.moveTo(c.width * .1, c.height - 10); m.lineTo(c.width * .9, c.height - 10); m.stroke();
+  drawFigure(m, P, c.width / 2, c.height - 12, u, THEMES[S.theme].fig, true);
+}
+
+// ---------- HUD, card, touch pad ----------
+function updateHud() {
+  if (!G) return; const P = G.players;
+  const mult = p => 1 + Math.min(3, Math.floor(p.chain / 4) * .5);
+  $('#hScore').textContent = (G.mode === 'duo' ? 'P1 · ' : '') + P[0].score.toLocaleString();
+  $('#hChain').textContent = P[0].chain > 1 ? `Perfect breaths ${P[0].chain} · ×${mult(P[0])}` : '';
+  $('#hRound').textContent = G.mode === 'duo' ? '' : `Round ${G.round}/${G.rounds} · Cycle ${Math.min(G.cyc + 1, G.round)}/${G.round}`;
+  if (G.mode === 'duo') {
+    $('#hScore2').textContent = 'P2 · ' + P[1].score.toLocaleString();
+    $('#hChain2').textContent = P[1].chain > 1 ? `×${mult(P[1])}` : '';
+    $('#hcTxt').textContent = `Round ${G.round}/${G.rounds} · Harmony`;
+    $('#harm i').style.width = (G.harmony * 100) + '%';
+  }
+}
+function updateCard() {
+  const card = $('#card'); if (!G || G.halt) return;
+  card.style.display = 'flex';
+  const p = POSES[G.idx], k = G.keys[G.idx], cc = $('#cardCv'), m = cc.getContext('2d');
+  m.clearRect(0, 0, cc.width, cc.height);
+  if (hidden()) {
+    $('#cNm').textContent = 'Flow from memory'; $('#cEn').textContent = `${BR_LABEL[p.br]} · pose ${G.idx + 1} of 12`; $('#cKey').innerHTML = '?';
+  } else {
+    drawFigure(m, p.p, cc.width / 2, cc.height - 8, .95, THEMES[S.theme].fig, false);
+    $('#cNm').textContent = p.sa; $('#cEn').textContent = `${p.en} · ${BR_LABEL[p.br]}`;
+    $('#cKey').innerHTML = G.mode === 'duo' ? `<small>${WASD[k]}</small> ${ARROW[k]}` : ARROW[k];
+  }
+}
+function buildPad() {
+  const pad = $('#pad'), dirs = ['L', 'U', 'D', 'R'];
+  const grp = (pi, label) => `<div class="grp">${label ? `<em>${label}</em>` : ''}${dirs.map(d => `<button class="pb" data-p="${pi}" data-d="${d}" aria-label="${d}">${ARROW[d]}</button>`).join('')}</div>`;
+  pad.innerHTML = G.mode === 'duo' ? grp(0, 'P1') + '<div style="flex:1;max-width:30vw"></div>' + grp(1, 'P2') : grp(0, '');
+  pad.style.display = 'flex';
+}
+$('#pad').addEventListener('pointerdown', e => { const b = e.target.closest('.pb'); if (!b) return; e.preventDefault(); AU.init(); press(+b.dataset.p, b.dataset.d); });
+function flashPad(pi, d) { const b = document.querySelector(`.pb[data-p="${pi}"][data-d="${d}"]`); if (b) { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 140); } }
+function tip(t) { $('#tipTxt').textContent = t; }
+
+// ---------- Screens & flow ----------
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+function endRun() {
+  scene = 'menu'; paused = false; G = null;
+  ['#hud', '#hudC', '#hudR', '#card', '#pad', '#tip'].forEach(s => $(s).style.display = 'none');
+  $('#bPause').style.display = 'none';
+}
+function badgeHTML() { return S.kul ? `<span class="badge" title="Change Kul">${KULS[S.kul]} ${S.kul} Kul</span>` : ''; }
+function goTitle() { show('sTitle'); }
+function titleStart() { AU.init(); if (!S.kul) goKul(); else if (!S.tut) startGame('tutorial'); else goModes(); }
+function goKul() {
+  $('#kulList').innerHTML = Object.entries(KULS).map(([k, e]) => `<button class="kul" data-k="${k}"><span>${e}</span>${k}</button>`).join('');
+  show('sKul');
+}
+$('#kulList').addEventListener('click', e => { const b = e.target.closest('.kul'); if (!b) return; S.kul = b.dataset.k; save(); AU.bell(PENTA[3], .15); if (!S.tut) startGame('tutorial'); else goModes(); });
+function goModes() {
+  $('#mBadge').innerHTML = badgeHTML();
+  const td = S.daily[today()];
+  $('#mDaily').textContent = `Same flow for everyone today · 3 rounds · ${td ? 'today ' + td.toLocaleString() + ' · ' : ''}streak ${S.lastDaily === today() || S.lastDaily === yesterday() ? S.streak : 0}`;
+  $('#mPrac').textContent = `5 rounds of rising tempo · best ${S.best.practice.toLocaleString()}`;
+  $('#themes').innerHTML = Object.entries(THEMES).map(([k, t]) => { const ok = t.req(); return `<button class="chip${S.theme === k ? ' sel' : ''}" data-t="${k}" ${ok ? '' : 'disabled'} title="${ok ? '' : t.reqTxt}">${ok ? '' : '🔒 '}${t.name}${ok ? '' : ' · ' + t.reqTxt}</button>`; }).join('');
+  show('sModes');
+}
+$('#mBadge').addEventListener('click', goKul);
+$('#themes').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b || b.disabled) return; S.theme = b.dataset.t; save(); goModes(); });
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => startGame(b.dataset.mode)));
+$('#bTut').addEventListener('click', () => startGame('tutorial'));
+$('#bSkip').addEventListener('click', () => { S.tut = true; save(); endRun(); goModes(); });
+$('#bCont').addEventListener('click', contInter);
+function contInter() { if (!G || !G.inter) return; show(null); startRound(G.round + 1); }
+
+function setPause(on) {
+  if (scene !== 'game' || !G) return;
+  if (G.inter) return;
+  paused = on; show(on ? 'sPause' : null);
+}
+$('#bPause').addEventListener('click', () => setPause(!paused));
+$('#bResume').addEventListener('click', () => setPause(false));
+$('#bQuit').addEventListener('click', () => { endRun(); goModes(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
+
+// ---------- Results ----------
+let lastShare = '';
+function finish() {
+  const g = G, P = g.players, duo = g.mode === 'duo', daily = g.mode === 'daily', d = today();
+  const beats = p => p.perf + p.good + p.miss, acc = p => Math.round(100 * p.perf / Math.max(1, beats(p)));
+  const fact = FACTS[Math.floor(g.factSeed * FACTS.length)];
+  const emo = c => { const q = (c.p + c.g * .5) / Math.max(1, c.n); return q >= .9 ? '☀️' : q >= .7 ? '🌤️' : q >= .45 ? '⛅' : '🌥️'; };
+  const grid = []; for (let r = 1; r <= g.rounds; r++) grid.push(g.cycles.filter(c => c.r === r).map(emo).join(''));
+  S.sessions++;
+  const mastery = g.sun >= .95; if (mastery) S.mastery = true;
+  let isBest = false, head, statsHTML, note = '';
+  if (duo) {
+    const sync = Math.round(100 * g.syncSum / Math.max(1, g.syncN));
+    head = P[0].score === P[1].score ? 'Two breaths, one rhythm' : `Player ${P[0].score > P[1].score ? 1 : 2} flowed brightest`;
+    $('#rScore').textContent = `${P[0].score.toLocaleString()} · ${P[1].score.toLocaleString()}`;
+    statsHTML = `<div><b>${sync}%</b>Sync accuracy</div><div><b>${g.harmonyHits}</b>Harmony beats</div><div><b>${acc(P[0])}% · ${acc(P[1])}%</b>Perfect</div>`;
+    lastShare = `Surya Flow ☀️ 2-Player\n${kulTag()}\nP1 ${P[0].score} · P2 ${P[1].score} · Sync ${sync}%\n${grid.join('\n')}\n${LINK}`;
+  } else {
+    const p = P[0], key = daily ? 'daily' : 'practice';
+    if (p.score > (S.best[key] || 0)) { S.best[key] = p.score; isBest = true; }
+    if (daily) {
+      S.daily[d] = Math.max(S.daily[d] || 0, p.score);
+      if (S.lastDaily !== d) { S.streak = S.lastDaily === yesterday() ? S.streak + 1 : 1; S.lastDaily = d; }
+    }
+    head = acc(p) >= 50 ? (mastery ? 'Full sunrise · mastery' : 'Namaskar. The sun is rising.') : 'Breathe. Begin again.';
+    $('#rScore').textContent = p.score.toLocaleString();
+    statsHTML = `<div><b>${acc(p)}%</b>Perfect breaths</div><div><b>${p.best}</b>Best chain</div><div><b>${Math.round(g.sun * 100)}%</b>Sunrise</div>` + (daily ? `<div><b>${S.streak}</b>Day streak</div>` : '');
+    note = (isBest ? 'A new personal best. ' : `Personal best ${S.best[key].toLocaleString()}. `);
+    lastShare = `Surya Flow ☀️ ${daily ? 'Daily ' + d : 'Practice'}\n${kulTag()}\nScore ${p.score} · ${acc(p)}% perfect · chain ${p.best}${daily ? ' · streak ' + S.streak : ''}\n${grid.join('\n')}\n${LINK}`;
+  }
+  const unlocked = Object.values(THEMES).filter(t => t.reqTxt && t.req()).map(t => t.name);
+  save();
+  if (unlocked.length) note += `Themes open to you: ${unlocked.join(', ')}.`;
+  $('#rHead').textContent = head; $('#rBadge').innerHTML = badgeHTML(); $('#rStats').innerHTML = statsHTML;
+  $('#rGrid').textContent = grid.join('\n'); $('#rGrid').style.whiteSpace = 'pre-line';
+  $('#rNote').textContent = note; $('#rFact').innerHTML = `<i>Did you know?</i> ${fact}`;
+  const mode = g.mode; $('#bAgain').onclick = () => startGame(mode);
+  ['#hud', '#hudC', '#hudR', '#card', '#pad'].forEach(s => $(s).style.display = 'none');
+  $('#bPause').style.display = 'none'; G.inter = true; scene = 'results';
+  AU.bell(PENTA[0] / 2, .2); setTimeout(() => AU.bell(PENTA[4] / 2, .15), 400);
+  show('sRes');
+}
+$('#rBadge').addEventListener('click', goKul);
+$('#bMenu').addEventListener('click', () => { endRun(); goModes(); });
+$('#bShare').addEventListener('click', () => copyText(lastShare));
+function copyText(t) {
+  const fallback = () => { try { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Copied to clipboard'); } catch (e) { toast('Could not copy'); } };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => toast('Copied to clipboard'), fallback); else fallback();
+}
+function toast(m) { const el = $('#toast'); el.textContent = m; el.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.opacity = 0, 1800); }
+
+// ---------- Settings ----------
+function syncToggles() { $('#bSound').classList.toggle('off', !S.sound); $('#bMotion').classList.toggle('off', !S.reduced); document.body.classList.toggle('rm', S.reduced); }
+$('#bSound').addEventListener('click', e => { e.stopPropagation(); AU.init(); S.sound = !S.sound; save(); AU.mute(); syncToggles(); });
+$('#bMotion').addEventListener('click', e => { e.stopPropagation(); S.reduced = !S.reduced; save(); seedMotes(); syncToggles(); toast(S.reduced ? 'Reduced motion on' : 'Reduced motion off'); });
+syncToggles();
+
+// ---------- Input ----------
+const KEYMAP = { ArrowUp: [1, 'U'], ArrowDown: [1, 'D'], ArrowLeft: [1, 'L'], ArrowRight: [1, 'R'], KeyW: [0, 'U'], KeyS: [0, 'D'], KeyA: [0, 'L'], KeyD: [0, 'R'] };
+addEventListener('keydown', e => {
+  AU.init();
+  const on = id => $(id).classList.contains('on');
+  if (KEYMAP[e.code] || e.code === 'Space') e.preventDefault();
+  if (e.repeat) return;
+  if (on('#sTitle')) { titleStart(); return; }
+  if (on('#sInter') && (e.code === 'Enter' || e.code === 'Space')) { contInter(); return; }
+  if (scene === 'game' && (e.code === 'Escape' || e.code === 'KeyP')) { setPause(!paused); return; }
+  const m = KEYMAP[e.code];
+  if (m && scene === 'game' && G) press(G.mode === 'duo' ? m[0] : 0, m[1]);
+});
+$('#sTitle').addEventListener('click', titleStart);
+
+// ---------- Rendering ----------
+function drawScene(dt) {
+  const th = THEMES[S.theme], L = layout(), p = sunVis, u = L.u, hor = L.oy + 30 * u;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const g = ctx.createLinearGradient(0, 0, 0, hor);
+  g.addColorStop(0, mix(th.s0[0], th.s1[0], p)); g.addColorStop(1, mix(th.s0[1], th.s1[1], p));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // stars fade as the sun rises
+  ctx.fillStyle = '#fff';
+  stars.forEach(s => { ctx.globalAlpha = (1 - p) * (.45 + .35 * Math.sin(clock * .8 + s.p)); ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 7); ctx.fill(); });
+  ctx.globalAlpha = 1;
+  // sun rising behind the hill
+  const sx = W * .5 + (L.xs.length > 1 ? 0 : W * .14), sy = lerp(hor + 40 * u, hor - H * .38, p), sr = 34 * u;
+  const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr * 7);
+  sg.addColorStop(0, th.sun); sg.addColorStop(.14, th.sun + 'cc'); sg.addColorStop(.4, th.sun + '33'); sg.addColorStop(1, th.sun + '00');
+  ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
+  // far hills
+  ctx.fillStyle = mix(th.f0, th.f1, p); ctx.beginPath(); ctx.moveTo(0, H);
+  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, hor - 18 * u - 22 * u * Math.sin(x * .004 + 1.3) - 10 * u * Math.sin(x * .011));
+  ctx.lineTo(W, H); ctx.fill();
+  if (th.temple) { // small gopuram silhouette with lamp lights
+    const tx = W * .16, ty = hor - 30 * u; ctx.beginPath();
+    for (let i = 0; i < 5; i++) { const w = (26 - i * 4.5) * u, h = 9 * u; ctx.rect(tx - w / 2, ty - (i + 1) * h, w, h + 1); }
+    ctx.fill(); ctx.fillStyle = `rgba(255,200,110,${.5 + .3 * Math.sin(clock * 3)})`;
+    for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(W * (.08 + i * .17), hor - 8 * u - 10 * u * Math.sin(i * 2.1), 1.6, 0, 7); ctx.fill(); }
+  }
+  // near hill(s), one per yogi
+  ctx.fillStyle = mix(th.n0, th.n1, p);
+  ctx.fillRect(0, hor + 10 * u, W, H);
+  L.xs.forEach(x => { const R = Math.max(W, H) * 1.1; ctx.beginPath(); ctx.arc(x, L.oy + R, R, 0, Math.PI * 2); ctx.fill(); });
+  // motes drifting upward
+  ctx.fillStyle = th.acc;
+  motes.forEach(m => { m.y += m.vy * dt; m.x += Math.sin(clock * .5 + m.ph) * 6 * dt; if (m.y < -5) { m.y = H + 5; m.x = Math.random() * W; } ctx.globalAlpha = .25 + .2 * Math.sin(clock + m.ph); ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 7); ctx.fill(); });
+  ctx.globalAlpha = 1;
+}
+
+function drawYogi(pl, x, L, ring, arc, label, col, judged) {
+  const u = L.u, oy = L.oy, th = THEMES[S.theme], cy = oy - 48 * u;
+  // breathing halo
+  const rr = u * (36 + 34 * ring) + (S.reduced ? 0 : Math.sin(clock * 6) * u * .6 * (label === 'Hold' ? 1 : 0));
+  const hg = ctx.createRadialGradient(x, cy, rr * .2, x, cy, rr);
+  hg.addColorStop(0, 'rgba(255,230,180,0)'); hg.addColorStop(.75, 'rgba(255,220,160,.08)'); hg.addColorStop(1, 'rgba(255,220,160,.22)');
+  ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(x, cy, rr, 0, 7); ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,225,170,.6)'; ctx.stroke();
+  // guides: inner (empty) and outer (full) breath
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,240,220,.16)';
+  ctx.beginPath(); ctx.arc(x, cy, 36 * u, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(x, cy, 70 * u, 0, 7); ctx.stroke();
+  // timing arc: closes exactly on the beat
+  if (arc != null) {
+    ctx.lineWidth = Math.max(2, 2.2 * u); ctx.lineCap = 'round'; ctx.strokeStyle = judged ? 'rgba(255,240,220,.35)' : th.acc;
+    ctx.beginPath(); ctx.arc(x, cy, 78 * u, -Math.PI / 2, -Math.PI / 2 + arc * Math.PI * 2); ctx.stroke();
+    if (!judged && arc > .02) { const a = -Math.PI / 2 + arc * Math.PI * 2; ctx.fillStyle = '#fff6e0'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 78 * u, cy + Math.sin(a) * 78 * u, 2.6 * u, 0, 7); ctx.fill(); }
+  }
+  // mat
+  ctx.strokeStyle = th.acc; ctx.globalAlpha = .35; ctx.lineWidth = 2.5 * u; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x - 58 * u, oy + 2 * u); ctx.lineTo(x + 56 * u, oy + 2 * u); ctx.stroke(); ctx.globalAlpha = 1;
+  drawFigure(ctx, pl.pose, x, oy, u, col, true, ring);
+  if (label) { ctx.fillStyle = 'rgba(255,243,224,.8)'; ctx.font = `${Math.max(13, 7 * u)}px Palatino, Georgia, serif`; ctx.textAlign = 'center'; ctx.fillText(label.toLowerCase() + '…', x, oy + 18 * u + 6); }
+}
+
+function render(dt) {
+  drawScene(dt);
+  const L = layout(), th = THEMES[S.theme];
+  if (scene === 'game' && G) {
+    const ring = ringAt(G.t), s = (G.old && G.t < G.seg.t0) ? G.old : G.seg;
+    const arc = clamp((G.t - s.t0) / (s.t1 - s.t0)), early = s === G.old;
+    const label = G.halt || G.inter ? '' : BR_LABEL[POSES[G.idx].br];
+    const cols = [th.fig, '#ffd9e6'];
+    G.players.forEach((pl, i) => drawYogi(pl, L.xs[i], L, ring, G.halt || G.inter ? null : arc, label, cols[i], early || !!pl.j));
+    if (G.mode === 'duo') { ctx.strokeStyle = 'rgba(255,240,220,.12)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(W / 2, H * .12); ctx.lineTo(W / 2, H * .9); ctx.stroke(); }
+  } else {
+    // menu: demo yogi flows gently through the sequence
+    demo.t += dt; stepAnim(demo.pl, demo.t);
+    if (!S.reduced && demo.t > 3.2 * (demo.idx + 1)) { demo.idx++; animTo(demo.pl, POSES[demo.idx % 12].p, demo.t, 1.2); }
+    const ring = .5 - .5 * Math.cos(demo.t * Math.PI / 3.2);
+    drawYogi(demo.pl, L.xs[0], L, ring, null, '', th.fig, false);
+  }
+  // petals and feedback text
+  petals = petals.filter(q => (q.life -= dt) > 0);
+  petals.forEach(q => { q.vy += 40 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= .98; q.rot += q.vr * dt; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.globalAlpha = clamp(q.life); ctx.fillStyle = q.col; ctx.beginPath(); ctx.ellipse(0, 0, 5, 2.4, 0, 0, 7); ctx.fill(); ctx.restore(); });
+  pops = pops.filter(q => (q.life -= dt) > 0);
+  ctx.textAlign = 'center'; ctx.font = `${Math.max(18, 10 * L.u)}px Palatino, Georgia, serif`;
+  pops.forEach(q => { ctx.globalAlpha = clamp(q.life / .6); ctx.fillStyle = q.col; ctx.fillText(q.text, q.x, q.y - (1.2 - q.life) * (S.reduced ? 0 : 30)); });
+  ctx.globalAlpha = 1;
+}
+
+// ---------- Main loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; clock += dt;
+  if (scene === 'game') update(dt);
+  const target = G ? (G.mode === 'tutorial' ? .25 : G.sun) : .12;
+  sunVis += (target - sunVis) * Math.min(1, dt * (S.reduced ? 3 : .8));
+  render(dt);
+  requestAnimationFrame(frame);
+}
+goTitle();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

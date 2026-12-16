@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#120c0a">
+<title>Trataka · Steady Flame</title>
+<style>
+  :root{--ink:#f4e9d6;--soft:#c9b596;--gold:#f2b35c;--ember:#e0773a;--panel:rgba(28,19,15,.78);--line:rgba(242,179,92,.28)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#120c0a;color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  body.playing canvas#c{cursor:none}
+  h1,h2,h3,.serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:500;letter-spacing:.02em}
+  .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:18px;z-index:5;pointer-events:none}
+  .screen.on{display:flex}
+  .panel{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px 26px 22px;
+    max-width:460px;width:100%;text-align:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    box-shadow:0 20px 60px rgba(0,0,0,.45);animation:rise .7s cubic-bezier(.2,.8,.2,1);max-height:calc(100vh - 36px);overflow:auto}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  body.rm .panel{animation:none}
+  h1{font-size:46px;margin:4px 0 2px;color:var(--gold);text-shadow:0 0 24px rgba(242,179,92,.35)}
+  h2{font-size:26px;margin:2px 0 10px;color:var(--gold)}
+  p{line-height:1.5;color:var(--soft);margin:8px 0}
+  .sub{font-size:15px}
+  .tiny{font-size:12px;color:#9c8a70}
+  button{font:inherit;cursor:pointer;border:none}
+  .btn{display:inline-block;background:linear-gradient(180deg,#f2b35c,#d98a3d);color:#2a170b;font-weight:600;padding:12px 26px;
+    border-radius:999px;font-size:16px;margin:6px 4px;box-shadow:0 6px 18px rgba(217,138,61,.3);transition:transform .15s,box-shadow .15s}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(217,138,61,.45)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+  .kul{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:14px 8px;color:var(--ink);transition:background .2s,border-color .2s}
+  .kul:hover,.kul.sel{background:rgba(242,179,92,.14);border-color:var(--gold)}
+  .kul b{display:block;font-size:30px;margin-bottom:4px}
+  .kul span{font-size:12px;color:var(--soft)}
+  .mode{display:block;width:100%;text-align:left;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;
+    padding:14px 16px;margin:9px 0;color:var(--ink);transition:background .2s,border-color .2s}
+  .mode:hover{background:rgba(242,179,92,.12);border-color:var(--gold)}
+  .mode b{font-family:Georgia,serif;font-weight:500;font-size:18px;color:var(--gold)}
+  .mode small{display:block;color:var(--soft);font-size:13px;margin-top:3px}
+  .chips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+  .chip{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:6px 13px;font-size:13px}
+  .chip.sel{background:rgba(242,179,92,.22);border-color:var(--gold)}
+  .chip.lock{opacity:.45}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+  #toggles{position:fixed;top:12px;right:12px;z-index:9;display:flex;gap:8px}
+  #toggles button,#endBtn{background:rgba(28,19,15,.6);border:1px solid var(--line);color:var(--ink);border-radius:999px;
+    padding:7px 12px;font-size:13px;backdrop-filter:blur(6px)}
+  #toggles button.off{opacity:.5;text-decoration:line-through}
+  #hud{position:fixed;top:14px;left:0;right:0;text-align:center;z-index:4;pointer-events:none;display:none}
+  #hud.on{display:block}
+  #hudTime{font-family:Georgia,serif;font-size:28px;color:var(--ink);opacity:.85}
+  #hudLabel{font-size:12px;color:var(--soft);letter-spacing:.15em;text-transform:uppercase}
+  #meter{width:160px;height:4px;border-radius:4px;background:rgba(255,255,255,.1);margin:8px auto 0;overflow:hidden}
+  #meterFill{height:100%;width:0;background:linear-gradient(90deg,#d98a3d,#ffe2a8);transition:width .2s}
+  #endBtn{position:fixed;top:12px;left:12px;z-index:9;display:none}
+  #hint{position:fixed;left:0;right:0;bottom:9vh;text-align:center;z-index:4;pointer-events:none;padding:0 20px;
+    font-family:Georgia,serif;font-size:19px;color:var(--ink);text-shadow:0 2px 12px #000;transition:opacity .6s;opacity:0}
+  #hint.on{opacity:1}
+  #skipTut{position:fixed;bottom:16px;right:16px;z-index:9;display:none}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+  .stat{background:rgba(255,255,255,.04);border-radius:12px;padding:10px 4px}
+  .stat b{display:block;font-family:Georgia,serif;font-size:24px;color:var(--gold);font-weight:500}
+  .stat span{font-size:11px;color:var(--soft);text-transform:uppercase;letter-spacing:.08em}
+  #graph{width:100%;height:110px;display:block;border-radius:12px;background:rgba(0,0,0,.25);margin:6px 0}
+  .fact{background:rgba(242,179,92,.08);border-left:3px solid var(--gold);border-radius:8px;padding:10px 12px;text-align:left;font-size:14px;color:var(--ink);margin:12px 0}
+  .badge{display:inline-flex;align-items:center;gap:6px;background:rgba(242,179,92,.12);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(28,19,15,.92);border:1px solid var(--line);
+    padding:9px 18px;border-radius:999px;z-index:20;font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none}
+  #toast.on{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="toggles">
+  <button id="sndBtn" aria-label="Toggle sound">Sound</button>
+  <button id="rmBtn" aria-label="Toggle reduced motion">Motion</button>
+</div>
+<button id="endBtn">Leave</button>
+
+<div id="hud"><div id="hudLabel">Daily</div><div id="hudTime">0:60</div><div id="meter"><div id="meterFill"></div></div></div>
+<div id="hint"></div>
+<button id="skipTut" class="btn ghost">Skip</button>
+<div id="toast"></div>
+
+<!-- Title -->
+<section class="screen" id="sTitle"><div class="panel">
+  <p class="tiny" style="letter-spacing:.3em">ISHA GAMES</p>
+  <h1>Trataka</h1>
+  <p class="sub serif" style="font-size:18px;color:var(--ink)">Rest your gaze. Steady the flame.</p>
+  <p class="sub">Hold your cursor or finger still at the base of a candle flame. The stiller you are, the taller it burns.</p>
+  <button class="btn" id="beginBtn">Begin</button>
+  <p class="tiny">A playful focus exercise, not medical instruction. Blink and rest your eyes whenever you like.</p>
+</div></section>
+
+<!-- Kul select -->
+<section class="screen" id="sKul"><div class="panel">
+  <h2>Choose your Kul</h2>
+  <p class="sub">Your clan travels with you on every result.</p>
+  <div class="grid" id="kulGrid"></div>
+</div></section>
+
+<!-- Mode select -->
+<section class="screen" id="sModes"><div class="panel">
+  <div class="row"><span class="badge" id="modeBadge"></span><span class="tiny" id="streakTxt"></span></div>
+  <h2 style="margin-top:12px">Trataka</h2>
+  <button class="mode" id="mDaily"><b>Daily Challenge</b><small id="dailySub">Same breeze and distractions for everyone today · 60s</small></button>
+  <button class="mode" id="mPractice"><b>Practice</b><small>Pick a round length below. Longer rounds bring trickier breezes.</small></button>
+  <button class="mode" id="mDuel"><b>2-Player Hot-seat</b><small>Take turns on the same flame. Steadiest gaze wins.</small></button>
+  <p class="tiny" style="margin-bottom:0">Round length (Practice &amp; 2-Player)</p>
+  <div class="chips" id="lenChips"></div>
+  <p class="tiny" style="margin-bottom:0">Room theme</p>
+  <div class="chips" id="themeChips"></div>
+  <div class="row" style="justify-content:center">
+    <button class="chip" id="tutAgain">Replay tutorial</button><button class="chip" id="kulAgain">Change Kul</button>
+  </div>
+</div></section>
+
+<!-- Hot-seat handoff -->
+<section class="screen" id="sHand"><div class="panel">
+  <h2 id="handTitle">Player 1</h2>
+  <p class="sub" id="handTxt">Take a comfortable seat. When you are ready, rest your pointer in the circle.</p>
+  <button class="btn" id="handGo">I'm ready</button>
+</div></section>
+
+<!-- Results -->
+<section class="screen" id="sRes"><div class="panel">
+  <div class="row"><span class="badge" id="resBadge"></span><span class="tiny" id="resMode"></span></div>
+  <h2 id="resTitle" style="margin-top:12px">Steady flame</h2>
+  <p class="sub" id="resLine"></p>
+  <div class="stats">
+    <div class="stat"><b id="rSteady">0%</b><span>Steadiness</span></div>
+    <div class="stat"><b id="rFlame">0%</b><span>Flame</span></div>
+    <div class="stat"><b id="rScore">0</b><span>Score</span></div>
+  </div>
+  <canvas id="graph"></canvas>
+  <p class="tiny" id="resBest"></p>
+  <div class="fact" id="resFact"></div>
+  <button class="btn" id="shareBtn">Share result</button>
+  <button class="btn ghost" id="againBtn">Again</button>
+  <button class="btn ghost" id="menuBtn">Menu</button>
+</div></section>
+
+<script>
+'use strict';
+/* =========================================================
+   Trataka — a gentle focus game. One file, no dependencies.
+   ========================================================= */
+
+const SLUG = 'trataka';
+const LINK = 'https://isha-games.vercel.app/' + SLUG + '/';
+const $ = id => document.getElementById(id);
+
+/* ---------- Persistent storage (wrapped for private mode) ---------- */
+const DEF = {kul:null, sessions:0, best:{}, streak:0, lastDaily:null, daily:{}, theme:'room', sound:true, rm:false, tut:false};
+let S = Object.assign({}, DEF), hadSave = false;
+try { const raw = localStorage.getItem('trataka.v1'); if (raw){ S = Object.assign({}, DEF, JSON.parse(raw)); hadSave = true; } } catch (e) {}
+function save(){ try { localStorage.setItem('trataka.v1', JSON.stringify(S)); } catch (e) {} }
+// Respect the OS reduced-motion preference on first launch.
+if (!hadSave && window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) S.rm = true;
+
+/* ---------- Data ---------- */
+const KULS = [
+  {id:'Nandi', icon:'🐂', note:'Patient devotion'},
+  {id:'Garuda', icon:'🦅', note:'Clear far sight'},
+  {id:'Naga', icon:'🐍', note:'Quiet awareness'},
+  {id:'Gaja', icon:'🐘', note:'Steady strength'}
+];
+// Themes are unlocked by playing (sessions completed) or by a steady score.
+const THEMES = {
+  room:   {name:'Quiet Room',   top:'#1a120e', bot:'#0b0706', halo:[255,170,90],  water:[30,22,20],  req:0,  why:''},
+  dawn:   {name:'Dawn',         top:'#3a2a3c', bot:'#1b1418', halo:[255,190,140], water:[44,34,44],  req:2,  why:'Play 2 rounds'},
+  dusk:   {name:'Dusk',         top:'#2a1a2e', bot:'#0f0a14', halo:[255,150,110], water:[30,22,40],  req:5,  why:'Play 5 rounds'},
+  temple: {name:'Temple Night', top:'#0f1424', bot:'#05070d', halo:[255,200,120], water:[14,20,34],  req:10, why:'Play 10 rounds'}
+};
+const THOUGHTS = ['Did I reply to that email?','What is for dinner?','Did I lock the door?','Am I doing this right?',
+  'Check your phone…','Is it going to rain?','That song again…','Five more minutes…','Remember to buy milk',
+  'What did they mean by that?','New notification','I should water the plants'];
+const FACTS = [
+  'Trataka is one of the six cleansing practices (shatkarmas) described in the Hatha Yoga Pradipika, a classic text on Hatha Yoga.',
+  'In traditional trataka, one gazes at a small steady object such as a lamp flame, then closes the eyes and rests attention on the afterimage.',
+  'Trataka is usually practised with the flame at eye level, about an arm\'s length away, in a still room free of draughts.',
+  'Fixing attention on a single object is called dharana, the sixth of the eight limbs of yoga described in the Yoga Sutras.',
+  'A steady gaze point is called drishti in yoga. Asana practice uses drishti as well, to help balance and focus.',
+  'Ghee lamps were traditionally favoured for gazing practices because they burn with a calm, steady flame.',
+  'Watering eyes during trataka is considered natural; traditional guidance is to close the eyes and rest rather than strain.'
+];
+const LENS = [30, 60, 90];
+let chosenLen = 30;
+
+/* ---------- Seeded PRNG (mulberry32) ---------- */
+function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hashStr(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function todayStr(d){ d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+
+/* ---------- Smooth 1D value noise for the flicker ---------- */
+function h1(i){ i = (i << 13) ^ i; return 1 - ((i * (i * i * 15731 + 789221) + 1376312589) & 0x7fffffff) / 1073741824; }
+function noise(x){ const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return (h1(i) * (1 - u) + h1(i + 1) * u) * .5 + .5; }
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* =========================================================
+   Audio — tanpura-like drone, plucks, bell. Starts on gesture.
+   ========================================================= */
+const AU = {ctx:null, master:null, drone:null, nextPluck:0, pIdx:0};
+function audioInit(){
+  try {
+    if (!AU.ctx){
+      AU.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      AU.master = AU.ctx.createGain(); AU.master.gain.value = S.sound ? .7 : 0;
+      const comp = AU.ctx.createDynamicsCompressor(); AU.master.connect(comp); comp.connect(AU.ctx.destination);
+    }
+    if (AU.ctx.state === 'suspended') AU.ctx.resume();
+  } catch (e) {}
+}
+function setSound(on){ S.sound = on; save(); if (AU.master) AU.master.gain.setTargetAtTime(on ? .7 : 0, AU.ctx.currentTime, .1); }
+// Continuous drone: low Sa + Sa + Pa through a lowpass whose brightness follows steadiness.
+function droneStart(){
+  if (!AU.ctx || AU.drone) return;
+  const c = AU.ctx, out = c.createGain(); out.gain.value = 0;
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400; lp.Q.value = .7;
+  const rich = c.createGain(); rich.gain.value = 0;
+  const parts = [[65.41,'sawtooth',.05,lp],[130.81,'sawtooth',.035,lp],[196.0,'triangle',.03,lp],[261.63,'sine',.03,rich],[392.0,'sine',.016,rich],[523.25,'sine',.01,rich]];
+  const oscs = parts.map(([f,type,g,dest], i) => {
+    const o = c.createOscillator(), gg = c.createGain(); o.type = type; o.frequency.value = f; o.detune.value = (i % 2 ? 3 : -3);
+    gg.gain.value = g; o.connect(gg); gg.connect(dest); o.start(); return o;
+  });
+  lp.connect(out); rich.connect(out); out.connect(AU.master);
+  out.gain.setTargetAtTime(.9, c.currentTime, 1.2);
+  AU.drone = {out, lp, rich, oscs};
+  AU.nextPluck = c.currentTime + .4;
+}
+function droneSet(level){
+  if (!AU.drone) return;
+  const t = AU.ctx.currentTime;
+  AU.drone.lp.frequency.setTargetAtTime(260 + 1700 * level, t, .25);
+  AU.drone.rich.gain.setTargetAtTime(.15 + 1.1 * level, t, .3);
+  // Tanpura cycle Pa – Sa' – Sa' – Sa, plucked roughly once a second
+  if (t > AU.nextPluck){
+    const seq = [196.0, 261.63, 261.63, 130.81];
+    pluck(seq[AU.pIdx++ % 4], .02 + .05 * level);
+    AU.nextPluck = t + (AU.pIdx % 4 === 0 ? 1.6 : 1.05);
+  }
+}
+function droneStop(){
+  if (!AU.drone) return; const d = AU.drone, t = AU.ctx.currentTime; AU.drone = null;
+  d.out.gain.setTargetAtTime(0, t, .5); setTimeout(() => d.oscs.forEach(o => { try { o.stop(); } catch (e) {} }), 2500);
+}
+function pluck(f, vol){
+  const c = AU.ctx, t = c.currentTime, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+  o.type = 'sawtooth'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2.003;
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(2400, t); lp.frequency.exponentialRampToValueAtTime(500, t + 2.2);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + 2.8);
+  o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(AU.master); o.start(t); o2.start(t); o.stop(t + 3); o2.stop(t + 3);
+}
+function tone(f, dur, vol, type, when){
+  if (!AU.ctx) return; const c = AU.ctx, t = c.currentTime + (when || 0), o = c.createOscillator(), g = c.createGain();
+  o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(AU.master); o.start(t); o.stop(t + dur + .05);
+}
+function bell(){ [[528,1,.12],[528*2.76,.5,.05],[528*5.4,.3,.02],[264,1.4,.06]].forEach(([f,d,v]) => tone(f, d * 3, v)); }
+function chime(){ tone(784, .6, .05); tone(1175, .8, .03, 'sine', .08); }
+function buzz(){ for (let i = 0; i < 3; i++) tone(150, .12, .025, 'triangle', i * .16); }
+
+/* =========================================================
+   Canvas + world
+   ========================================================= */
+const cv = $('c'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, MIN = 0;
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; MIN = Math.min(W, H);
+  cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener('resize', resize); resize();
+
+// Pointer state. Touch: lifting the finger counts as leaving the circle.
+const P = {x:-1, y:-1, has:false, touch:false};
+function ptr(e){ P.x = e.clientX; P.y = e.clientY; P.has = true; P.touch = e.pointerType !== 'mouse'; }
+cv.addEventListener('pointermove', ptr);
+cv.addEventListener('pointerdown', e => { ptr(e); audioInit(); });
+cv.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') P.has = false; });
+cv.addEventListener('pointercancel', () => { P.has = false; });
+cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') P.has = false; });
+
+// Light motes drifting through the warm air.
+const motes = Array.from({length: 46}, () => ({x: Math.random(), y: Math.random(), s: Math.random() * 1.6 + .4, v: Math.random() * .012 + .004, p: Math.random() * 6.28}));
+
+/* ---------- Game state ---------- */
+const G = {
+  state:'idle',            // idle | play | tutorial
+  mode:'practice', level:1, dur:30, t:0, seed:1,
+  drift:[], driftAmp:0, driftOn:true, mix:0,
+  dists:[], sched:[],
+  smoothJit:0, s:0, sSm:0, flameH:.5, lure:0,
+  acc:0, hAcc:0, samples:[], sBucket:0, nBucket:0,
+  prevRel:null, inside:false, outT:0,
+  duel:null, tut:null, endTimer:0
+};
+
+function setupRound(seed, level, dur){
+  const rng = mulberry32(seed);
+  G.seed = seed; G.level = level; G.dur = dur; G.t = 0;
+  // Drift: sum of slow sines; higher levels add faster, less predictable components.
+  const n = 1 + level;
+  G.drift = Array.from({length: n}, (_, i) => ({
+    fx: (.035 + rng() * .05) * (1 + i * .7 * level / 2), fy: .03 + rng() * .05,
+    px: rng() * 6.28, py: rng() * 6.28, a: 1 / (i + 1)
+  }));
+  G.driftAmp = [0, .26, .4, .55][level];
+  // Distraction schedule, deterministic from the seed.
+  const gap = [0, 8, 5.5, 4][level], tempt = [0, 0, .35, .6][level];
+  G.sched = []; let t = 3 + rng() * 2;
+  while (t < dur - 3){
+    const r = rng();
+    G.sched.push({t, type: r < .45 ? 'thought' : r < .75 ? 'moth' : 'phone', ang: rng() * 6.28, side: rng(),
+      text: THOUGHTS[Math.floor(rng() * THOUGHTS.length)], tempt: rng() < tempt, life: 4 + rng() * 2.5, k: rng()});
+    t += gap * (.7 + rng() * .6);
+  }
+  G.dists = []; G.acc = 0; G.hAcc = 0; G.samples = []; G.sBucket = 0; G.nBucket = 0;
+  G.smoothJit = 0; G.s = 0; G.sSm = 0; G.flameH = .45; G.prevRel = null; G.outT = 0; G.lure = 0; G.mix = 0;
+}
+
+// Geometry of the floating candle (in a dark bowl of water).
+function bowl(){ const rx = Math.min(W * .46, 520); return {cx: W / 2, cy: H * .74, rx, ry: rx * .17}; }
+function flameBase(t){
+  const b = bowl(); let dx = 0, dy = 0;
+  for (const d of G.drift){ dx += Math.sin(t * d.fx * 6.28 + d.px) * d.a; dy += Math.sin(t * d.fy * 6.28 + d.py) * d.a; }
+  const norm = G.drift.reduce((s, d) => s + d.a, 0) || 1;
+  const wx = b.cx + dx / norm * b.rx * G.driftAmp * G.mix, wy = b.cy + dy / norm * b.ry * .35 * G.mix;
+  const ch = MIN * .08;
+  return {x: wx, y: wy - ch - 7, wx, wy, ch};
+}
+function radius(){ return clamp(MIN * .05, 24, 36) * (P.touch ? 1.35 : 1); }
+
+/* ---------- Distractions ---------- */
+function distPos(d, base, now){
+  const age = now - d.t0, p = clamp(age / d.life, 0, 1);
+  const ex = W / 2 + Math.cos(d.ang) * W * .36, ey = H * .42 + Math.sin(d.ang) * H * .3;
+  let x = ex, y = ey;
+  if (d.type === 'phone'){ x = d.side < .5 ? W * .14 : W * .86; y = H * (.2 + d.k * .3); }
+  if (d.type === 'moth'){ x += Math.sin(age * 3.1 + d.k * 9) * 30 + Math.sin(age * 7.3) * 8; y += Math.cos(age * 2.3 + d.k) * 24; }
+  if (d.type === 'thought'){ y -= age * 6; }
+  if (d.tempt){ const pull = Math.sin(p * Math.PI) * .55; x = lerp(x, base.x, pull); y = lerp(y, base.y - MIN * .12, pull); }
+  return {x, y, a: Math.min(1, age / .8, (d.life - age) / .8)};
+}
+
+/* ---------- Per-frame update ---------- */
+function update(dt){
+  const now = G.t;
+  // Ease the breeze in so the candle never jumps.
+  G.mix = lerp(G.mix, G.driftOn ? 1 : 0, 1 - Math.exp(-dt * .9));
+  const base = flameBase(now), R = radius();
+  // Spawn scheduled distractions
+  while (G.sched.length && G.sched[0].t <= now){
+    const d = G.sched.shift(); d.t0 = now; G.dists.push(d);
+    if (d.type === 'phone') buzz();
+  }
+  G.dists = G.dists.filter(d => now - d.t0 < d.life);
+  for (const d of G.dists) d.pos = distPos(d, base, now);
+
+  // Stillness: jitter of the pointer relative to the (moving) circle centre.
+  let s = 0; G.lure = 0;
+  const rel = {x: P.x - base.x, y: P.y - base.y}, dist = Math.hypot(rel.x, rel.y);
+  G.inside = P.has && dist <= R;
+  if (G.inside){
+    if (G.prevRel){
+      const jit = Math.hypot(rel.x - G.prevRel.x, rel.y - G.prevRel.y) / Math.max(dt, .001);
+      G.smoothJit = lerp(G.smoothJit, jit, 1 - Math.exp(-dt * 6));
+    }
+    const tol = P.touch ? 95 : 60;
+    s = clamp(1 - G.smoothJit / tol, 0, 1) * (1 - .35 * dist / R);
+    // Leaning toward a distraction dims the flame.
+    for (const d of G.dists){
+      const dx = d.pos.x - base.x, dy = d.pos.y - base.y, L = Math.hypot(dx, dy) || 1;
+      G.lure = Math.max(G.lure, clamp(((rel.x * dx + rel.y * dy) / L / R - .2) / .8, 0, 1) * d.pos.a);
+    }
+    s *= 1 - .75 * G.lure;
+    G.outT = 0;
+  } else { G.smoothJit = 40; G.outT += dt; }
+  G.prevRel = G.inside ? rel : null;
+  G.s = s;
+  G.sSm = lerp(G.sSm, s, 1 - Math.exp(-dt * 3));
+  G.flameH = lerp(G.flameH, .3 + .7 * G.sSm, 1 - Math.exp(-dt * 2));
+
+  if (G.state === 'play'){
+    G.acc += s * dt; G.hAcc += clamp((G.flameH - .3) / .7, 0, 1) * dt;
+    G.sBucket += s; G.nBucket++;
+    if (now >= .5 * (G.samples.length + 1)){
+      G.samples.push(G.sBucket / G.nBucket); G.sBucket = 0; G.nBucket = 0;
+    }
+    const left = Math.max(0, G.dur - now);
+    const sec = Math.ceil(left);
+    $('hudTime').textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+    $('meterFill').style.width = Math.round(G.sSm * 100) + '%';
+    showHint(G.outT > .6 ? 'Return gently to the flame' : G.lure > .35 ? 'Let it pass…' : '');
+    if (now >= G.dur) finishRound();
+  } else if (G.state === 'tutorial') tutorialStep(dt);
+
+  droneSet(G.sSm);
+  G.t += dt;
+}
+
+/* =========================================================
+   Rendering
+   ========================================================= */
+function render(time){
+  const th = THEMES[S.theme] || THEMES.room, rm = S.rm, active = G.state !== 'idle';
+  const base = flameBase(G.t), I = active ? G.flameH : .55 + .1 * Math.sin(time * .7);
+  const [hr, hg, hb] = th.halo;
+  // Background room
+  const bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, th.top); bg.addColorStop(1, th.bot);
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // Warm halo lighting the room
+  const fx = base.x, fy = base.y - MIN * .1 * I;
+  let g = ctx.createRadialGradient(fx, fy, 0, fx, fy, MIN * (.35 + .6 * I));
+  g.addColorStop(0, `rgba(${hr},${hg},${hb},${.30 * I})`); g.addColorStop(.4, `rgba(${hr},${hg - 40},${hb - 40},${.10 * I})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // Motes
+  ctx.globalCompositeOperation = 'lighter';
+  const mc = rm ? 14 : motes.length;
+  for (let i = 0; i < mc; i++){
+    const m = motes[i]; if (!rm){ m.y -= m.v * .016; m.p += .01; if (m.y < -.02){ m.y = 1.02; m.x = Math.random(); } }
+    const x = m.x * W + Math.sin(m.p) * 12, y = m.y * H, d = Math.hypot(x - fx, y - fy) / MIN;
+    ctx.fillStyle = `rgba(255,220,170,${clamp(.5 - d * .6, .03, .5) * I})`;
+    ctx.beginPath(); ctx.arc(x, y, m.s, 0, 6.28); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+
+  // Bowl of water
+  const b = bowl(), [wr, wg, wb] = th.water;
+  ctx.fillStyle = `rgb(${wr},${wg},${wb})`; ctx.beginPath(); ctx.ellipse(b.cx, b.cy, b.rx, b.ry, 0, 0, 6.28); ctx.fill();
+  ctx.strokeStyle = `rgba(${hr},${hg},${hb},${.25 + .3 * I})`; ctx.lineWidth = 2; ctx.stroke();
+  // Flame reflection on water
+  g = ctx.createRadialGradient(base.wx, base.wy + b.ry * .3, 0, base.wx, base.wy + b.ry * .3, b.ry * 1.4);
+  g.addColorStop(0, `rgba(255,190,110,${.35 * I})`); g.addColorStop(1, 'rgba(255,190,110,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(base.wx, base.wy + b.ry * .3, b.ry * .6, b.ry * 1.2, 0, 0, 6.28); ctx.fill();
+
+  drawCandle(base, I, time);
+  drawFlame(base.x, base.y, MIN * .24 * (active ? G.flameH : .62), I, time, rm);
+
+  if (active){
+    for (const d of G.dists) drawDist(d, time);
+    // Focus circle
+    const R = radius(), pulse = rm ? 0 : Math.sin(time * 2) * 1.5;
+    ctx.strokeStyle = G.inside ? `rgba(255,230,180,${.35 + .4 * G.sSm})` : 'rgba(255,230,180,.35)';
+    ctx.lineWidth = 1.5; ctx.setLineDash(G.inside ? [] : [4, 6]);
+    ctx.beginPath(); ctx.arc(base.x, base.y, R + pulse, 0, 6.28); ctx.stroke(); ctx.setLineDash([]);
+    // Pointer dot (system cursor hidden)
+    if (P.has && !P.touch){ ctx.fillStyle = 'rgba(255,245,225,.85)'; ctx.beginPath(); ctx.arc(P.x, P.y, 2.6, 0, 6.28); ctx.fill(); }
+  }
+}
+
+function drawCandle(base, I, time){
+  const cw = MIN * .075, x = base.wx, top = base.wy - base.ch;
+  // Lotus petals around the floating candle
+  ctx.save(); ctx.translate(x, base.wy);
+  for (let i = 0; i < 8; i++){
+    const a = i / 8 * 6.28 + .2; ctx.save(); ctx.scale(1, .32); ctx.rotate(a);
+    ctx.fillStyle = i % 2 ? `rgba(230,150,150,${.55 + .3 * I})` : `rgba(245,190,175,${.55 + .3 * I})`;
+    ctx.beginPath(); ctx.ellipse(cw * 1.05, 0, cw * .62, cw * .26, 0, 0, 6.28); ctx.fill(); ctx.restore();
+  }
+  ctx.restore();
+  // Wax body
+  const g = ctx.createLinearGradient(x - cw / 2, 0, x + cw / 2, 0);
+  g.addColorStop(0, '#8a6a4c'); g.addColorStop(.45, `rgb(${240},${215 + 20 * I | 0},${180})`); g.addColorStop(1, '#7a5a40');
+  ctx.fillStyle = g; ctx.fillRect(x - cw / 2, top, cw, base.ch);
+  ctx.fillStyle = `rgba(255,235,200,${.6 + .4 * I})`; ctx.beginPath(); ctx.ellipse(x, top, cw / 2, cw * .14, 0, 0, 6.28); ctx.fill();
+  // Wick
+  ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(base.x, base.y + 2); ctx.stroke();
+}
+
+function drawFlame(bx, by, h, I, t, rm){
+  const k = rm ? .35 : 1, w = h * .24;
+  const sway = (noise(t * 1.4) - .5) * w * .9 * k, flick = 1 + (noise(t * 8 + 3) - .5) * .16 * k;
+  const Hh = h * flick, tipX = bx + sway, tipY = by - Hh;
+  ctx.globalCompositeOperation = 'lighter';
+  let g = ctx.createRadialGradient(bx + sway * .4, by - Hh * .45, 0, bx, by - Hh * .45, Hh * 1.3);
+  g.addColorStop(0, `rgba(255,180,90,${.35 * I})`); g.addColorStop(1, 'rgba(255,120,40,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by - Hh * .45, Hh * 1.3, 0, 6.28); ctx.fill();
+  const shape = (sc) => {
+    const ww = w * sc, hh = Hh * sc, ty = by - hh, tx = bx + sway * sc;
+    ctx.beginPath(); ctx.moveTo(bx, by + ww * .3);
+    ctx.bezierCurveTo(bx - ww * 1.25, by - ww * .1, bx - ww * .55 + sway * .3, by - hh * .55, tx, ty);
+    ctx.bezierCurveTo(bx + ww * .55 + sway * .3, by - hh * .55, bx + ww * 1.25, by - ww * .1, bx, by + ww * .3);
+  };
+  g = ctx.createLinearGradient(0, by + w * .3, 0, tipY);
+  g.addColorStop(0, 'rgba(110,140,255,.55)'); g.addColorStop(.12, `rgba(255,235,190,${.9})`);
+  g.addColorStop(.55, `rgba(255,160,60,${.8})`); g.addColorStop(1, 'rgba(230,80,30,0)');
+  ctx.fillStyle = g; shape(1); ctx.fill();
+  g = ctx.createLinearGradient(0, by, 0, by - Hh * .6);
+  g.addColorStop(0, 'rgba(255,255,240,.95)'); g.addColorStop(1, 'rgba(255,230,160,0)');
+  ctx.fillStyle = g; shape(.55); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function drawDist(d, t){
+  const p = d.pos; if (!p) return; ctx.save(); ctx.globalAlpha = clamp(p.a, 0, 1) * .85;
+  if (d.type === 'thought'){
+    ctx.font = 'italic ' + Math.round(clamp(MIN * .038, 14, 20)) + 'px Georgia,serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(230,215,195,.8)'; ctx.fillText(d.text, clamp(p.x, 110, W - 110), clamp(p.y, 90, H - 40));
+  } else if (d.type === 'moth'){
+    const f = Math.sin(t * (S.rm ? 8 : 24)) * .5 + .6;
+    ctx.translate(p.x, p.y); ctx.fillStyle = 'rgba(215,195,165,.85)';
+    for (const s of [-1, 1]){ ctx.beginPath(); ctx.ellipse(s * 7 * f, -2, 8 * f, 5, s * .5, 0, 6.28); ctx.fill(); }
+    ctx.fillStyle = '#5a4634'; ctx.beginPath(); ctx.ellipse(0, 0, 2, 6, 0, 0, 6.28); ctx.fill();
+  } else {
+    const wob = S.rm ? 0 : Math.sin(t * 40) * 2 * (Math.sin(t * 3) > 0 ? 1 : 0);
+    ctx.translate(p.x + wob, p.y); ctx.strokeStyle = 'rgba(220,210,200,.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-10, -17, 20, 34, 4) : ctx.rect(-10, -17, 20, 34); ctx.stroke();
+    ctx.fillStyle = 'rgba(140,190,255,.35)'; ctx.fillRect(-7, -13, 14, 22);
+    ctx.beginPath(); for (const s of [-1, 1]){ ctx.moveTo(s * 15, -8); ctx.quadraticCurveTo(s * 20, 0, s * 15, 8); } ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ---------- Main loop ---------- */
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (G.state !== 'idle') update(dt);
+  render(now / 1000);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* =========================================================
+   UI flow: Title → Kul → Tutorial → Modes → Game → Results
+   ========================================================= */
+function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+function hideAll(){ show(null); }
+let hintTxt = '';
+function showHint(t){ if (t === hintTxt) return; hintTxt = t; const h = $('hint'); if (t){ h.textContent = t; h.classList.add('on'); } else h.classList.remove('on'); }
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2200); }
+function kulObj(){ return KULS.find(k => k.id === S.kul) || KULS[0]; }
+
+function refreshToggles(){
+  $('sndBtn').classList.toggle('off', !S.sound); $('rmBtn').classList.toggle('off', S.rm);
+  $('rmBtn').textContent = S.rm ? 'Calm motion' : 'Motion'; document.body.classList.toggle('rm', S.rm);
+}
+$('sndBtn').onclick = () => { audioInit(); setSound(!S.sound); refreshToggles(); };
+$('rmBtn').onclick = () => { S.rm = !S.rm; save(); refreshToggles(); };
+
+$('beginBtn').onclick = () => { audioInit(); chime(); if (!S.kul) openKul(); else if (!S.tut) startTutorial(); else openModes(); };
+
+function openKul(){
+  const grid = $('kulGrid'); grid.innerHTML = '';
+  KULS.forEach(k => {
+    const b = document.createElement('button'); b.className = 'kul' + (S.kul === k.id ? ' sel' : '');
+    b.innerHTML = `<b>${k.icon}</b>${k.id}<br><span>${k.note}</span>`;
+    b.onclick = () => { S.kul = k.id; save(); chime(); if (!S.tut) startTutorial(); else openModes(); };
+    grid.appendChild(b);
+  });
+  show('sKul');
+}
+
+/* ---------- Tutorial: learn by doing (~20s) ---------- */
+const TUT = [
+  {txt:'Rest your cursor (or finger) inside the glowing circle.', done: (s) => s.inT > 1},
+  {txt:'Now be still… watch the flame grow taller.', done: (s) => s.still > 3 || s.t > 8},
+  {txt:'A breeze moves the candle. Follow it gently.', enter(){ G.driftOn = true; }, done: (s) => s.t > 5.5},
+  {txt:'A thought drifts by. Let it pass, don\'t chase it.', enter(){
+      G.sched.push({t: G.t + .2, type:'thought', ang: -2.4, side:.5, text:'Did I reply to that email?', tempt:false, life:4.5, k:.3}); },
+    done: (s) => s.t > 4.5},
+  {txt:'Beautiful. That is Trataka.', done: (s) => s.t > 1.8}
+];
+function startTutorial(){
+  hideAll(); setupRound(7, 1, 999); G.sched = []; G.driftOn = false; G.state = 'tutorial';
+  G.tut = {i:0, t:0, inT:0, still:0}; showHint(TUT[0].txt); document.body.classList.add('playing');
+  $('skipTut').style.display = 'block'; audioInit(); droneStart();
+}
+function tutorialStep(dt){
+  const s = G.tut, step = TUT[s.i]; s.t += dt;
+  if (G.inside) s.inT += dt; if (G.s > .55) s.still += dt;
+  if (step.done(s)){
+    s.i++; s.t = 0; s.still = 0;
+    if (s.i >= TUT.length) return endTutorial();
+    chime(); if (TUT[s.i].enter) TUT[s.i].enter(); showHint(TUT[s.i].txt);
+  }
+}
+function endTutorial(){
+  S.tut = true; save(); G.state = 'idle'; G.driftOn = true; $('skipTut').style.display = 'none';
+  document.body.classList.remove('playing'); showHint(''); droneStop(); openModes();
+}
+$('skipTut').onclick = endTutorial;
+
+/* ---------- Mode select ---------- */
+function openModes(){
+  const k = kulObj(); $('modeBadge').textContent = k.icon + ' ' + k.id + ' Kul';
+  $('streakTxt').textContent = 'Streak ' + (S.streak || 0) + ' · Rounds ' + S.sessions;
+  const td = S.daily[todayStr()]; $('dailySub').textContent = td != null
+    ? `Today's best: ${td}. Same flame for everyone today · 60s` : 'Same breeze and distractions for everyone today · 60s';
+  const lc = $('lenChips'); lc.innerHTML = '';
+  LENS.forEach(L => { const c = document.createElement('button'); c.className = 'chip' + (L === chosenLen ? ' sel' : '');
+    c.textContent = L + 's'; c.onclick = () => { chosenLen = L; openModes(); }; lc.appendChild(c); });
+  const tc = $('themeChips'); tc.innerHTML = '';
+  Object.entries(THEMES).forEach(([id, t]) => {
+    const unlocked = S.sessions >= t.req, c = document.createElement('button');
+    c.className = 'chip' + (S.theme === id ? ' sel' : '') + (unlocked ? '' : ' lock');
+    c.textContent = (unlocked ? '' : '🔒 ') + t.name; c.title = unlocked ? t.name : t.why;
+    c.onclick = () => { if (!unlocked) return toast(t.why + ' to unlock'); S.theme = id; save(); openModes(); };
+    tc.appendChild(c);
+  });
+  show('sModes');
+}
+$('mDaily').onclick = () => startGame('daily');
+$('mPractice').onclick = () => startGame('practice');
+$('mDuel').onclick = () => { G.duel = {seed: (Math.random() * 1e9) | 0, p: 0, res: []}; handoff(); };
+$('tutAgain').onclick = startTutorial;
+$('kulAgain').onclick = openKul;
+
+function handoff(){
+  const n = G.duel.p + 1; $('handTitle').textContent = 'Player ' + n;
+  $('handTxt').textContent = n === 1 ? 'Take a comfortable seat. Same flame, same breeze for both of you. Rest your pointer in the circle when ready.'
+    : 'Player 2, take the seat. Breathe once, then rest your pointer in the circle.';
+  show('sHand');
+}
+$('handGo').onclick = () => startGame('duel');
+
+function levelFor(L){ return L <= 30 ? 1 : L <= 60 ? 2 : 3; }
+function startGame(mode){
+  audioInit(); chime(); hideAll();
+  G.mode = mode;
+  if (mode === 'daily') setupRound(hashStr(SLUG + todayStr()), 2, 60);
+  else if (mode === 'duel') setupRound(G.duel.seed, levelFor(chosenLen), chosenLen);
+  else setupRound((Math.random() * 1e9) | 0, levelFor(chosenLen), chosenLen);
+  G.driftOn = true; G.state = 'play';
+  $('hudLabel').textContent = mode === 'daily' ? 'Daily · ' + todayStr() : mode === 'duel' ? 'Player ' + (G.duel.p + 1) : 'Practice · ' + G.dur + 's';
+  $('hud').classList.add('on'); $('endBtn').style.display = 'block'; document.body.classList.add('playing');
+  droneStart();
+}
+function stopPlay(){
+  G.state = 'idle'; $('hud').classList.remove('on'); $('endBtn').style.display = 'none';
+  document.body.classList.remove('playing'); showHint(''); droneStop();
+}
+$('endBtn').onclick = () => { stopPlay(); G.duel = null; openModes(); };
+
+/* ---------- Results ---------- */
+let lastShare = '';
+function finishRound(){
+  if (G.nBucket) G.samples.push(G.sBucket / G.nBucket);
+  const steady = Math.round(G.acc / G.dur * 100), flame = Math.round(G.hAcc / G.dur * 100), score = steady + flame;
+  const res = {steady, flame, score, samples: G.samples.slice()};
+  stopPlay(); bell();
+  if (G.mode === 'duel'){
+    G.duel.res.push(res); G.duel.p++;
+    if (G.duel.p < 2) return handoff();
+  }
+  // Progress + unlocks
+  const prevSessions = S.sessions; S.sessions++;
+  const newly = Object.values(THEMES).filter(t => t.req > prevSessions && t.req <= S.sessions).map(t => t.name);
+  const key = G.mode === 'daily' ? 'daily' : G.mode + G.dur;
+  const best = G.mode === 'duel' ? Math.max(...G.duel.res.map(r => r.score)) : score;
+  const isBest = best > (S.best[key] || 0); if (isBest) S.best[key] = best;
+  if (G.mode === 'daily'){
+    const td = todayStr(), y = new Date(); y.setDate(y.getDate() - 1);
+    if (S.lastDaily !== td){ S.streak = S.lastDaily === todayStr(y) ? (S.streak || 0) + 1 : 1; S.lastDaily = td; }
+    S.daily[td] = Math.max(S.daily[td] || 0, score);
+  }
+  save();
+  showResults(res, isBest, newly);
+}
+function emojiRow(samples){
+  let out = ''; const n = 10;
+  for (let i = 0; i < n; i++){
+    const seg = samples.slice(Math.floor(i * samples.length / n), Math.floor((i + 1) * samples.length / n));
+    const v = seg.length ? seg.reduce((a, b) => a + b, 0) / seg.length : 0;
+    out += v >= .7 ? '🔥' : v >= .45 ? '🟠' : v >= .15 ? '🟤' : '⚫';
+  }
+  return out;
+}
+function showResults(res, isBest, newly){
+  const k = kulObj(), duel = G.mode === 'duel';
+  $('resBadge').textContent = k.icon + ' ' + k.id + ' Kul';
+  $('resMode').textContent = G.mode === 'daily' ? 'Daily · ' + todayStr() : duel ? 'Hot-seat · ' + G.dur + 's' : 'Practice · ' + G.dur + 's';
+  let shown = res, title, line;
+  if (duel){
+    const [a, b] = G.duel.res; shown = a.score >= b.score ? a : b;
+    title = a.score === b.score ? 'Two steady flames' : 'Player ' + (a.score > b.score ? 1 : 2) + ' burned steadiest';
+    line = `Player 1: ${a.score} (${a.steady}% steady) · Player 2: ${b.score} (${b.steady}% steady)`;
+  } else {
+    title = res.steady >= 75 ? 'A steady flame' : res.steady >= 45 ? 'The flame is settling' : 'Breathe. Begin again.';
+    line = res.steady >= 75 ? 'Your attention rested like a lamp in a windless place.' : res.steady >= 45 ? 'Moments of real stillness. Each round, a little more.' : 'Every return to the flame is the practice itself.';
+  }
+  $('resTitle').textContent = title; $('resLine').textContent = line;
+  $('rSteady').textContent = shown.steady + '%'; $('rFlame').textContent = shown.flame + '%'; $('rScore').textContent = shown.score;
+  const key = G.mode === 'daily' ? 'daily' : G.mode + G.dur;
+  $('resBest').textContent = (isBest ? 'New personal best! ' : 'Personal best: ' + S.best[key] + ' · ') + 'Daily streak: ' + (S.streak || 0)
+    + (newly.length ? ' · Unlocked theme: ' + newly.join(', ') : '');
+  $('resFact').innerHTML = '<b>Did you know?</b> ' + FACTS[Math.floor(Math.random() * FACTS.length)];
+  // Share text (Wordle-style)
+  const head = 'Trataka ' + (G.mode === 'daily' ? 'Daily ' + todayStr() : duel ? 'Hot-seat duel' : 'Practice ' + G.dur + 's') + ' · ' + k.icon + ' ' + k.id;
+  lastShare = duel
+    ? `${head}\nP1 ${G.duel.res[0].score}  ${emojiRow(G.duel.res[0].samples)}\nP2 ${G.duel.res[1].score}  ${emojiRow(G.duel.res[1].samples)}\n${LINK}`
+    : `${head}\n${emojiRow(res.samples)}\nSteadiness ${res.steady}% · Flame ${res.flame}% · Score ${res.score}\nStreak ${S.streak || 0}\n${LINK}`;
+  show('sRes');
+  requestAnimationFrame(() => drawGraph(duel ? G.duel.res : [res]));
+  if (isBest || newly.length) setTimeout(chime, 700);
+}
+// "Flame graph": steadiness over time, drawn as a glowing area.
+function drawGraph(list){
+  const c = $('graph'), r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
+  c.width = r.width * d; c.height = r.height * d; const x = c.getContext('2d'); x.scale(d, d);
+  const w = r.width, h = r.height, cols = [[255,180,90],[150,190,255]];
+  x.strokeStyle = 'rgba(255,255,255,.06)'; for (let i = 1; i < 4; i++){ x.beginPath(); x.moveTo(0, h * i / 4); x.lineTo(w, h * i / 4); x.stroke(); }
+  list.forEach((res, li) => {
+    const s = res.samples.length ? res.samples : [0], [cr, cg, cb] = cols[li];
+    const px = i => s.length < 2 ? w / 2 : i / (s.length - 1) * w, py = v => h - 6 - v * (h - 14);
+    x.beginPath(); x.moveTo(0, h); s.forEach((v, i) => x.lineTo(px(i), py(v))); x.lineTo(w, h); x.closePath();
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `rgba(${cr},${cg},${cb},.45)`); g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    x.fillStyle = g; x.fill();
+    x.beginPath(); s.forEach((v, i) => i ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v)));
+    x.strokeStyle = `rgb(${cr},${cg},${cb})`; x.lineWidth = 2; x.stroke();
+  });
+  x.fillStyle = 'rgba(255,235,200,.6)'; x.font = '11px system-ui'; x.fillText('steadiness over time', 8, 14);
+}
+function copyText(t){
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); return ok; };
+  if (navigator.clipboard && window.isSecureContext)
+    return navigator.clipboard.writeText(t).then(() => true, () => fallback());
+  return Promise.resolve(fallback());
+}
+$('shareBtn').onclick = () => copyText(lastShare).then(ok => toast(ok ? 'Result copied. Share the light.' : 'Could not copy, sorry.'));
+$('againBtn').onclick = () => { if (G.mode === 'duel'){ G.duel = {seed: (Math.random() * 1e9) | 0, p: 0, res: []}; handoff(); } else startGame(G.mode); };
+$('menuBtn').onclick = () => { G.duel = null; openModes(); };
+
+/* ---------- Boot ---------- */
+refreshToggles();
+show('sTitle');
+</script>
+</body>
+</html>

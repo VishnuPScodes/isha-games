@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0a2a">
+<title>Nada · Isha Games</title>
+<style>
+:root{--acc:#f3c76a;--ink:#f6efe1;--mut:#c3bddf}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#0b0a2a;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px 20px;text-align:center;opacity:0;pointer-events:none;transition:opacity .6s ease;background:radial-gradient(ellipse at center,rgba(8,6,26,.35),rgba(8,6,26,.8));overflow-y:auto}
+.screen.on{opacity:1;pointer-events:auto}
+body.rm .screen,body.rm #hud{transition:none}
+h1{font-family:Georgia,"Iowan Old Style",serif;font-weight:400;font-size:clamp(54px,13vw,104px);letter-spacing:.14em;color:var(--acc);text-shadow:0 0 34px rgba(243,199,106,.45)}
+h2{font-family:Georgia,"Iowan Old Style",serif;font-weight:400;font-size:clamp(24px,5.4vw,36px);color:var(--acc)}
+p{color:var(--mut);max-width:520px;line-height:1.55;font-size:15px}
+small{color:var(--mut)}
+button{font:inherit;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid rgba(243,199,106,.35);border-radius:999px;padding:12px 22px;cursor:pointer;transition:background .25s,transform .15s;touch-action:manipulation}
+button:hover{background:rgba(243,199,106,.16)}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.4;cursor:default}
+.primary{background:linear-gradient(135deg,var(--acc),#e0915c);color:#1a1030;border:none;font-weight:650}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.col{display:flex;flex-direction:column;gap:10px;width:min(380px,100%)}
+.mode{display:flex;justify-content:space-between;align-items:center;border-radius:18px;padding:14px 18px;text-align:left}
+.mode b{font-size:17px;display:block}.mode small{font-size:12.5px}
+.kuls{display:grid;grid-template-columns:repeat(2,minmax(130px,170px));gap:12px}
+.kul{border-radius:18px;padding:16px 10px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.kul .em{font-size:38px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:rgba(243,199,106,.12);border:1px solid rgba(243,199,106,.3);font-size:14px}
+.chip{padding:7px 14px;font-size:13px}
+.chip.sel{background:rgba(243,199,106,.25);border-color:var(--acc)}
+.big{font-family:Georgia,serif;font-size:clamp(40px,10vw,64px);color:var(--ink)}
+.emo{font-size:26px;letter-spacing:4px}
+.fact{max-width:520px;font-size:14px;color:var(--mut);background:rgba(255,255,255,.05);border-radius:14px;padding:12px 16px;line-height:1.5}
+.fact b{color:var(--acc)}
+.tiny{font-size:12px;opacity:.75}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}
+#hud.on{opacity:1}
+#hud button{pointer-events:auto}
+#hTop{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 0;font-size:13px;color:var(--mut)}
+#bMenu{padding:7px 13px}
+#hStats{text-align:right;line-height:1.5}
+#hTarget{position:absolute;top:calc(52px + env(safe-area-inset-top));left:0;right:0;text-align:center}
+#hNote{font-family:Georgia,serif;font-size:clamp(34px,8vw,50px);color:var(--acc);text-shadow:0 0 20px rgba(243,199,106,.4);line-height:1.15}
+#hChips{display:flex;gap:6px;justify-content:center;margin-top:6px;min-height:4px}
+#hChips span{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid rgba(255,255,255,.2);color:var(--mut)}
+#hChips span.cur{border-color:var(--acc);color:var(--acc)}
+#hChips span.done{background:rgba(243,199,106,.2);color:var(--ink)}
+#tutHint{position:absolute;left:50%;top:38%;transform:translateX(-50%);width:min(440px,90%);text-align:center;font-size:17px;color:var(--ink);text-shadow:0 2px 10px #000;transition:opacity .4s}
+#hBottom{position:absolute;bottom:0;left:0;right:0;padding:0 12px calc(14px + env(safe-area-inset-bottom));text-align:center}
+#hHelp{font-size:11.5px;color:var(--mut);opacity:.8;margin-bottom:10px}
+#hCtl{display:flex;gap:14px;justify-content:center}
+#hCtl button{min-width:62px;font-size:20px;padding:12px 18px}
+#bLock{min-width:140px!important;font-size:18px!important}
+#bSkip{position:absolute;right:14px;top:calc(48px + env(safe-area-inset-top));font-size:12px;padding:6px 12px;display:none}
+#toast{position:fixed;left:50%;bottom:30%;transform:translate(-50%,10px);background:rgba(15,10,40,.78);border:1px solid rgba(243,199,106,.35);padding:10px 18px;border-radius:14px;font-size:15px;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;max-width:88%;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.tg{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<!-- In-game HUD -->
+<div id="hud">
+  <div id="hTop">
+    <button id="bMenu" aria-label="Back to menu">☰</button>
+    <div id="hMode"></div>
+    <div id="hStats"><div id="hScore"></div><div id="hTime"></div></div>
+  </div>
+  <div id="hTarget"><small id="hPre">Tune to</small><div id="hNote"></div><small id="hSub"></small><div id="hChips"></div><small id="hTol"></small></div>
+  <button id="bSkip">Skip tutorial</button>
+  <div id="tutHint"></div>
+  <div id="hBottom">
+    <div id="hHelp">Drag ↔ to slide · drag ↕ to fine-tune · ← → keys (Shift = fine, ↑↓ = 1¢) · Space to lock</div>
+    <div id="hCtl"><button id="bMinus" aria-label="Lower one cent">−</button><button id="bLock" class="primary">Lock</button><button id="bPlus" aria-label="Raise one cent">+</button></div>
+  </div>
+</div>
+
+<section class="screen on" id="sTitle">
+  <h1>NADA</h1>
+  <p style="font-family:Georgia,serif;font-size:18px;color:var(--ink)">the yoga of sound</p>
+  <p>In Indian classical music, a steady drone on Sa and pure intervals are the ground against which every note is heard. Listen. Slide your string until it rests in stillness.</p>
+  <button class="primary" id="bBegin" style="margin-top:10px">Tap to begin</button>
+  <small class="tiny">Best with headphones</small>
+</section>
+
+<section class="screen" id="sKul">
+  <h2>Choose your Kul</h2>
+  <p>Your clan travels with you on every result you share.</p>
+  <div class="kuls" id="kulGrid"></div>
+</section>
+
+<section class="screen" id="sMode">
+  <h2>Nada</h2>
+  <button class="badge" id="bKul" title="Change Kul"></button>
+  <small id="mStats"></small>
+  <div class="col">
+    <button class="mode" id="bDaily"><span><b>Daily Challenge</b><small id="mDaily">Same targets for everyone today</small></span><span>☀</span></button>
+    <div class="mode" style="border:1px solid rgba(243,199,106,.35);background:rgba(255,255,255,.07)">
+      <button id="bPractice" style="border:none;background:none;padding:0;text-align:left;flex:1"><b>Practice</b><small id="mPrac">Ten levels, tolerance narrows</small></button>
+      <span class="row" style="gap:6px;align-items:center"><button class="chip" id="lvDn" aria-label="Previous level">‹</button><span id="lvNum" style="min-width:22px">1</span><button class="chip" id="lvUp" aria-label="Next level">›</button></span>
+    </div>
+    <button class="mode" id="bDuel"><span><b>2-Player Duel</b><small>Same hidden target, take turns · best of 5</small></span><span>⚖</span></button>
+  </div>
+  <small>Theme</small>
+  <div class="tg" id="themes"></div>
+  <div class="tg">
+    <button class="chip" id="tSound"></button>
+    <button class="chip" id="tMotion"></button>
+    <button class="chip" id="tTut">Replay tutorial</button>
+  </div>
+</section>
+
+<section class="screen" id="sTurn">
+  <h2 id="tuTitle"></h2>
+  <p id="tuText"></p>
+  <button class="primary" id="tuBtn">Begin</button>
+</section>
+
+<section class="screen" id="sResults">
+  <h2 id="rTitle"></h2>
+  <span class="badge" id="rKul"></span>
+  <div class="big" id="rScore"></div>
+  <div class="emo" id="rEmoji"></div>
+  <p id="rSub"></p>
+  <p id="rUnlock" style="color:var(--acc)"></p>
+  <div class="fact"><b>Did you know?</b> <span id="rFact"></span></div>
+  <div class="row" id="rBtns"></div>
+</section>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ================================================================
+   NADA — ear-training game inspired by Nada Yoga.
+   Sections: utilities · storage · data · audio · state/game logic ·
+   rendering · input · screens/UI · boot
+   ================================================================ */
+
+// ---------- Utilities ----------
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const URL_GAME = 'https://isha-games.vercel.app/nada/';
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+function dateStr(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+const today = () => dateStr(new Date());
+const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dateStr(d); };
+const fmtC = e => (e >= 0 ? '+' : '−') + Math.abs(e).toFixed(1) + '¢';
+
+// ---------- Storage (localStorage wrapped in try/catch) ----------
+const S = {
+  kul: null, tut: false, sound: true,
+  reduced: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches),
+  theme: 'cosmos', games: 0, streak: 0, lastDaily: null, bestDaily: 0, bestPractice: 0, level: 1, pick: 1
+};
+try { Object.assign(S, JSON.parse(localStorage.getItem('nada.v1') || '{}')); } catch (e) { /* storage unavailable */ }
+function save() { try { localStorage.setItem('nada.v1', JSON.stringify(S)); } catch (e) { /* ignore */ } }
+
+// ---------- Data ----------
+const SA = 146.83; // drone tonic (D3)
+const CMIN = -150, CMAX = 1350; // playable string range in cents above Sa
+// Just-intonation svaras (pure ratios)
+const NOTES = {
+  Sa: { name: 'Sa', r: 1, desc: 'unison with the drone · 1:1' },
+  Re: { name: 'Re', r: 9 / 8, desc: 'the major second · 9:8' },
+  Ga: { name: 'Ga', r: 5 / 4, desc: 'the major third · 5:4' },
+  Ma: { name: 'Ma', r: 4 / 3, desc: 'the perfect fourth · 4:3' },
+  Pa: { name: 'Pa', r: 3 / 2, desc: 'the perfect fifth · 3:2' },
+  Dha: { name: 'Dha', r: 5 / 3, desc: 'the major sixth · 5:3' },
+  Ni: { name: 'Ni', r: 15 / 8, desc: 'the major seventh · 15:8' },
+  SaH: { name: 'Sa′', r: 2, desc: 'the octave above · 2:1' }
+};
+for (const k in NOTES) NOTES[k].c = 1200 * Math.log2(NOTES[k].r);
+
+// Practice levels: tolerance shrinks; later levels hide labels, then ripples, then become phrases
+const LEVELS = [
+  { t: ['Sa'], tol: 25, labels: true },
+  { t: ['SaH'], tol: 22, labels: true },
+  { t: ['Pa'], tol: 20, labels: true },
+  { t: ['Ma'], tol: 18, labels: true },
+  { t: ['Ga', 'Dha'], tol: 16 },
+  { t: ['Pa', 'Ma'], tol: 14, ears: true },
+  { t: ['Re', 'Ni'], tol: 13, ears: true },
+  { t: ['Sa', 'Re', 'Ga', 'Pa'], tol: 14, phrase: 'Notes of raga Bhupali' },
+  { t: ['Pa', 'Ma', 'Ga', 'Re', 'Sa'], tol: 12, ears: true, phrase: 'A descending phrase' },
+  { t: ['Sa', 'Ma', 'Pa', 'Ni', 'SaH'], tol: 10, ears: true, phrase: 'Rising to the upper Sa' }
+];
+
+const KULS = [
+  { id: 'Nandi', em: '🐂', tag: 'patient stillness' },
+  { id: 'Garuda', em: '🦅', tag: 'soaring focus' },
+  { id: 'Naga', em: '🐍', tag: 'deep awareness' },
+  { id: 'Gaja', em: '🐘', tag: 'steady strength' }
+];
+const kulOf = () => KULS.find(k => k.id === S.kul) || KULS[0];
+
+// Cosmetic themes, unlocked by games played
+const THEMES = {
+  cosmos: { name: 'Cosmos', need: 0, bg: ['#06051c', '#141043', '#2a1d5c'], acc: '#f3c76a', far: '#8f8cff' },
+  dawn: { name: 'Dawn', need: 2, bg: ['#1e1433', '#6b3658', '#d98458'], acc: '#ffe0a3', far: '#f7b0c8' },
+  dusk: { name: 'Dusk', need: 5, bg: ['#0e0a1e', '#36204e', '#9c4766'], acc: '#ffc27a', far: '#c79cff' },
+  temple: { name: 'Temple night', need: 9, bg: ['#050408', '#1a110c', '#3a2310'], acc: '#ffb347', far: '#e07b4a' }
+};
+
+const FACTS = [
+  'Nada Yoga is the yoga of sound; the Sanskrit word "nada" means sound or resonance.',
+  'Nada Yoga traditions speak of ahata nada, sound that is struck and heard, and anahata nada, the "unstruck" inner sound.',
+  'The tanpura does not play a melody. Its strings, usually tuned to Pa and Sa, hold a steady drone that every note is measured against.',
+  'The tanpura\'s shimmering buzz comes from the jivari: a gently curved bridge, often adjusted with a thread, that brings out rich overtones.',
+  'Sa and Pa are called achala svaras, the "immovable" notes, because in the Hindustani system they have no sharp or flat forms.',
+  'A perfect fifth has a frequency ratio of 3:2 and an octave 2:1. When tuned exactly, such pure intervals sound smooth and still.',
+  'When two tones are slightly apart you hear "beats": a pulsing whose speed equals the difference between their frequencies.',
+  'The seven svaras Sa Re Ga Ma Pa Dha Ni are short for shadja, rishabha, gandhara, madhyama, panchama, dhaivata and nishada.',
+  'A cent is one hundredth of an equal-tempered semitone, so an octave holds 1200 cents.',
+  'Raga Bhupali uses only five notes: Sa, Re, Ga, Pa and Dha.'
+];
+
+// ---------- Audio (Web Audio only; starts on first gesture) ----------
+const Au = {
+  ctx: null,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const c = this.ctx = new AC();
+    this.master = c.createGain(); this.master.gain.value = S.sound ? 0.9 : 0;
+    const comp = c.createDynamicsCompressor(); this.master.connect(comp); comp.connect(c.destination);
+    // Soft echo "space"
+    this.wet = c.createGain(); this.wet.gain.value = 0.22;
+    const d = c.createDelay(1), fb = c.createGain(), lp = c.createBiquadFilter();
+    d.delayTime.value = 0.31; fb.gain.value = 0.38; lp.frequency.value = 1600;
+    this.wet.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(this.master);
+    // Steady Sa pad (the drone floor; also beats against the player's unison)
+    const pad = c.createGain(); pad.gain.value = 0; pad.connect(this.master);
+    [[SA, 0.05], [SA / 2, 0.045], [SA * 2, 0.01]].forEach(([f, g]) => { const o = c.createOscillator(), gg = c.createGain(); o.frequency.value = f; gg.gain.value = g; o.connect(gg); gg.connect(pad); o.start(); });
+    pad.gain.setTargetAtTime(1, c.currentTime, 1.2);
+    // Player's string: sine + soft 2nd harmonic
+    this.pG = c.createGain(); this.pG.gain.value = 0; this.pG.connect(this.master); this.pG.connect(this.wet);
+    this.pO = c.createOscillator(); this.pO.connect(this.pG);
+    this.pO2 = c.createOscillator(); const g2 = c.createGain(); g2.gain.value = 0.15; this.pO2.connect(g2); g2.connect(this.pG);
+    this.pO.start(); this.pO2.start();
+    // Reference tone at the target pitch: produces real beating near the target
+    this.rG = c.createGain(); this.rG.gain.value = 0; this.rG.connect(this.master);
+    this.rO = c.createOscillator(); this.rO.connect(this.rG); this.rO.start();
+    // Tanpura pluck cycle: Pa, Sa, Sa, low Sa
+    this.next = c.currentTime + 0.4; this.step = 0; this.events = [];
+    setInterval(() => this.schedule(), 60);
+  },
+  TANP: [SA * 3 / 4, SA, SA, SA / 2],
+  schedule() {
+    const c = this.ctx; if (!c || c.state !== 'running') return;
+    while (this.next < c.currentTime + 0.25) { const i = this.step % 4; this.pluck(this.TANP[i], this.next, i); this.next += 1.1; this.step++; }
+  },
+  pluck(f, t, i) {
+    const c = this.ctx, o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain();
+    o.type = 'sawtooth'; o.frequency.value = f;
+    lp.type = 'lowpass'; lp.Q.value = 3; lp.frequency.setValueAtTime(f * 9, t); lp.frequency.exponentialRampToValueAtTime(f * 2.2, t + 2.8);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.04, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0006, t + 4);
+    o.connect(lp); lp.connect(g); g.connect(this.master); g.connect(this.wet);
+    o.start(t); o.stop(t + 4.1);
+    this.events.push({ t, i });
+  },
+  setPlayer(f, gain) {
+    if (!this.ctx) return; const n = this.ctx.currentTime;
+    this.pO.frequency.setTargetAtTime(f, n, 0.02); this.pO2.frequency.setTargetAtTime(f * 2, n, 0.02);
+    this.pG.gain.setTargetAtTime(gain, n, 0.1);
+  },
+  setRef(f, gain) {
+    if (!this.ctx) return; const n = this.ctx.currentTime;
+    this.rO.frequency.setTargetAtTime(f, n, 0.02); this.rG.gain.setTargetAtTime(gain, n, 0.15);
+  },
+  setSound(on) { if (this.ctx) this.master.gain.setTargetAtTime(on ? 0.9 : 0, this.ctx.currentTime, 0.1); },
+  tone(f, t, dur, vol, type) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    o.connect(g); g.connect(this.master); g.connect(this.wet); o.start(t); o.stop(t + dur + 0.05);
+  },
+  bell(f) { if (!this.ctx) return; const t = this.ctx.currentTime; [[1, 0.12, 3], [2.76, 0.05, 2], [5.4, 0.025, 1.2]].forEach(([m, v, d]) => this.tone(f * m, t, d, v)); },
+  chime() { if (!this.ctx) return; const t = this.ctx.currentTime; [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2].forEach((r, i) => this.tone(SA * 4 * r, t + i * 0.09, 1.6, 0.05)); },
+  soft() { if (!this.ctx) return; const t = this.ctx.currentTime; this.tone(SA * 1.5, t, 0.9, 0.06); this.tone(SA * 1.333, t + 0.18, 1.1, 0.05); },
+  tap() { if (!this.ctx) return; this.tone(SA * 6, this.ctx.currentTime, 0.12, 0.03); }
+};
+
+// ---------- Game state ----------
+const G = {
+  mode: null, queue: [], idx: 0, cur: null, cents: 0, err: 0, beat: 0, still: 0,
+  t0: 0, active: false, misses: 0, moved: 0, results: [], score: 0, level: 1, tutStep: 0, duel: null
+};
+let T = 0; // seconds since start (animation clock)
+const K = { l: false, r: false, shift: false, fine: 0 };
+const tgtFreq = t => SA * t.r;
+const centsFreq = c => SA * Math.pow(2, c / 1200);
+const randOffset = (rng = Math.random) => (rng() < 0.5 ? -1 : 1) * (170 + rng() * 250);
+
+function mkTarget(key, o) { const n = NOTES[key]; return Object.assign({ key, name: n.name, desc: n.desc, c: n.c, r: n.r, tol: 20, ears: false, labels: false }, o); }
+
+/** Build a target queue from a level/list; phrases continue from the previous pitch. */
+function buildQueue(keys, o, phrase) {
+  return keys.map((k, i) => mkTarget(k, Object.assign({}, o, phrase ? { phrasePos: i, phraseKeys: keys } : {})));
+}
+
+function startGame(mode, queue, extra) {
+  G.mode = mode; G.queue = queue; G.idx = 0; G.results = []; G.score = 0; G.token = (G.token || 0) + 1;
+  Object.assign(G, extra || {});
+  showScreen(null); hud(true); startTarget();
+}
+
+function startTarget(startCents) {
+  const t = G.cur = G.queue[G.idx];
+  if (startCents != null) G.cents = startCents;
+  else if (!(t.phrasePos > 0)) G.cents = clamp(t.c + (t.start != null ? t.start : randOffset()), CMIN, CMAX);
+  G.t0 = T; G.misses = 0; G.moved = 0; G.active = true; rings.length = 0;
+  setHUD();
+}
+
+function points(ae, tol, time, misses) {
+  const acc = clamp(1 - ae / (tol * 1.5), 0, 1);
+  return Math.round((700 * acc + 300 * acc * clamp(1 - time / 40, 0, 1)) * (1 - 0.15 * misses));
+}
+
+/** Lock in the current pitch. */
+function lock() {
+  if (!G.active) return;
+  const t = G.cur, err = G.cents - t.c, ae = Math.abs(err), time = T - G.t0;
+  if (G.mode === 'tut') {
+    if (ae <= t.tol) {
+      G.active = false; Au.bell(tgtFreq(t) * 2); Au.chime();
+      $('#tutHint').textContent = 'Beautiful. That stillness is the goal.';
+      S.tut = true; save();
+      setTimeout(() => { if (G.mode === 'tut') { G.mode = null; hud(false); showMode(); } }, 1900);
+    } else { Au.soft(); toast('Not yet. Glide until the ripples grow still.'); }
+    return;
+  }
+  if (G.mode === 'duel') { G.active = false; Au.bell(tgtFreq(t) * 2); duelLocked(err); return; }
+  if (G.mode === 'practice' && ae > t.tol) {
+    G.misses++; Au.soft();
+    if (G.misses >= 3) {
+      G.active = false; G.results.push({ err, tol: t.tol, pts: 0, skip: true });
+      toast(`It rested at ${fmtC(err)}. Let it go, and listen to the next.`);
+      const tk = G.token; setTimeout(() => { if (tk === G.token) nextTarget(); }, 1900);
+    } else toast(`${fmtC(err)}. Close. Listen for the pulse to slow.`);
+    return;
+  }
+  const pts = points(ae, t.tol, time, G.misses);
+  G.results.push({ err, tol: t.tol, pts }); G.score += pts; G.active = false;
+  Au.bell(tgtFreq(t) * 2); if (ae <= 3) Au.chime();
+  const word = ae <= 3 ? 'Perfect stillness' : ae <= t.tol ? 'Resonant' : 'Settled';
+  toast(`${word} · ${fmtC(err)} · +${pts}`);
+  burst(ae <= t.tol ? 1 : 0.4);
+  setHUD();
+  const tk = G.token; setTimeout(() => { if (tk === G.token) nextTarget(); }, 1400);
+}
+
+function nextTarget() {
+  if (!G.mode) return;
+  G.idx++;
+  if (G.idx >= G.queue.length) finish(); else startTarget();
+}
+
+function abortGame() { G.active = false; G.mode = null; G.token = (G.token || 0) + 1; hud(false); showMode(); }
+
+// ---------- Modes ----------
+function startTutorial() {
+  G.tutStep = 0;
+  startGame('tut', [mkTarget('Sa', { tol: 30, labels: true, start: 360 })]);
+}
+
+function startPractice(n) {
+  const L = LEVELS[n - 1];
+  startGame('practice', buildQueue(L.t, { tol: L.tol, ears: !!L.ears, labels: !!L.labels }, !!L.phrase), { level: n });
+}
+
+function dailyQueue() {
+  const rng = mulberry32(hashStr('nada-' + today()));
+  const pool = ['Re', 'Ga', 'Ma', 'Pa', 'Dha', 'Ni', 'SaH'];
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const q = pool.slice(0, 3).map((k, i) => mkTarget(k, { tol: 15, ears: i === 2, start: randOffset(rng) }));
+  const all = ['Sa', 'Re', 'Ga', 'Ma', 'Pa', 'Dha', 'Ni', 'SaH'];
+  const s = Math.floor(rng() * 5), up = rng() < 0.5;
+  let ph = [all[s], all[s + 1 + Math.floor(rng() * 2)], all[Math.min(7, s + 3)]];
+  if (!up) ph.reverse();
+  ph = ph.filter((k, i) => ph.indexOf(k) === i);
+  const pq = buildQueue(ph, { tol: 15, ears: true }, true); pq[0].start = randOffset(rng);
+  return q.concat(pq);
+}
+
+function startDuel() { G.duel = { round: 0, wins: [0, 0], hist: [] }; G.mode = 'duel'; nextDuelRound(); }
+function nextDuelRound() {
+  const d = G.duel, pool = ['Re', 'Ga', 'Ma', 'Pa', 'Dha', 'Ni', 'SaH'];
+  d.round++; d.key = pool[Math.floor(Math.random() * pool.length)]; d.errs = []; d.player = 0;
+  d.start = clamp(NOTES[d.key].c + randOffset(), CMIN, CMAX);
+  turnPrompt(`Round ${d.round} of 5 · Player 1`);
+}
+function turnPrompt(title) {
+  const d = G.duel, n = NOTES[d.key];
+  hud(false);
+  $('#tuTitle').textContent = title;
+  $('#tuText').innerHTML = `Tune to <b style="color:var(--acc)">${n.name}</b>, ${n.desc}.<br>Ears only: no ripples. 30 seconds. Closest in cents wins the round.`;
+  $('#tuBtn').textContent = 'Begin'; $('#tuBtn').onclick = beginTurn;
+  showScreen('sTurn');
+}
+function beginTurn() {
+  const d = G.duel;
+  G.queue = [mkTarget(d.key, { tol: 15, ears: true })]; G.idx = 0;
+  showScreen(null); hud(true); startTarget(d.start);
+}
+function duelLocked(err) {
+  const d = G.duel; d.errs.push(err);
+  if (d.player === 0) {
+    d.player = 1;
+    setTimeout(() => G.mode === 'duel' && turnPrompt(`Pass the device to Player 2 · Round ${d.round}`), 1000);
+    return;
+  }
+  const [a, b] = d.errs.map(Math.abs), w = a < b ? 0 : b < a ? 1 : -1;
+  if (w >= 0) d.wins[w]++;
+  d.hist.push(w);
+  const done = d.wins[0] >= 3 || d.wins[1] >= 3 || d.round >= 5;
+  setTimeout(() => {
+    if (G.mode !== 'duel') return;
+    hud(false);
+    $('#tuTitle').textContent = w < 0 ? 'A perfect tie' : `Player ${w + 1} rings truer`;
+    $('#tuText').innerHTML = `P1 ${fmtC(d.errs[0])} · P2 ${fmtC(d.errs[1])}<br>Match: P1 ${d.wins[0]} – ${d.wins[1]} P2`;
+    $('#tuBtn').textContent = done ? 'See results' : 'Next round';
+    $('#tuBtn').onclick = done ? finish : nextDuelRound;
+    showScreen('sTurn');
+  }, 1000);
+}
+
+// ---------- Results ----------
+const emo = r => { const a = Math.abs(r.err); return r.skip ? '⚪' : a <= 3 ? '🟡' : a <= r.tol ? '🟢' : a <= r.tol * 2 ? '🟠' : '⚪'; };
+
+function finish() {
+  G.active = false; hud(false);
+  const k = kulOf(), mode = G.mode; G.mode = null;
+  const before = unlockedThemes();
+  S.games++;
+  let title, score, sub, emoji = '', share, btns = [];
+  const avg = G.results.length ? G.results.reduce((s, r) => s + Math.abs(r.err), 0) / G.results.length : 0;
+  if (mode === 'daily') {
+    emoji = G.results.map(emo).join('');
+    const t = today();
+    if (S.lastDaily !== t) { S.streak = S.lastDaily === yesterday() ? S.streak + 1 : 1; S.lastDaily = t; }
+    const pb = G.score > S.bestDaily; if (pb) S.bestDaily = G.score;
+    title = 'Daily tuning complete'; score = G.score;
+    sub = `Average ${avg.toFixed(1)}¢ from pure · Streak 🔥${S.streak} · Best ${S.bestDaily}${pb ? ' (new!)' : ''}`;
+    share = `Nada 🎵 Daily ${t} ${k.em} ${k.id}\n${emoji}\nScore ${G.score} · avg ${avg.toFixed(1)}¢ · 🔥${S.streak}\n${URL_GAME}`;
+    btns = [['Share result', () => copyShare(share), true], ['Menu', showMode]];
+  } else if (mode === 'practice') {
+    emoji = G.results.map(emo).join('');
+    const passed = !G.results.some(r => r.skip), n = G.level;
+    if (passed && n < LEVELS.length) S.level = Math.max(S.level, n + 1);
+    if (passed) S.pick = Math.min(LEVELS.length, n + 1);
+    if (G.score > S.bestPractice) S.bestPractice = G.score;
+    title = passed ? (n === LEVELS.length ? 'Mastery. The string is silent and true.' : `Level ${n} attuned`) : 'Breathe. Begin again.';
+    score = G.score;
+    sub = `Average ${avg.toFixed(1)}¢ from pure · Best practice score ${S.bestPractice}`;
+    share = `Nada 🎵 Practice L${n} ${k.em} ${k.id}\n${emoji}\nScore ${G.score} · avg ${avg.toFixed(1)}¢\n${URL_GAME}`;
+    btns = [passed && n < LEVELS.length ? ['Next level', () => startPractice(n + 1), true] : ['Try again', () => startPractice(n), true],
+      ['Share result', () => copyShare(share)], ['Menu', showMode]];
+  } else {
+    const d = G.duel, w = d.wins[0] > d.wins[1] ? 1 : d.wins[1] > d.wins[0] ? 2 : 0;
+    emoji = d.hist.map(h => h === 0 ? '🔵' : h === 1 ? '🟣' : '⚪').join('');
+    title = w ? `Player ${w} resonates truest` : 'Two strings in harmony: a draw';
+    score = `${d.wins[0]} – ${d.wins[1]}`;
+    sub = '🔵 Player 1 round · 🟣 Player 2 round';
+    share = `Nada 🎵 Duel ${k.em} ${k.id}\nP1 ${d.wins[0]} – ${d.wins[1]} P2\n${emoji}\n${URL_GAME}`;
+    btns = [['Rematch', startDuel, true], ['Share result', () => copyShare(share)], ['Menu', showMode]];
+  }
+  save();
+  const newly = unlockedThemes().filter(t => !before.includes(t));
+  $('#rTitle').textContent = title;
+  $('#rKul').textContent = `${k.em} ${k.id} Kul`;
+  $('#rScore').textContent = score;
+  $('#rEmoji').textContent = emoji;
+  $('#rSub').textContent = sub;
+  $('#rUnlock').textContent = newly.length ? `New theme unlocked: ${newly.map(t => THEMES[t].name).join(', ')}` : '';
+  $('#rFact').textContent = FACTS[Math.floor(Math.random() * FACTS.length)];
+  const box = $('#rBtns'); box.innerHTML = '';
+  btns.forEach(([label, fn, pri]) => { const b = document.createElement('button'); b.textContent = label; if (pri) b.className = 'primary'; b.onclick = fn; box.appendChild(b); });
+  if (G.results.some(r => Math.abs(r.err) <= r.tol) || mode === 'duel') { Au.chime(); burst(1.5); }
+  showScreen('sResults');
+}
+
+function copyShare(text) {
+  const ok = () => toast('Copied. Share the stillness.');
+  const fallback = () => {
+    try {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok();
+    } catch (e) { toast('Could not copy on this device.'); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fallback); else fallback();
+}
+
+// ---------- Per-frame update ----------
+function update(dt) {
+  const t = G.cur;
+  if (G.active && t) {
+    const dir = (K.r ? 1 : 0) - (K.l ? 1 : 0);
+    if (dir) moveCents(dir * (K.shift ? 12 : 110) * dt);
+    if (K.fine) moveCents(K.fine * 8 * dt);
+    G.err = G.cents - t.c;
+    const ae = Math.abs(G.err), fp = centsFreq(G.cents), ft = tgtFreq(t);
+    G.beat = Math.abs(fp - ft);
+    G.still = clamp(1 - ae / t.tol, 0, 1);
+    const near = clamp(1 - ae / 110, 0, 1);
+    Au.setPlayer(fp, 0.11);
+    Au.setRef(ft, 0.07 * near * near);
+    // Tutorial progression (learn by doing)
+    if (G.mode === 'tut') {
+      if (G.tutStep === 0 && G.moved > 120) G.tutStep = 1;
+      if (G.tutStep === 1 && ae <= t.tol) G.tutStep = 2;
+      if (G.tutStep === 2 && ae > t.tol * 1.6) G.tutStep = 1;
+      $('#tutHint').textContent = [
+        'Slide your string: drag left or right, or hold ← →',
+        'Hear the pulsing? Glide until the ripples slow and the ring grows still.',
+        'Still. Now lock it in: press Space or tap Lock.'][G.tutStep];
+    }
+    // Duel countdown
+    let tt = T - G.t0;
+    if (G.mode === 'duel') { const left = 30 - tt; $('#hTime').textContent = `⏳ ${Math.max(0, Math.ceil(left))}s`; if (left <= 0) lock(); }
+    else $('#hTime').textContent = G.mode === 'tut' ? '' : `${tt.toFixed(0)}s`;
+  } else {
+    Au.setPlayer(centsFreq(G.cents), 0); Au.setRef(SA, 0);
+  }
+}
+function moveCents(d) { const n = clamp(G.cents + d, CMIN, CMAX); G.moved += Math.abs(n - G.cents); G.cents = n; }
+
+// ---------- Rendering ----------
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, L = {}, bgGrad = null;
+const rings = [], motes = [], sparks = [];
+let ringTimer = 0, last = 0;
+const strVib = [0, 0, 0, 0];
+
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const rG = Math.min(W * 0.2, H * 0.11);
+  L = { cx: W / 2, gy: H * 0.56, rG, top: H * 0.3, ry: H - 128, rx0: Math.max(24, W * 0.08), rx1: W - Math.max(24, W * 0.08), maxR: Math.min(W, H) * 0.48 };
+  makeBg(); seedMotes();
+}
+function makeBg() {
+  const th = THEMES[S.theme]; bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+  bgGrad.addColorStop(0, th.bg[0]); bgGrad.addColorStop(0.6, th.bg[1]); bgGrad.addColorStop(1, th.bg[2]);
+}
+function seedMotes() {
+  motes.length = 0; const n = S.reduced ? 18 : 55;
+  for (let i = 0; i < n; i++) motes.push({ x: Math.random() * W, y: Math.random() * H, r: 0.6 + Math.random() * 1.8, v: 4 + Math.random() * 10, p: Math.random() * 6.28 });
+}
+function burst(k) {
+  if (S.reduced) return;
+  for (let i = 0; i < 30 * k; i++) { const a = Math.random() * 6.28, s = 30 + Math.random() * 90; sparks.push({ x: L.cx, y: L.gy, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, life: 1.6 }); }
+}
+function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; }
+const xOf = c => L.rx0 + (c - CMIN) / (CMAX - CMIN) * (L.rx1 - L.rx0);
+
+function draw(dt) {
+  const th = THEMES[S.theme], acc = th.acc, playing = G.active && G.cur;
+  ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H);
+  // Light motes
+  for (const m of motes) {
+    if (!S.reduced) { m.y -= m.v * dt; m.x += Math.sin(T * 0.3 + m.p) * 4 * dt; if (m.y < -5) { m.y = H + 5; m.x = Math.random() * W; } }
+    ctx.fillStyle = rgba(acc, 0.25 + 0.25 * Math.sin(T * 1.3 + m.p));
+    ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 6.283); ctx.fill();
+  }
+  const showRip = !playing || !G.cur.ears;
+  const ae = playing ? Math.abs(G.err) : 999, still = playing ? G.still : 0;
+  // Expanding ripples — spawn at the beat rate
+  let rate = 0.35, col = acc;
+  if (playing) {
+    if (ae < 200) { rate = G.beat < 0.3 ? 0 : Math.min(9, G.beat); col = ae < 60 ? acc : th.far; }
+    else { rate = 2 + Math.random(); col = th.far; }
+  }
+  if (showRip && !S.reduced) {
+    ringTimer += dt;
+    if (rate > 0 && ringTimer > 1 / rate) { ringTimer = 0; rings.push({ r: L.rG * 0.9, a: playing ? (ae < 200 ? 0.8 : 0.3) : 0.35, col }); }
+  }
+  ctx.lineWidth = 1.6;
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i]; r.r += 75 * dt; r.a -= dt * 0.42;
+    if (r.a <= 0 || r.r > L.maxR) { rings.splice(i, 1); continue; }
+    if (!showRip) continue;
+    ctx.strokeStyle = rgba(r.col, r.a); ctx.beginPath(); ctx.arc(L.cx, L.gy, r.r, 0, 6.283); ctx.stroke();
+  }
+  // Central glow + the "still ring" (wobbles at the beat frequency; still when pure)
+  const glow = ctx.createRadialGradient(L.cx, L.gy, 0, L.cx, L.gy, L.rG * 2.6);
+  glow.addColorStop(0, rgba(acc, 0.18 + (showRip ? still * 0.25 : 0))); glow.addColorStop(1, rgba(acc, 0));
+  ctx.fillStyle = glow; ctx.fillRect(L.cx - L.rG * 2.6, L.gy - L.rG * 2.6, L.rG * 5.2, L.rG * 5.2);
+  drawTanpura(acc);
+  if (playing && showRip) {
+    const wob = S.reduced ? 0 : (1 - still) * Math.min(10, ae * 0.4) * Math.sin(6.283 * G.beat * T);
+    const pulse = S.reduced ? 0.5 + 0.5 * Math.cos(6.283 * Math.min(G.beat, 4) * T) : 1;
+    ctx.lineWidth = 2 + still * 2;
+    ctx.strokeStyle = rgba(acc, (0.15 + 0.75 * still) * pulse);
+    ctx.beginPath(); ctx.arc(L.cx, L.gy, L.rG * 1.45 + wob, 0, 6.283); ctx.stroke();
+  }
+  // Sparks
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i]; s.life -= dt; if (s.life <= 0) { sparks.splice(i, 1); continue; }
+    s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 12 * dt;
+    ctx.fillStyle = rgba(acc, s.life / 1.6); ctx.fillRect(s.x, s.y, 2.2, 2.2);
+  }
+  if (playing) drawRuler(acc);
+}
+
+function drawTanpura(acc) {
+  const { cx, gy, rG, top } = L, nw = rG * 0.32;
+  // Neck
+  const g = ctx.createLinearGradient(cx - nw / 2, 0, cx + nw / 2, 0);
+  g.addColorStop(0, 'rgba(70,38,20,.7)'); g.addColorStop(0.5, 'rgba(150,95,50,.75)'); g.addColorStop(1, 'rgba(70,38,20,.7)');
+  ctx.fillStyle = g; ctx.fillRect(cx - nw / 2, top, nw, gy - top);
+  ctx.strokeStyle = rgba(acc, 0.35); ctx.lineWidth = 1; ctx.strokeRect(cx - nw / 2, top, nw, gy - top);
+  // Pegs
+  ctx.fillStyle = 'rgba(120,70,35,.85)';
+  for (let i = 0; i < 4; i++) { const y = top + 14 + i * 16, s = i % 2 ? 1 : -1; ctx.beginPath(); ctx.ellipse(cx + s * (nw / 2 + 7), y, 8, 3.5, 0, 0, 6.283); ctx.fill(); }
+  // Gourd (kudam)
+  const rg = ctx.createRadialGradient(cx - rG * 0.3, gy - rG * 0.35, rG * 0.1, cx, gy, rG);
+  rg.addColorStop(0, 'rgba(205,140,75,.92)'); rg.addColorStop(1, 'rgba(70,35,18,.92)');
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.ellipse(cx, gy, rG, rG * 0.96, 0, 0, 6.283); ctx.fill();
+  ctx.strokeStyle = rgba(acc, 0.5); ctx.lineWidth = 1.5; ctx.stroke();
+  // Bridge (jivari)
+  const by = gy + rG * 0.38; ctx.fillStyle = 'rgba(245,230,200,.8)'; ctx.fillRect(cx - rG * 0.32, by - 2, rG * 0.64, 4);
+  // Strings: 4 drone strings (silver) + the player's string (gold)
+  const ev = Au.events, now = Au.ctx ? Au.ctx.currentTime : 0;
+  while (ev && ev.length && ev[0].t <= now) strVib[ev.shift().i] = 1;
+  for (let i = 0; i < 5; i++) {
+    const xt = cx + (i - 2) * nw * 0.2, xb = cx + (i - 2) * rG * 0.12;
+    let amp, color, w = 1;
+    if (i < 4) { strVib[i] *= 0.975; amp = S.reduced ? 0 : strVib[i] * 3 * Math.sin(T * 70 + i); color = 'rgba(230,230,245,.55)'; }
+    else {
+      const p = G.active && G.cur;
+      amp = p && !S.reduced ? 1.2 + (G.cur.ears ? 1 : 3 * (1 - G.still) * Math.abs(Math.sin(Math.PI * Math.min(G.beat, 9) * T))) : 0;
+      amp *= Math.sin(T * 90); color = rgba(acc, p ? 0.95 : 0.5); w = p ? 2 : 1.2;
+    }
+    ctx.strokeStyle = color; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(xt, top + 6); ctx.quadraticCurveTo((xt + xb) / 2 + amp, (top + by) / 2, xb, by); ctx.stroke();
+  }
+}
+
+function drawRuler(acc) {
+  const t = G.cur, y = L.ry;
+  ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(L.rx0, y); ctx.lineTo(L.rx1, y); ctx.stroke();
+  for (let c = -100; c <= 1300; c += 100) { const x = xOf(c); ctx.beginPath(); ctx.moveTo(x, y - 3); ctx.lineTo(x, y + 3); ctx.stroke(); }
+  if (t.labels) {
+    ctx.font = '11px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.55)';
+    for (const k in NOTES) { const n = NOTES[k], x = xOf(n.c); ctx.fillText(n.name, x, y - 10); }
+  }
+  // Player position: a deliberately soft, wide glow (ears do the fine work)
+  const x = xOf(G.cents), gr = ctx.createRadialGradient(x, y, 0, x, y, 24);
+  gr.addColorStop(0, rgba(acc, 0.85)); gr.addColorStop(1, rgba(acc, 0));
+  ctx.fillStyle = gr; ctx.fillRect(x - 24, y - 24, 48, 48);
+}
+
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts; T += dt;
+  update(dt); draw(dt);
+  requestAnimationFrame(frame);
+}
+
+// ---------- Input ----------
+let drag = null;
+cv.addEventListener('pointerdown', e => { if (!G.active) return; drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  if (!drag || !G.active) return;
+  const k = clamp(800 / W, 0.5, 2.2);
+  moveCents((e.clientX - drag.x) * k - (e.clientY - drag.y) * 0.12);
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+const endDrag = () => { drag = null; };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+
+addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'Shift') K.shift = true;
+  if (G.active) {
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') K.l = true;
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') K.r = true;
+    else if (k === 'ArrowUp') moveCents(1);
+    else if (k === 'ArrowDown') moveCents(-1);
+    else if (k === ' ' || k === 'Enter') { if (!e.repeat) lock(); }
+    else return;
+    e.preventDefault();
+  } else if ((k === ' ' || k === 'Enter') && $('#sTitle').classList.contains('on')) { e.preventDefault(); begin(); }
+});
+addEventListener('keyup', e => {
+  const k = e.key;
+  if (k === 'Shift') K.shift = false;
+  if (k === 'ArrowLeft' || k === 'a' || k === 'A') K.l = false;
+  if (k === 'ArrowRight' || k === 'd' || k === 'D') K.r = false;
+});
+addEventListener('blur', () => { K.l = K.r = K.shift = false; K.fine = 0; });
+
+// Fine buttons: tap = 1 cent, hold = slow glide
+function fineBtn(el, dir) {
+  el.addEventListener('pointerdown', e => { e.preventDefault(); if (!G.active) return; moveCents(dir); K.fine = dir; });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => { K.fine = 0; }));
+}
+fineBtn($('#bMinus'), -1); fineBtn($('#bPlus'), 1);
+$('#bLock').onclick = lock;
+$('#bMenu').onclick = abortGame;
+$('#bSkip').onclick = () => { S.tut = true; save(); abortGame(); };
+
+document.addEventListener('visibilitychange', () => {
+  if (!Au.ctx) return;
+  if (document.hidden) Au.ctx.suspend(); else Au.ctx.resume();
+});
+
+// ---------- Screens & UI ----------
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
+function hud(on) {
+  $('#hud').classList.toggle('on', on);
+  $('#bSkip').style.display = on && G.mode === 'tut' ? 'block' : 'none';
+  $('#tutHint').style.display = on && G.mode === 'tut' ? 'block' : 'none';
+  if (!on) { G.active = false; K.fine = 0; }
+}
+let toastTimer = 0;
+function toast(msg) {
+  const el = $('#toast'); el.textContent = msg; el.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2200);
+}
+function setHUD() {
+  const t = G.cur; if (!t) return;
+  const modeTxt = { tut: 'Tutorial', practice: `Practice · Level ${G.level}`, daily: `Daily · ${today()}`, duel: G.duel ? `Duel · Round ${G.duel.round}/5 · P${G.duel.player + 1}` : '' };
+  $('#hMode').textContent = modeTxt[G.mode] || '';
+  $('#hNote').textContent = t.name;
+  $('#hSub').textContent = t.desc;
+  $('#hTol').textContent = `±${t.tol}¢${t.ears ? ' · ears only' : ''}`;
+  const ch = $('#hChips'); ch.innerHTML = '';
+  if (t.phraseKeys) t.phraseKeys.forEach((k, i) => { const s = document.createElement('span'); s.textContent = NOTES[k].name; s.className = i < t.phrasePos ? 'done' : i === t.phrasePos ? 'cur' : ''; ch.appendChild(s); });
+  else if (G.queue.length > 1) { const s = document.createElement('span'); s.textContent = `${G.idx + 1} / ${G.queue.length}`; ch.appendChild(s); }
+  $('#hScore').textContent = G.mode === 'duel' ? `P1 ${G.duel.wins[0]} · P2 ${G.duel.wins[1]}` : G.mode === 'tut' ? '' : `✦ ${G.score}`;
+}
+
+function unlockedThemes() { return Object.keys(THEMES).filter(k => S.games >= THEMES[k].need); }
+function applyTheme() {
+  const th = THEMES[S.theme] || THEMES.cosmos; if (!THEMES[S.theme]) S.theme = 'cosmos';
+  document.documentElement.style.setProperty('--acc', th.acc);
+  document.body.classList.toggle('rm', S.reduced);
+  makeBg();
+}
+
+function showMode() {
+  const k = kulOf();
+  $('#bKul').textContent = `${k.em} ${k.id} Kul · change`;
+  $('#mStats').textContent = `Streak 🔥${S.streak} · Daily best ${S.bestDaily} · Games ${S.games}`;
+  $('#mDaily').textContent = S.lastDaily === today() ? 'Played today ✓ · replay for practice' : 'Same targets for everyone today';
+  S.pick = clamp(S.pick || 1, 1, S.level);
+  $('#lvNum').textContent = S.pick;
+  $('#mPrac').textContent = `Level ${S.pick}: ±${LEVELS[S.pick - 1].tol}¢${LEVELS[S.pick - 1].ears ? ', ears only' : ''}${LEVELS[S.pick - 1].phrase ? ', phrase' : ''}`;
+  const box = $('#themes'); box.innerHTML = '';
+  for (const id in THEMES) {
+    const th = THEMES[id], open = S.games >= th.need, b = document.createElement('button');
+    b.className = 'chip' + (S.theme === id ? ' sel' : '');
+    b.textContent = open ? th.name : `🔒 ${th.name} · ${th.need - S.games} more`;
+    b.disabled = !open;
+    b.onclick = () => { S.theme = id; save(); applyTheme(); showMode(); };
+    box.appendChild(b);
+  }
+  $('#tSound').textContent = S.sound ? '🔊 Sound on' : '🔇 Sound off';
+  $('#tMotion').textContent = S.reduced ? 'Reduced motion: on' : 'Reduced motion: off';
+  showScreen('sMode');
+}
+
+function buildKuls() {
+  const grid = $('#kulGrid');
+  KULS.forEach(k => {
+    const b = document.createElement('button'); b.className = 'kul';
+    b.innerHTML = `<span class="em">${k.em}</span><b>${k.id}</b><small>${k.tag}</small>`;
+    b.onclick = () => { S.kul = k.id; save(); Au.tap(); if (!S.tut) startTutorial(); else showMode(); };
+    grid.appendChild(b);
+  });
+}
+
+function begin() {
+  Au.init();
+  if (!S.kul) showScreen('sKul'); else if (!S.tut) startTutorial(); else showMode();
+}
+$('#bBegin').onclick = begin;
+$('#bKul').onclick = () => showScreen('sKul');
+$('#bDaily').onclick = () => { Au.init(); startGame('daily', dailyQueue()); };
+$('#bPractice').onclick = () => { Au.init(); startPractice(S.pick); };
+$('#lvDn').onclick = () => { S.pick = Math.max(1, S.pick - 1); save(); showMode(); };
+$('#lvUp').onclick = () => { if (S.pick >= S.level) toast('Attune the current level to unlock the next.'); S.pick = Math.min(S.level, S.pick + 1); save(); showMode(); };
+$('#bDuel').onclick = () => { Au.init(); startDuel(); };
+$('#tSound').onclick = () => { S.sound = !S.sound; Au.setSound(S.sound); save(); showMode(); };
+$('#tMotion').onclick = () => { S.reduced = !S.reduced; save(); applyTheme(); seedMotes(); showMode(); };
+$('#tTut').onclick = () => { Au.init(); startTutorial(); };
+
+// ---------- Boot ----------
+addEventListener('resize', resize);
+buildKuls(); applyTheme(); resize();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

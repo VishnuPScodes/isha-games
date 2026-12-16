@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#120c1c">
+<title>Karthigai Deepam · Light Every Lamp</title>
+<style>
+  :root{--gold:#f3c674;--ember:#e98a3c;--ink:#fbeedd;--muted:#cdb9a3;--card:rgba(28,18,30,.78);--line:rgba(243,198,116,.28)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#120c1c;color:var(--ink);
+    font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;user-select:none;-webkit-user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;
+    opacity:0;pointer-events:none;transition:opacity .6s ease}
+  .screen.on{opacity:1;pointer-events:auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px 24px;max-width:520px;width:100%;
+    text-align:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 20px 60px rgba(0,0,0,.45);
+    max-height:calc(100% - 20px);overflow:auto}
+  h1{font-weight:normal;letter-spacing:.06em;margin:.1em 0 .2em;font-size:clamp(30px,7vw,48px);color:var(--gold);
+    text-shadow:0 0 24px rgba(243,170,80,.45)}
+  h2{font-weight:normal;color:var(--gold);margin:.2em 0 .6em;font-size:26px}
+  p{line-height:1.5;color:var(--muted);margin:.5em 0}
+  .btn{background:linear-gradient(180deg,#f6d08a,#d9953f);color:#2a1508;border:0;border-radius:999px;padding:12px 26px;
+    font-size:17px;margin:6px;box-shadow:0 4px 18px rgba(233,138,60,.35);transition:transform .2s ease,filter .2s}
+  .btn:hover{filter:brightness(1.07)} .btn:active{transform:scale(.96)}
+  .btn.ghost{background:rgba(255,255,255,.06);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+  .btn.small{padding:7px 14px;font-size:14px}
+  .row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .kul{width:108px;padding:14px 6px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid var(--line);transition:all .25s}
+  .kul:hover,.kul.sel{background:rgba(243,198,116,.18);border-color:var(--gold)}
+  .kul b{display:block;font-size:34px;margin-bottom:4px} .kul span{font-size:15px}
+  .kul small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+  .mode{display:block;width:100%;text-align:left;margin:10px 0;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.05);
+    border:1px solid var(--line);transition:background .25s}
+  .mode:hover{background:rgba(243,198,116,.14)} .mode b{color:var(--gold);font-size:19px;font-weight:normal}
+  .mode small{display:block;color:var(--muted);margin-top:3px;font-size:13px}
+  .chip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:13px}
+  .chip.sel{border-color:var(--gold);background:rgba(243,198,116,.2)} .chip:disabled{opacity:.4;cursor:default}
+  .lvl{display:inline-flex;align-items:center;gap:6px;margin-top:6px}
+  .lvl button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.05)}
+  #toggles{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;display:flex;gap:6px;z-index:20}
+  #toggles button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:rgba(20,12,24,.6);font-size:16px}
+  #toggles button.off{opacity:.45;text-decoration:line-through}
+  #hud{position:fixed;top:max(8px,env(safe-area-inset-top));left:10px;right:100px;display:none;align-items:center;gap:8px;flex-wrap:wrap;z-index:10}
+  #hud.on{display:flex}
+  #hud .info{background:rgba(20,12,24,.6);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;white-space:nowrap}
+  #hud .info em{color:var(--gold);font-style:normal}
+  #tut{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;pointer-events:none;display:none;z-index:10;padding:0 14px}
+  #tut.on{display:block}
+  #tutText{display:inline-block;background:rgba(20,12,24,.75);border:1px solid var(--line);border-radius:16px;padding:12px 18px;font-size:18px;
+    color:var(--ink);transition:opacity .4s}
+  #tut .btn{pointer-events:auto;display:block;margin:10px auto 0}
+  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%) translateY(-10px);background:rgba(20,12,24,.85);border:1px solid var(--line);
+    border-radius:999px;padding:9px 18px;opacity:0;transition:all .4s ease;pointer-events:none;z-index:30;font-size:15px;white-space:nowrap}
+  #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .stars{font-size:34px;letter-spacing:6px;color:var(--gold);margin:4px 0}
+  .stars i{font-style:normal;opacity:.25} .stars i.on{opacity:1;text-shadow:0 0 14px rgba(243,198,116,.8)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+  .stats div{background:rgba(255,255,255,.05);border-radius:12px;padding:8px 4px;font-size:12px;color:var(--muted)}
+  .stats b{display:block;font-size:20px;color:var(--ink);font-weight:normal}
+  .fact{border-top:1px solid var(--line);margin-top:12px;padding-top:10px;font-size:14px;text-align:left}
+  .fact b{color:var(--gold);font-weight:normal}
+  .badge{display:inline-block;padding:4px 12px;border-radius:999px;border:1px solid var(--line);font-size:14px;margin:4px}
+  @media (prefers-reduced-motion:reduce){.screen{transition:none}}
+  body.rm .screen,body.rm #toast{transition:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="toggles">
+  <button id="tSound" aria-label="Toggle sound" title="Sound">&#9835;</button>
+  <button id="tMotion" aria-label="Toggle reduced motion" title="Reduced motion">&#8776;</button>
+</div>
+
+<div id="hud">
+  <span class="info" id="hMode"></span>
+  <span class="info" id="hMoves"></span>
+  <span class="info" id="hTime"></span>
+  <button class="btn ghost small" id="hHint">Hint</button>
+  <button class="btn ghost small" id="hReset">Restart</button>
+  <button class="btn ghost small" id="hMenu">Menu</button>
+</div>
+
+<div id="tut"><span id="tutText"></span><button class="btn ghost small" id="tutSkip">Skip tutorial</button></div>
+<div id="toast"></div>
+
+<!-- Title -->
+<section class="screen" id="sTitle"><div class="card">
+  <p style="letter-spacing:.3em;font-size:12px;margin:0">FESTIVAL OF LAMPS</p>
+  <h1>Karthigai Deepam</h1>
+  <p>The courtyard waits in the dark. Each lamp you touch passes its flame to its neighbours. Light every lamp, and the beacon on the mountain will answer.</p>
+  <button class="btn" id="bBegin">Begin</button>
+</div></section>
+
+<!-- Kul select -->
+<section class="screen" id="sKul"><div class="card">
+  <h2>Choose your Kul</h2>
+  <p>Your clan travels with you on every result.</p>
+  <div class="row" id="kulRow"></div>
+</div></section>
+
+<!-- Mode select -->
+<section class="screen" id="sModes"><div class="card">
+  <h2>Light the Courtyard</h2>
+  <button class="mode" id="mDaily"><b>Daily Challenge</b><small id="mDailySub"></small></button>
+  <div class="mode" id="mPractice" role="button" tabindex="0"><b>Practice</b><small>Grids, rings, stars and the mountain, one lamp at a time.</small>
+    <span class="lvl"><button id="lvPrev" aria-label="Previous level">&lsaquo;</button><span id="lvLabel"></span><button id="lvNext" aria-label="Next level">&rsaquo;</button></span></div>
+  <button class="mode" id="m2p"><b>2-Player Race</b><small>Same puzzle, split screen. First to light every lamp wins.</small></button>
+  <p style="margin-top:14px;font-size:13px">Courtyard theme</p>
+  <div class="row" id="themeRow"></div>
+  <div class="row" style="margin-top:12px">
+    <button class="btn ghost small" id="bKul"></button>
+    <button class="btn ghost small" id="bTut">Replay tutorial</button>
+  </div>
+</div></section>
+
+<!-- Results -->
+<section class="screen" id="sResults"><div class="card">
+  <h2 id="rTitle"></h2>
+  <div class="stars" id="rStars"></div>
+  <div id="rSub"></div>
+  <div class="stats" id="rStats"></div>
+  <div id="rExtra"></div>
+  <div class="row">
+    <button class="btn" id="rNext">Next</button>
+    <button class="btn ghost" id="rRetry">Retry</button>
+    <button class="btn ghost" id="rShare">Share result</button>
+    <button class="btn ghost" id="rMenu">Menu</button>
+  </div>
+  <div class="fact" id="rFact"></div>
+</div></section>
+
+<script>
+'use strict';
+/* =========================================================
+   Karthigai Deepam - a calm "lights out" puzzle of clay lamps
+   Sections: config & storage | PRNG | shapes | solver (GF(2)) |
+   audio | rendering | game flow | UI screens | input
+   ========================================================= */
+
+const SLUG = 'karthigai-deepam';
+const LINK = 'https://isha-games.vercel.app/' + SLUG + '/';
+const $ = s => document.querySelector(s);
+
+/* ---------- Persistent save (localStorage wrapped in try/catch) ---------- */
+const DEFAULTS = { kul: null, tut: false, sound: true, reduced: false, theme: 'night', solved: 0, three: 0,
+  plevel: 0, pmax: 0, best: 0, streak: 0, lastDaily: null, daily: {}, ls: {} };
+let S = Object.assign({}, DEFAULTS);
+try { S = Object.assign(S, JSON.parse(localStorage.getItem('kd_save')) || {}); } catch (e) {}
+try { if (localStorage.getItem('kd_save') === null && matchMedia('(prefers-reduced-motion: reduce)').matches) S.reduced = true; } catch (e) {}
+function save() { try { localStorage.setItem('kd_save', JSON.stringify(S)); } catch (e) {} }
+
+const KULS = {
+  Nandi: { e: '🐂', d: 'steadfast devotion' }, Garuda: { e: '🦅', d: 'soaring vision' },
+  Naga: { e: '🐍', d: 'quiet energy' }, Gaja: { e: '🐘', d: 'patient strength' } };
+
+const THEMES = {
+  night: { name: 'Temple Night', stone: [62, 50, 48], dark: 'rgba(8,5,18,0.6)', sky: ['#07061a', '#2b1a3c'], need: () => true, how: '' },
+  dusk:  { name: 'Dusk', stone: [96, 62, 60], dark: 'rgba(36,10,28,0.5)', sky: ['#24102e', '#9b4658'], need: () => S.solved >= 3, how: 'Light 3 courtyards' },
+  dawn:  { name: 'Dawn', stone: [124, 100, 86], dark: 'rgba(54,34,48,0.4)', sky: ['#33284e', '#e99a6c'], need: () => S.solved >= 8, how: 'Light 8 courtyards' },
+  moon:  { name: 'Full Moon', stone: [72, 76, 96], dark: 'rgba(8,12,32,0.5)', sky: ['#060a22', '#34426f'], need: () => S.three >= 5, how: 'Earn 5 three-star lightings' } };
+
+const FACTS = [
+  'Karthigai Deepam falls in the Tamil month of Karthigai, on the day the moon is aligned with the Krittika star cluster (the Pleiades), usually near the full moon.',
+  'At Tiruvannamalai, a great beacon called the Maha Deepam is lit on top of Arunachala hill on the festival evening and can be seen from many kilometres away.',
+  'Arunachala is revered as the fire element among the five Pancha Bhuta temples of Shiva, each associated with one of earth, water, fire, air and space.',
+  'The small clay lamps lined along doorways and courtyards during the festival are called agal vilakku in Tamil.',
+  'The festival recalls the story of an endless column of light whose top and base could not be found, a symbol of the boundless.',
+  'In many yogic traditions a lit lamp symbolises the light of awareness dispelling the darkness of ignorance.',
+  'Trataka, steady gazing at a small flame, is listed among the six cleansing practices (shatkarmas) in classical Hatha Yoga texts.',
+  'Traditional lamps burn ghee or sesame oil with a cotton wick, giving a soft, steady flame.' ];
+
+/* ---------- Seeded PRNG ---------- */
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function dayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function yesterday() { const d = new Date(); d.setDate(d.getDate() - 1); return dayStr(d); }
+
+/* ---------- Board shapes: nodes in unit square + neighbour lists ---------- */
+function mkShape(spec, nodes, edges) {
+  const adj = nodes.map(() => []);
+  edges.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+  let md = 1;
+  for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++)
+    md = Math.min(md, Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y));
+  return { spec, nodes, edges, adj, md, n: nodes.length };
+}
+function getShape(spec) {
+  const [kind, arg] = spec.split(':'); const k = +arg; const N = [], E = [];
+  if (kind === 'grid') {
+    for (let r = 0; r < k; r++) for (let c = 0; c < k; c++) {
+      N.push({ x: (c + .5) / k, y: (r + .5) / k });
+      if (c < k - 1) E.push([r * k + c, r * k + c + 1]); if (r < k - 1) E.push([r * k + c, (r + 1) * k + c]); }
+  } else if (kind === 'ring') {           // neighbours wrap around the circle
+    for (let i = 0; i < k; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / k; N.push({ x: .5 + .4 * Math.cos(a), y: .5 + .4 * Math.sin(a) }); E.push([i, (i + 1) % k]); }
+  } else if (kind === 'dring') {          // two concentric wrapping rings joined by spokes
+    for (let i = 0; i < k; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / k; N.push({ x: .5 + .42 * Math.cos(a), y: .5 + .42 * Math.sin(a) }); }
+    for (let i = 0; i < k; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / k; N.push({ x: .5 + .22 * Math.cos(a), y: .5 + .22 * Math.sin(a) }); }
+    for (let i = 0; i < k; i++) { E.push([i, (i + 1) % k]); E.push([k + i, k + (i + 1) % k]); E.push([i, k + i]); }
+  } else if (kind === 'star') {           // 5-point star outline + centre lamp
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? .2 : .44;
+      N.push({ x: .5 + r * Math.cos(a), y: .53 + r * Math.sin(a) }); E.push([i, (i + 1) % 10]); }
+    N.push({ x: .5, y: .53 }); for (let i = 1; i < 10; i += 2) E.push([10, i]);
+  } else if (kind === 'mountain') {       // triangular lattice shaped like a hill
+    const dx = .86 / (k - 1), dy = .74 / (k - 1), id = (r, c) => r * (r + 1) / 2 + c;
+    for (let r = 0; r < k; r++) for (let c = 0; c <= r; c++) {
+      N.push({ x: .5 + (c - r / 2) * dx, y: .14 + r * dy });
+      if (c < r) E.push([id(r, c), id(r, c + 1)]);
+      if (r < k - 1) { E.push([id(r, c), id(r + 1, c)]); E.push([id(r, c), id(r + 1, c + 1)]); } }
+  }
+  return mkShape(spec, N, E);
+}
+function toggle(shape, st, i) { st[i] ^= 1; shape.adj[i].forEach(j => st[j] ^= 1); }
+const allLit = st => st.every(v => v === 1);
+
+/* ---------- Solver: Gaussian elimination over GF(2), searching the null space for the true minimum ---------- */
+function solveMin(shape, st) {
+  const n = shape.n, M = [];
+  for (let i = 0; i < n; i++) { const row = new Uint8Array(n + 1); row[i] = 1; shape.adj[i].forEach(j => row[j] = 1); row[n] = 1 - st[i]; M.push(row); }
+  const pivCol = []; let r = 0;
+  for (let c = 0; c < n && r < n; c++) {
+    let p = -1; for (let k = r; k < n; k++) if (M[k][c]) { p = k; break; }
+    if (p < 0) continue;
+    [M[r], M[p]] = [M[p], M[r]];
+    for (let k = 0; k < n; k++) if (k !== r && M[k][c]) for (let j = c; j <= n; j++) M[k][j] ^= M[r][j];
+    pivCol.push(c); r++;
+  }
+  for (let k = r; k < n; k++) if (M[k][n]) return null;            // unsolvable state
+  const isPiv = new Uint8Array(n); pivCol.forEach(c => isPiv[c] = 1);
+  const free = []; for (let c = 0; c < n; c++) if (!isPiv[c]) free.push(c);
+  const combos = free.length <= 14 ? 1 << free.length : 1;
+  let best = null, bw = 1e9;
+  for (let m = 0; m < combos; m++) {
+    const x = new Uint8Array(n); let w = 0;
+    free.forEach((f, b) => { if (m >> b & 1) { x[f] = 1; w++; } });
+    for (let k = 0; k < r; k++) { let v = M[k][n]; free.forEach(f => { if (x[f] && M[k][f]) v ^= 1; }); x[pivCol[k]] = v; w += v; }
+    if (w < bw) { bw = w; best = x; }
+  }
+  return { x: best, min: bw };
+}
+/* Start from all-lit and apply random taps: always solvable. Keep the attempt with the largest true minimum. */
+function makePuzzle(spec, target, rnd) {
+  const shape = getShape(spec); let best = null;
+  for (let t = 0; t < 40; t++) {
+    const st = new Uint8Array(shape.n).fill(1), ids = [...Array(shape.n).keys()];
+    const k = Math.min(shape.n - 1, target + Math.floor(rnd() * 2));
+    for (let i = 0; i < k; i++) { const j = i + Math.floor(rnd() * (ids.length - i)); [ids[i], ids[j]] = [ids[j], ids[i]]; toggle(shape, st, ids[i]); }
+    if (allLit(st)) continue;
+    const s = solveMin(shape, st);
+    if (!best || s.min > best.min) best = { st, min: s.min };
+    if (s.min >= target) break;
+  }
+  return { shape, init: best.st, min: best.min };
+}
+const LEVELS = [['grid:3', 2], ['grid:3', 3], ['ring:6', 2], ['grid:4', 3], ['star', 3], ['ring:8', 3], ['mountain:4', 4],
+  ['grid:5', 5], ['dring:6', 5], ['mountain:5', 6], ['grid:6', 7], ['dring:8', 7], ['grid:7', 9]];
+function levelSpec(l) { if (l < LEVELS.length) return LEVELS[l]; const b = LEVELS[7 + (l % 6)]; return [b[0], b[1] + 1]; }
+const SHAPE_NAME = s => ({ grid: 'Grid', ring: 'Ring', dring: 'Twin rings', star: 'Star', mountain: 'Mountain' })[s.split(':')[0]] + (s.startsWith('grid') ? ' ' + s.split(':')[1] + '×' + s.split(':')[1] : '');
+
+/* ---------- Audio (Web Audio only, started on first gesture) ---------- */
+const AU = { ctx: null, master: null, drone: null };
+function initAudio() {
+  if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
+  try {
+    const C = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = C;
+    AU.master = C.createGain(); AU.master.gain.value = S.sound ? 1 : 0; AU.master.connect(C.destination);
+    const dg = C.createGain(); dg.gain.value = 0.022; dg.connect(AU.master);         // soft tanpura-like drone on D
+    [73.42, 110, 146.83].forEach((f, i) => { const o = C.createOscillator(); o.type = i ? 'sine' : 'triangle'; o.frequency.value = f;
+      const g = C.createGain(); g.gain.value = i === 1 ? .6 : 1; const l = C.createOscillator(), lg = C.createGain();
+      l.frequency.value = .08 + i * .05; lg.gain.value = .35; l.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(dg); o.start(); l.start(); });
+  } catch (e) { AU.ctx = null; }
+}
+function tone(f, dur, vol, type) {
+  if (!AU.ctx || !S.sound) return; const C = AU.ctx, t = C.currentTime, o = C.createOscillator(), g = C.createGain();
+  o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol || .08, t + .02);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(AU.master); o.start(t); o.stop(t + dur + .05);
+}
+const PENTA = [0, 2, 4, 7, 9];
+function lampTone(i, lit) { const s = PENTA[i % 5] + 12 * (Math.floor(i / 5) % 2); const f = 293.66 * Math.pow(2, s / 12) * (lit ? 1 : .5);
+  tone(f, .9, .07); tone(f * 2, .4, .015); }
+function bell() { [1, 2.76, 5.4, 8.93].forEach((m, i) => tone(392 * m, 3.2 - i * .6, .09 / (i + 1))); setTimeout(() => tone(587.33, 2.5, .05), 350); }
+
+/* ---------- Canvas & rendering ---------- */
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1; const bgC = document.createElement('canvas'), glowC = document.createElement('canvas');
+function buildGlow() {
+  glowC.width = glowC.height = 128; const g = glowC.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,196,110,0.85)'); gr.addColorStop(.25, 'rgba(255,150,60,0.35)'); gr.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+}
+function buildBg() {                     // stone courtyard slabs seen from above, pre-rendered once per resize/theme
+  bgC.width = W * DPR; bgC.height = H * DPR; const g = bgC.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const [r, gg, b] = THEMES[S.theme].stone, rnd = mulberry32(7), sz = Math.max(70, Math.min(W, H) / 7);
+  g.fillStyle = `rgb(${r * .55},${gg * .55},${b * .55})`; g.fillRect(0, 0, W, H);
+  for (let y = 0, row = 0; y < H; y += sz * .7, row++) for (let x = -(row % 2) * sz / 2; x < W; x += sz) {
+    const v = .8 + rnd() * .35; g.fillStyle = `rgb(${r * v | 0},${gg * v | 0},${b * v | 0})`;
+    g.beginPath(); g.roundRect ? g.roundRect(x + 2, y + 2, sz - 4, sz * .7 - 4, 6) : g.rect(x + 2, y + 2, sz - 4, sz * .7 - 4); g.fill();
+    for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(0,0,0,${rnd() * .08})`; g.beginPath(); g.arc(x + rnd() * sz, y + rnd() * sz * .7, rnd() * 6 + 1, 0, 7); g.fill(); }
+  }
+  const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .2, W / 2, H / 2, Math.max(W, H) * .75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+}
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR; buildBg(); layout();
+}
+
+const parts = [];                        // sparks + drifting light motes
+function spark(x, y, n, spd) { if (S.reduced) n = Math.ceil(n / 4);
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = (Math.random() * .7 + .3) * (spd || 60);
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 1, dec: .8 + Math.random() * .8, s: 1 + Math.random() * 2 }); } }
+const motes = Array.from({ length: 28 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() * 1.6 + .4, v: Math.random() * .012 + .004, p: Math.random() * 6 }));
+
+function flick(t, i) { const a = S.reduced ? .3 : 1; return .88 + a * (.07 * Math.sin(t * 9 + i * 1.7) + .05 * Math.sin(t * 23 + i * 3.1)); }
+
+function drawLamp(x, y, R, lv, t, i) {
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x + R * .12, y + R * .3, R * 1.05, R * .62, 0, 0, 7); ctx.fill();
+  const bg = ctx.createLinearGradient(x - R, y - R * .5, x + R, y + R * .7);
+  const w = .45 + .55 * lv; bg.addColorStop(0, `rgb(${200 * w | 0},${110 * w | 0},${60 * w | 0})`); bg.addColorStop(1, `rgb(${90 * w | 0},${42 * w | 0},${24 * w | 0})`);
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.ellipse(x, y + R * .12, R, R * .58, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x + R * .75, y - R * .12); ctx.quadraticCurveTo(x + R * 1.35, y - R * .05, x + R * 1.2, y + R * .1); ctx.lineTo(x + R * .8, y + R * .22); ctx.fill(); // spout
+  ctx.fillStyle = `rgba(${40 + 60 * lv | 0},${24 + 30 * lv | 0},10,.9)`; ctx.beginPath(); ctx.ellipse(x, y + R * .02, R * .72, R * .34, 0, 0, 7); ctx.fill(); // oil
+  const wx = x + R * .95, wy = y + R * .02;
+  if (lv > .03) {
+    const f = flick(t, i), h = R * 1.5 * lv * f, fw = R * .36 * Math.sqrt(lv), sway = (S.reduced ? 0 : Math.sin(t * 2.6 + i) * R * .12);
+    const fg = ctx.createLinearGradient(wx, wy, wx, wy - h);
+    fg.addColorStop(0, 'rgba(255,120,40,.95)'); fg.addColorStop(.35, 'rgba(255,200,90,.95)'); fg.addColorStop(1, 'rgba(255,250,220,.2)');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(wx + sway, wy - h);
+    ctx.bezierCurveTo(wx + fw * 1.2, wy - h * .45, wx + fw, wy, wx, wy); ctx.bezierCurveTo(wx - fw, wy, wx - fw * 1.2, wy - h * .45, wx + sway, wy - h); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,235,.85)'; ctx.beginPath(); ctx.ellipse(wx, wy - h * .22, fw * .35, h * .18, 0, 0, 7); ctx.fill();
+  } else { ctx.fillStyle = 'rgba(255,110,50,.45)'; ctx.beginPath(); ctx.arc(wx, wy, R * .08, 0, 7); ctx.fill(); }
+}
+
+/* ---------- Game state ---------- */
+let G = null;                            // current game (or ambient demo on menus)
+let screen = 'sTitle', tutStep = 0;
+function newBoard(init, idx) { return { idx, state: init.slice(), lv: Float32Array.from(init), moves: 0, hints: 0, hint: -1, cursor: -1, done: false, time: 0, rect: null }; }
+function startGame(mode, opts) {
+  opts = opts || {}; let pz;
+  if (mode === 'daily') { const d = dayStr(), rnd = mulberry32(hashStr(SLUG + d));
+    const specs = ['grid:5', 'star', 'dring:6', 'mountain:5', 'grid:6', 'ring:9', 'dring:7'];
+    pz = makePuzzle(specs[Math.floor(rnd() * specs.length)], 6, rnd); }
+  else if (mode === 'practice') { const [sp, tg] = levelSpec(S.plevel); pz = makePuzzle(sp, tg, mulberry32(Math.random() * 1e9 | 0)); }
+  else if (mode === '2p') { const sp = ['grid:5', 'mountain:5', 'dring:6', 'grid:4'][Math.random() * 4 | 0]; pz = makePuzzle(sp, 5, mulberry32(Math.random() * 1e9 | 0)); }
+  else if (mode === 'tut') { const T = TUT[tutStep], sh = getShape(T.spec), st = new Uint8Array(sh.n).fill(1); T.taps.forEach(i => toggle(sh, st, i)); pz = { shape: sh, init: st, min: T.taps.length }; }
+  else if (mode === 'ambient') { const sh = getShape('ring:12'); pz = { shape: sh, init: new Uint8Array(12).fill(1), min: 0 }; }
+  if (opts.reuse) pz = opts.reuse;
+  G = { mode, pz, shape: pz.shape, min: pz.min, boards: [newBoard(pz.init, 0)], t0: performance.now(), won: false, winT: 0, winner: -1, kb: false, idle: 0, shown: false };
+  if (mode === '2p') G.boards.push(newBoard(pz.init, 1));
+  layout(); G.boards.forEach(b => b.cursor = nearestCenter(b));
+  $('#hud').classList.toggle('on', mode !== 'ambient' && mode !== 'tut');
+  $('#hHint').style.display = (mode === '2p') ? 'none' : '';
+  $('#hMode').textContent = mode === 'daily' ? 'Daily · ' + SHAPE_NAME(pz.shape.spec) : mode === 'practice' ? 'Level ' + (S.plevel + 1) + ' · ' + SHAPE_NAME(pz.shape.spec) : mode === '2p' ? '2-Player Race' : '';
+  $('#hMoves').style.display = $('#hTime').style.display = mode === '2p' ? 'none' : '';
+}
+function layout() {
+  if (!G) return; const B = G.boards;
+  if (B.length === 1) { const top = G.mode === 'ambient' ? 0 : 64, bot = G.mode === 'tut' ? 110 : 20, ah = H - top - bot, s = Math.min(W - 28, ah, 720);
+    B[0].rect = { x: (W - s) / 2, y: top + (ah - s) / 2, s }; }
+  else if (W >= H) { const s = Math.min(W / 2 - 36, H - 130); B.forEach((b, i) => b.rect = { x: W / 4 * (1 + 2 * i) - s / 2, y: 70 + (H - 100 - s) / 2 + 20, s }); }
+  else { const hh = (H - 70) / 2, s = Math.min(W - 28, hh - 50); B.forEach((b, i) => b.rect = { x: (W - s) / 2, y: 70 + hh * i + (hh - s) / 2 + 12, s }); }
+}
+const P = (b, i) => ({ x: b.rect.x + G.shape.nodes[i].x * b.rect.s, y: b.rect.y + G.shape.nodes[i].y * b.rect.s });
+const lampR = b => G.shape.md * b.rect.s * .3;
+function nearestCenter(b) { let bi = 0, bd = 1e9; G.shape.nodes.forEach((n, i) => { const d = Math.hypot(n.x - .5, n.y - .5); if (d < bd) { bd = d; bi = i; } }); return bi; }
+
+function tap(b, i) {
+  if (b.done || G.won || G.mode === 'ambient') return;
+  toggle(G.shape, b.state, i); b.moves++; G.idle = 0;
+  b.hint = -1;
+  const p = P(b, i); spark(p.x, p.y, 10, 70); lampTone(i, b.state[i] === 1);
+  if (allLit(b.state)) finishBoard(b);
+}
+function finishBoard(b) {
+  b.done = true; b.time = (performance.now() - G.t0) / 1000;
+  if (G.mode === 'tut') { tone(587.33, 1.6, .06); setTimeout(() => { tutStep++; if (tutStep < TUT.length) runTut(); else endTut(); }, 900); return; }
+  G.won = true; G.winner = b.idx; G.winT = 0; G.belled = false;
+}
+function useHint() {
+  if (!G || G.won || G.mode === '2p' || G.mode === 'ambient') return; const b = G.boards[0];
+  const s = solveMin(G.shape, b.state); if (!s) return; const opts = []; s.x.forEach((v, i) => v && opts.push(i));
+  if (!opts.length) return; b.hint = opts[0]; b.hints++; toast('A lamp glows softly. Hints cost a star.'); tone(880, .6, .04);
+}
+function restartPuzzle() { if (!G || G.mode === 'ambient') return; const keep = G.pz, m = G.mode; startGame(m, { reuse: keep }); toast('Breathe. Begin again.'); }
+
+/* ---------- Main loop ---------- */
+let last = 0;
+function frame(ts) {
+  const t = ts / 1000, dt = Math.min(.05, t - last || 0); last = t;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.drawImage(bgC, 0, 0, W, H); ctx.fillStyle = THEMES[S.theme].dark; ctx.fillRect(0, 0, W, H);
+  if (G) update(dt, t);
+  // win sequence: camera pulls back, courtyard shrinks to the mountain's foot, the summit lamp ignites
+  let p = 0;
+  if (G && G.won) { G.winT += dt; const d = S.reduced ? .5 : 1.7; p = Math.min(1, Math.max(0, (G.winT - .5) / d)); p = p * p * (3 - 2 * p); }
+  if (p > 0) drawSky(p, t);
+  if (G) {
+    ctx.save();
+    if (p > 0) { const z = 1 - .82 * p, fx = W / 2, fy = H * .9; ctx.translate(fx, fy); ctx.scale(z, z); ctx.translate(-fx, -H / 2 - (H * .4) * (1 - p)); ctx.globalAlpha = 1 - .3 * p; }
+    G.boards.forEach(b => drawBoard(b, t));
+    ctx.restore();
+  }
+  if (p > 0) drawSummit(p, t);
+  drawParticles(dt, t);
+  if (G && G.won && !G.shown && G.winT > (S.reduced ? 1.4 : 3.3)) { G.shown = true; showResults(); }
+  requestAnimationFrame(frame);
+}
+function update(dt, t) {
+  const k = 1 - Math.pow(.0005, dt);
+  G.boards.forEach(b => { for (let i = 0; i < b.lv.length; i++) b.lv[i] += (b.state[i] - b.lv[i]) * (S.reduced ? 1 : k); });
+  if (G.mode === 'ambient') { G.idle += dt; if (G.idle > 1.3) { G.idle = 0; const b = G.boards[0], i = Math.random() * 12 | 0; toggle(G.shape, b.state, i); if (Math.random() < .5) toggle(G.shape, b.state, i); } }
+  if (G.mode === 'tut') { G.idle += dt; const b = G.boards[0]; if (!b.done && b.hint < 0 && (tutStep === 0 || G.idle > 2.5)) { const s = solveMin(G.shape, b.state); if (s) b.hint = s.x.indexOf(1); } }
+  if (G.mode !== 'ambient' && G.mode !== 'tut' && !G.won) {
+    const b = G.boards[0], el = (performance.now() - G.t0) / 1000;
+    setText('#hMoves', `Moves <em>${b.moves}</em> · Min ${G.min}`); setText('#hTime', fmtTime(el));
+  }
+}
+const _txt = {}; function setText(sel, h) { if (_txt[sel] !== h) { _txt[sel] = h; $(sel).innerHTML = h; } }
+const fmtTime = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+function drawBoard(b, t) {
+  const R = lampR(b), sh = G.shape;
+  ctx.strokeStyle = 'rgba(255,214,160,.10)'; ctx.lineWidth = Math.max(1.5, R * .14); ctx.lineCap = 'round';   // neighbour paths
+  ctx.beginPath(); sh.edges.forEach(([a, c]) => { const p = P(b, a), q = P(b, c); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }); ctx.stroke();
+  ctx.globalCompositeOperation = 'lighter';                         // flame light falling on stone
+  for (let i = 0; i < sh.n; i++) if (b.lv[i] > .03) { const p = P(b, i), s = R * 6.5 * (.8 + .2 * b.lv[i]);
+    ctx.globalAlpha = Math.min(1, .5 * b.lv[i] * flick(t, i)); ctx.drawImage(glowC, p.x + R - s / 2, p.y - s / 2, s, s); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < sh.n; i++) { const p = P(b, i); drawLamp(p.x, p.y, R, b.lv[i], t, i); }
+  if (b.hint >= 0) { const p = P(b, b.hint), pu = .5 + .5 * Math.sin(t * 4); ctx.strokeStyle = `rgba(255,226,150,${.4 + .5 * pu})`; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, R * (1.35 + .15 * pu), 0, 7); ctx.stroke(); }
+  if (G.kb && b.cursor >= 0 && !b.done) { const p = P(b, b.cursor); ctx.strokeStyle = b.idx ? 'rgba(200,170,255,.9)' : 'rgba(150,230,210,.9)'; ctx.lineWidth = 2;
+    ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(p.x, p.y, R * 1.55, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  if (G.mode === '2p') {
+    ctx.fillStyle = b.idx ? '#d9c4ff' : '#aeeedd'; ctx.font = '16px Palatino, Georgia, serif'; ctx.textAlign = 'center';
+    const lit = b.state.reduce((a, v) => a + v, 0);
+    ctx.fillText(`Player ${b.idx + 1} · ${lit}/${sh.n} lit · ${b.moves} moves`, b.rect.x + b.rect.s / 2, b.rect.y - 18);
+    ctx.fillStyle = 'rgba(255,240,220,.45)'; ctx.font = '12px Palatino, Georgia, serif';
+    ctx.fillText(b.idx ? 'Arrows + Enter, or tap' : 'WASD + F, or tap', b.rect.x + b.rect.s / 2, b.rect.y + b.rect.s + 22);
+  }
+}
+function mountainY(x, p) {               // Arunachala-like silhouette, main peak at centre
+  const base = H * (1.02 - .62 * p), u = (x - W / 2) / W;
+  return base + H * .62 * p * (Math.pow(Math.abs(u) * 1.6, 1.25) * .9 + .06 * Math.sin(u * 19) * Math.abs(u) + (Math.abs(u + .22) < .1 ? -.04 * (1 - Math.abs(u + .22) / .1) : 0));
+}
+function drawSky(p, t) {
+  const sk = THEMES[S.theme].sky, g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, sk[0]); g.addColorStop(1, sk[1]);
+  ctx.globalAlpha = p; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fff6e0'; for (let i = 0; i < 60; i++) { const x = (i * 97.3 % 1) * W, y = ((i * 53.7) % 1) * H * .55;
+    ctx.globalAlpha = p * (.3 + .3 * Math.sin(t * 1.3 + i)); ctx.fillRect((i * 137.5) % W, y, 1.5, 1.5); }
+  ctx.globalAlpha = p; ctx.fillStyle = '#fff3d6'; ctx.beginPath(); ctx.arc(W * .82, H * .16, Math.min(W, H) * .04, 0, 7); ctx.fill(); // Karthigai full moon
+  const mg = ctx.createLinearGradient(0, H * .35, 0, H); mg.addColorStop(0, '#1d1226'); mg.addColorStop(1, '#0b0710');
+  ctx.fillStyle = mg; ctx.beginPath(); ctx.moveTo(0, H);
+  for (let x = 0; x <= W; x += 8) ctx.lineTo(x, mountainY(x, p)); ctx.lineTo(W, H); ctx.fill(); ctx.globalAlpha = 1;
+}
+function drawSummit(p, t) {
+  const x = W / 2, y = mountainY(x, p) - 6, ig = Math.max(0, Math.min(1, (G.winT - (S.reduced ? .9 : 2.2)) / .8));
+  if (ig > 0 && !G.belled) { G.belled = true; bell(); spark(x, y - 10, 60, 140); }
+  if (ig <= 0) return;
+  ctx.globalCompositeOperation = 'lighter'; const s = Math.min(W, H) * (.35 + .1 * flick(t, 3)) * ig;
+  ctx.globalAlpha = ig; ctx.drawImage(glowC, x - s / 2, y - s / 2, s, s); ctx.drawImage(glowC, x - s, y - s, s * 2, s * 2);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; drawLamp(x - 13, y + 2, 14, ig, t, 3);
+}
+function drawParticles(dt, t) {
+  ctx.globalCompositeOperation = 'lighter';
+  motes.forEach(m => { if (!S.reduced) { m.y -= m.v * dt; if (m.y < -.02) { m.y = 1.02; m.x = Math.random(); } }
+    ctx.globalAlpha = .25 + .2 * Math.sin(t + m.p); ctx.fillStyle = '#ffd59a'; ctx.beginPath(); ctx.arc(m.x * W + Math.sin(t * .4 + m.p) * 12, m.y * H, m.s, 0, 7); ctx.fill(); });
+  for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.life -= q.dec * dt; if (q.life <= 0) { parts.splice(i, 1); continue; }
+    q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 40 * dt; q.vx *= .98;
+    ctx.globalAlpha = q.life; ctx.fillStyle = q.life > .5 ? '#ffe7a8' : '#ff9a4a'; ctx.beginPath(); ctx.arc(q.x, q.y, q.s, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+
+/* ---------- Tutorial: learn by doing (~20 s) ---------- */
+const TUT = [
+  { spec: 'grid:3', taps: [4], text: 'Tap the glowing ring on the centre lamp.' },
+  { spec: 'grid:3', taps: [0, 8], text: 'A tap flips a lamp and its neighbours. Light every lamp.' },
+  { spec: 'ring:6', taps: [0], text: 'On a ring the ends touch. Find the heart of the darkness.' } ];
+function runTut() { startGame('tut'); $('#tut').classList.add('on'); $('#tutText').textContent = TUT[tutStep].text; }
+function startTut() { tutStep = 0; show(null); runTut(); }
+function endTut() { S.tut = true; save(); $('#tutText').textContent = 'Beautiful. You are ready.'; setTimeout(() => { $('#tut').classList.remove('on'); goModes(); }, 1100); }
+
+/* ---------- Screens ---------- */
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); screen = id; }
+function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200); }
+function afterTitle() { if (!S.kul) { buildKul(); show('sKul'); } else if (!S.tut) startTut(); else goModes(); }
+function buildKul() {
+  $('#kulRow').innerHTML = Object.keys(KULS).map(k => `<button class="kul${S.kul === k ? ' sel' : ''}" data-k="${k}"><b>${KULS[k].e}</b><span>${k}</span><small>${KULS[k].d}</small></button>`).join('');
+  $('#kulRow').querySelectorAll('.kul').forEach(b => b.onclick = () => { S.kul = b.dataset.k; save(); tone(523.25, 1, .06); if (!S.tut) startTut(); else goModes(); });
+}
+function streakNow() { return (S.lastDaily === dayStr() || S.lastDaily === yesterday()) ? S.streak : 0; }
+function goModes() {
+  $('#hud').classList.remove('on'); $('#tut').classList.remove('on'); startGame('ambient');
+  const d = S.daily[dayStr()];
+  $('#mDailySub').textContent = `Today's courtyard, same for everyone. ` + (d ? `Best: ${d.moves} moves in ${fmtTime(d.time)}. ` : '') + `Streak ${streakNow()}`;
+  $('#lvLabel').textContent = 'Level ' + (S.plevel + 1) + (S.ls[S.plevel] ? ' ' + '★'.repeat(S.ls[S.plevel]) : '');
+  $('#lvPrev').disabled = S.plevel <= 0; $('#lvNext').disabled = S.plevel >= S.pmax;
+  $('#themeRow').innerHTML = Object.keys(THEMES).map(k => { const T = THEMES[k], ok = T.need();
+    return `<button class="chip${S.theme === k ? ' sel' : ''}" data-t="${k}" ${ok ? '' : 'disabled'} title="${ok ? T.name : T.how}">${ok ? T.name : '🔒 ' + T.how}</button>`; }).join('');
+  $('#themeRow').querySelectorAll('.chip').forEach(c => c.onclick = () => { S.theme = c.dataset.t; save(); buildBg(); goModes(); });
+  $('#bKul').textContent = (KULS[S.kul] ? KULS[S.kul].e + ' ' : '') + 'Kul: ' + (S.kul || 'choose');
+  show('sModes');
+}
+function play(mode) { show(null); startGame(mode); }
+
+function showResults() {
+  const b0 = G.boards[0], m = G.mode, kul = S.kul ? KULS[S.kul].e + ' ' + S.kul : '';
+  const prevThemes = Object.keys(THEMES).filter(k => THEMES[k].need());
+  let html = '', stars = 0, score = 0, title = 'Every lamp is lit.', sub = '', stats = '';
+  $('#rNext').style.display = m === 'practice' ? '' : 'none'; $('#rRetry').textContent = m === '2p' ? 'Rematch' : 'Retry';
+  if (m === '2p') {
+    const w = G.boards[G.winner], o = G.boards[1 - G.winner]; title = `Player ${G.winner + 1} lights the mountain first`;
+    sub = `<p>The other courtyard glows too. Shared light is never lost.</p>`;
+    stats = G.boards.map(b => `<div><b>${b.done ? fmtTime(b.time) : '—'}</b>P${b.idx + 1} time</div>`).join('') + `<div><b>${w.moves} · ${o.moves}</b>moves</div>`;
+    G.share = `🪔 Karthigai Deepam · 2-Player Race\nPlayer ${G.winner + 1} lit all ${G.shape.n} lamps first in ${w.moves} moves (min ${G.min}) · ${fmtTime(w.time)}`;
+  } else {
+    const extra = Math.max(0, b0.moves - G.min);
+    stars = (extra === 0 ? 3 : b0.moves <= Math.ceil(G.min * 1.5) + 1 ? 2 : 1); if (b0.hints) stars = Math.min(stars, 2);
+    score = Math.max(50, Math.round(200 + G.min * 120 - extra * 30 - b0.hints * 100 - b0.time));
+    S.solved++; if (stars === 3) S.three++; let best = '';
+    if (score > S.best) { S.best = score; best = ' · New personal best!'; }
+    if (m === 'daily') { const d = dayStr(), prev = S.daily[d];
+      if (!prev || b0.moves < prev.moves || (b0.moves === prev.moves && b0.time < prev.time)) S.daily[d] = { moves: b0.moves, time: b0.time };
+      if (S.lastDaily !== d) { S.streak = S.lastDaily === yesterday() ? S.streak + 1 : 1; S.lastDaily = d; } }
+    if (m === 'practice') { S.ls[S.plevel] = Math.max(S.ls[S.plevel] || 0, stars); S.pmax = Math.max(S.pmax, S.plevel + 1); }
+    save();
+    sub = `<p>${extra === 0 ? 'You found the shortest path of light.' : `The shortest path used ${G.min}. Breathe, and look again.`}${best}</p>`;
+    stats = `<div><b>${b0.moves}</b>moves (min ${G.min})</div><div><b>${fmtTime(b0.time)}</b>time</div><div><b>${score}</b>score</div>`;
+    if (m === 'daily') { const d = S.daily[dayStr()]; stats += `<div><b>${S.streak}</b>day streak</div><div><b>${d.moves} · ${fmtTime(d.time)}</b>today's best</div><div><b>${S.best}</b>best score</div>`; }
+    const grid = G.shape.spec.startsWith('grid'), k = +G.shape.spec.split(':')[1];
+    let em = ''; G.pz.init.forEach((v, i) => { em += v ? '🪔' : '⚫'; if (grid && (i + 1) % k === 0) em += '\n'; }); if (!grid) em += '\n';
+    G.share = `🪔 Karthigai Deepam · ${m === 'daily' ? 'Daily ' + dayStr() : 'Practice L' + (S.plevel + 1)}\n${em}→ all lit in ${b0.moves} moves (min ${G.min}) ${'⭐'.repeat(stars)} · ${fmtTime(b0.time)}${b0.hints ? ' · ' + b0.hints + ' hint' + (b0.hints > 1 ? 's' : '') : ''}` +
+      (m === 'daily' ? `\nStreak ${S.streak}` : '');
+  }
+  if (kul) G.share += `\nKul: ${kul}`; G.share += '\n' + LINK;
+  const newT = Object.keys(THEMES).filter(k => THEMES[k].need() && !prevThemes.includes(k));
+  html = `<span class="badge">${kul ? 'Kul ' + kul : ''}</span>` + (newT.length ? `<p style="color:var(--gold)">New courtyard theme unlocked: ${newT.map(k => THEMES[k].name).join(', ')}</p>` : '');
+  $('#rTitle').textContent = title; $('#rSub').innerHTML = sub; $('#rStats').innerHTML = stats; $('#rExtra').innerHTML = html;
+  $('#rStars').innerHTML = m === '2p' ? '' : [0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}">★</i>`).join('');
+  $('#rFact').innerHTML = '<b>Did you know?</b> ' + FACTS[Math.random() * FACTS.length | 0];
+  $('#hud').classList.remove('on'); show('sResults');
+}
+function share() {
+  const txt = G && G.share; if (!txt) return;
+  const fallback = () => { try { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Result copied. Share the light.'); } catch (e) { toast('Could not copy'); } };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(() => toast('Result copied. Share the light.'), fallback); else fallback();
+}
+
+/* ---------- Input ---------- */
+function boardAt(x, y) { if (!G) return null; return G.boards.find(b => b.rect && x >= b.rect.x - 30 && x <= b.rect.x + b.rect.s + 30 && y >= b.rect.y - 30 && y <= b.rect.y + b.rect.s + 30); }
+cv.addEventListener('pointerdown', e => {
+  initAudio(); if (!G || screen) return; const b = boardAt(e.clientX, e.clientY); if (!b) return;
+  const R = lampR(b); let bi = -1, bd = R * 1.6;
+  G.shape.nodes.forEach((n, i) => { const p = P(b, i), d = Math.hypot(p.x + R * .2 - e.clientX, p.y - e.clientY); if (d < bd) { bd = d; bi = i; } });
+  if (bi >= 0) { G.kb = false; b.cursor = bi; tap(b, bi); }
+});
+function moveCursor(b, dx, dy) {
+  const c = G.shape.nodes[b.cursor]; let bi = -1, bc = 1e9;
+  G.shape.nodes.forEach((n, i) => { if (i === b.cursor) return; const vx = n.x - c.x, vy = n.y - c.y, al = vx * dx + vy * dy; if (al <= .01) return;
+    const cost = al + 2.2 * Math.abs(vx * dy - vy * dx); if (cost < bc) { bc = cost; bi = i; } });
+  if (bi >= 0) { b.cursor = bi; tone(660, .15, .02); }
+}
+const DIRS = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0], arrowup: [0, -1], arrowleft: [-1, 0], arrowdown: [0, 1], arrowright: [1, 0] };
+addEventListener('keydown', e => {
+  initAudio(); const k = e.key.toLowerCase();
+  if (screen === 'sTitle' && (k === 'enter' || k === ' ')) { e.preventDefault(); afterTitle(); return; }
+  if (!G || screen || G.mode === 'ambient' || G.won) return;
+  const two = G.mode === '2p';
+  if (DIRS[k]) { e.preventDefault(); G.kb = true; const b = two ? G.boards[k.startsWith('arrow') ? 1 : 0] : G.boards[0]; moveCursor(b, ...DIRS[k]); return; }
+  if (k === ' ' || k === 'enter' || k === 'f') { e.preventDefault(); G.kb = true;
+    const b = two ? G.boards[k === 'enter' ? 1 : 0] : G.boards[0]; if (b.cursor >= 0) tap(b, b.cursor); return; }
+  if (k === 'h') useHint(); if (k === 'r') restartPuzzle(); if (k === 'escape') goModes();
+});
+
+/* ---------- Wire up buttons ---------- */
+function syncToggles() { $('#tSound').classList.toggle('off', !S.sound); $('#tMotion').classList.toggle('off', !S.reduced); document.body.classList.toggle('rm', S.reduced);
+  if (AU.master) AU.master.gain.setTargetAtTime(S.sound ? 1 : 0, AU.ctx.currentTime, .1); }
+$('#tSound').onclick = () => { initAudio(); S.sound = !S.sound; save(); syncToggles(); toast(S.sound ? 'Sound on' : 'Sound off'); };
+$('#tMotion').onclick = () => { S.reduced = !S.reduced; save(); syncToggles(); toast(S.reduced ? 'Reduced motion on' : 'Full motion'); };
+$('#bBegin').onclick = () => { initAudio(); tone(440, 1.2, .05); afterTitle(); };
+$('#mDaily').onclick = () => play('daily');
+$('#mPractice').onclick = e => { if (e.target.closest('.lvl')) return; play('practice'); };
+$('#mPractice').onkeydown = e => { if (e.key === 'Enter') play('practice'); };
+$('#lvPrev').onclick = () => { S.plevel = Math.max(0, S.plevel - 1); save(); goModes(); };
+$('#lvNext').onclick = () => { S.plevel = Math.min(S.pmax, S.plevel + 1); save(); goModes(); };
+$('#m2p').onclick = () => play('2p');
+$('#bKul').onclick = () => { buildKul(); show('sKul'); };
+$('#bTut').onclick = startTut;
+$('#tutSkip').onclick = () => { S.tut = true; save(); $('#tut').classList.remove('on'); goModes(); };
+$('#hHint').onclick = useHint; $('#hReset').onclick = restartPuzzle; $('#hMenu').onclick = goModes;
+$('#rNext').onclick = () => { S.plevel = Math.min(S.pmax, S.plevel + 1); save(); play('practice'); };
+$('#rRetry').onclick = () => { const m = G.mode; show(null); if (m === '2p') startGame('2p'); else startGame(m, { reuse: G.pz }); };
+$('#rShare').onclick = share; $('#rMenu').onclick = goModes;
+addEventListener('resize', resize);
+
+/* ---------- Boot ---------- */
+buildGlow(); resize(); startGame('ambient'); syncToggles(); show('sTitle'); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

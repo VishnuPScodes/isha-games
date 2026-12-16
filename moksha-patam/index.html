@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#f6b98f">
+<title>Moksha Patam</title>
+<style>
+/* ---------- Theme variables (switched via body[data-theme]) ---------- */
+:root{--bg1:#fde2c4;--bg2:#f6b98f;--bg3:#c98a7a;--ink:#5a3a22;--soft:#8a6a50;--card:rgba(255,248,236,.82);--accent:#c8742c;--accent2:#5f8f4e;--plum:#8a4a6a}
+body[data-theme=dusk]{--bg1:#f3b38a;--bg2:#b56f8a;--bg3:#4b3f6b;--ink:#4a2c3a;--soft:#7a5a6a;--card:rgba(255,240,236,.84);--accent:#b8567a}
+body[data-theme=night]{--bg1:#3a3762;--bg2:#1d2140;--bg3:#0f1328;--ink:#f3e3c0;--soft:#c8b8a0;--card:rgba(40,38,72,.86);--accent:#e8b04a;--accent2:#8cc07a;--plum:#d48cb0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:linear-gradient(170deg,var(--bg1),var(--bg2) 55%,var(--bg3));transition:background 1s;user-select:none}
+h1,h2,h3,.serif{font-family:Georgia,"Times New Roman",serif;font-weight:normal}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:0}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:18px;z-index:1;text-align:center;overflow:auto}
+.screen.on{display:flex;animation:fade .6s ease}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.card{background:var(--card);border-radius:22px;padding:22px;box-shadow:0 10px 40px rgba(60,30,10,.18);max-width:520px;width:100%;backdrop-filter:blur(6px)}
+button{font:inherit;color:inherit;border:none;cursor:pointer;border-radius:999px;padding:11px 20px;background:var(--card);box-shadow:0 3px 12px rgba(60,30,10,.15);transition:transform .15s,box-shadow .2s,opacity .2s}
+button:hover{transform:translateY(-2px)}button:active{transform:scale(.97)}
+button:disabled{opacity:.35;pointer-events:none}
+.primary{background:var(--accent);color:#fff8ec;font-size:1.1rem;padding:13px 30px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.small{font-size:.85rem;color:var(--soft)}
+.title-lotus{font-size:64px;filter:drop-shadow(0 4px 12px rgba(200,100,60,.35));animation:float 5s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+h1{font-size:clamp(2.2rem,8vw,3.4rem);letter-spacing:.04em}
+.sub{margin:8px 0 22px;color:var(--soft);max-width:420px;line-height:1.5}
+.kuls{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:14px}
+.kul{border-radius:18px;padding:16px 8px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.kul b{font-size:2.2rem}.kul.sel{outline:3px solid var(--accent)}
+.modes{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.mode{border-radius:18px;text-align:left;padding:14px 18px;display:flex;gap:14px;align-items:center}
+.mode b{font-size:1.8rem}.mode span{display:block;font-size:.85rem;color:var(--soft)}
+.toggles{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.toggles button{font-size:.85rem;padding:8px 14px}
+.seat{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.18)}
+.seg button{padding:7px 14px;font-size:.9rem}.seg button.sel{background:var(--accent);color:#fff8ec}
+/* ---------- Game layout ---------- */
+#game{padding:8px;justify-content:flex-start;gap:8px}
+#hud{display:flex;align-items:center;gap:6px;width:100%;max-width:980px}
+#chips{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none}
+.chip{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--card);font-size:.82rem;white-space:nowrap;opacity:.7;transition:all .3s}
+.chip.cur{opacity:1;box-shadow:0 0 0 2px var(--accent);transform:scale(1.04)}
+.chip i{font-style:normal;font-size:1.1rem}
+.icon{padding:7px 11px;font-size:1rem}
+#stage{display:flex;gap:12px;align-items:center;justify-content:center;width:100%;flex:1;min-height:0}
+#stage.wide{flex-direction:row}#stage.tall{flex-direction:column}
+#board{border-radius:16px;box-shadow:0 12px 40px rgba(60,30,10,.25);touch-action:manipulation}
+#panel{display:flex;flex-direction:column;gap:8px;width:100%;max-width:520px}
+#stage.wide #panel{width:300px}
+#msg{font-size:.95rem;min-height:1.3em}
+#dice{display:flex;gap:8px}
+.die{flex:1;border-radius:16px;padding:9px 4px;display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.die b{font-family:Georgia,serif;font-weight:normal;font-size:1rem;letter-spacing:.05em}
+.die span{font-size:1.15rem}.die small{font-size:.68rem;color:var(--soft)}
+.die.s{box-shadow:inset 0 0 0 2px #e8e0c8,0 3px 12px rgba(60,30,10,.15)}.die.r{box-shadow:inset 0 0 0 2px #e89a5a,0 3px 12px rgba(60,30,10,.15)}.die.t{box-shadow:inset 0 0 0 2px #7a6a8a,0 3px 12px rgba(60,30,10,.15)}
+#reflect{background:var(--card);border-radius:16px;padding:10px 14px;font-size:.9rem;line-height:1.4;min-height:62px;transition:opacity .4s}
+#reflect h3{font-size:1rem;margin-bottom:2px}
+#prompt{display:none;gap:8px}#prompt.on{display:flex}#prompt button{flex:1;font-size:.9rem;padding:10px}
+#rollv{font-family:Georgia,serif;font-size:1.6rem;min-width:44px;height:44px;border-radius:50%;background:var(--card);display:inline-flex;align-items:center;justify-content:center;box-shadow:0 3px 12px rgba(60,30,10,.15)}
+#tbar{display:flex;align-items:center;gap:10px}
+#tut{position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:3;max-width:min(92vw,520px);background:var(--accent);color:#fff8ec;padding:10px 16px;border-radius:16px;font-size:.95rem;line-height:1.4;box-shadow:0 8px 30px rgba(60,30,10,.3);display:none}
+#tut.on{display:block;animation:fade .5s}
+.pulse{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(255,220,160,.6)}}
+/* ---------- Results ---------- */
+.big{font-size:2rem;margin:6px 0}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.3);margin:6px 0}
+.path{font-size:1.3rem;letter-spacing:2px;margin:8px 0;word-break:break-all}
+.fact{margin-top:12px;padding:12px;border-radius:14px;background:rgba(255,255,255,.22);font-size:.9rem;line-height:1.45;text-align:left}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--ink);color:var(--bg1);padding:10px 18px;border-radius:999px;z-index:9;transition:transform .4s}
+#toast.on{transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){.screen.on,.title-lotus,.pulse{animation:none}}
+body.rm .screen.on,body.rm .title-lotus,body.rm .pulse{animation:none}
+</style>
+</head>
+<body data-theme="dawn">
+<canvas id="fx"></canvas>
+
+<!-- Title -->
+<section id="s-title" class="screen">
+  <div class="title-lotus">🪷</div>
+  <h1>Moksha Patam</h1>
+  <p class="sub">The ancient game of virtues and vices. Choose your die with care — climb by goodness, glide past the serpents of the mind, and reach the lotus of liberation.</p>
+  <button class="primary" id="btnBegin">Begin</button>
+  <div class="row"><button id="btnHow">How to play</button><button id="btnKul">Kul: <span id="kulName">—</span></button></div>
+  <div class="toggles" id="toggles1"></div>
+  <p class="small" style="margin-top:14px" id="titleStats"></p>
+</section>
+
+<!-- Kul selector -->
+<section id="s-kul" class="screen"><div class="card">
+  <h2>Choose your Kul</h2><p class="small">Your clan travels with you on every journey.</p>
+  <div class="kuls" id="kulGrid"></div>
+</div></section>
+
+<!-- Mode select -->
+<section id="s-modes" class="screen"><div class="card">
+  <h2>Choose your path</h2>
+  <div class="modes">
+    <button class="mode" id="mDaily"><b>🌅</b><div>Daily Challenge<span id="dailyInfo">Same board for everyone today, with a companion.</span></div></button>
+    <button class="mode" id="mPractice"><b>🧘</b><div>Practice<span>A fresh board each time, against gentle AI seekers.</span></div></button>
+    <button class="mode" id="mPvp"><b>👥</b><div>2–4 Players<span>Pass &amp; play on one device. Kul team mode with four.</span></div></button>
+  </div>
+  <div class="toggles" id="toggles2"></div>
+  <div class="row"><button id="btnBack1">← Back</button></div>
+</div></section>
+
+<!-- Setup (practice / pass & play) -->
+<section id="s-setup" class="screen"><div class="card">
+  <h2 id="setupTitle">Setup</h2>
+  <div class="row seg" id="seatCount"></div>
+  <div id="seats" style="margin-top:10px"></div>
+  <div class="toggles"><button id="tExact"></button><button id="tTeam"></button></div>
+  <div class="row"><button id="btnBack2">← Back</button><button class="primary" id="btnStart">Start</button></div>
+</div></section>
+
+<!-- Game -->
+<section id="s-game" class="screen">
+  <div id="hud"><div id="chips"></div><button class="icon" id="gSound">🔊</button><button class="icon" id="gHome">⌂</button></div>
+  <div id="stage">
+    <canvas id="board"></canvas>
+    <div id="panel">
+      <div id="tbar"><span id="rollv">·</span><div id="msg"></div></div>
+      <div id="dice">
+        <button class="die s" data-d="0"><b>SATTVIC</b><span>2 · 3</span><small>steady · key 1</small></button>
+        <button class="die r" data-d="1"><b>RAJASIC</b><span>1 – 6</span><small>restless · key 2</small></button>
+        <button class="die t" data-d="2"><b>TAMASIC</b><span>0 · 8</span><small>all or nothing · key 3</small></button>
+      </div>
+      <div id="prompt"><button id="pDodge">Spend 🪷 to dodge (Y)</button><button id="pAccept">Accept the lesson (N)</button></div>
+      <div id="reflect"><h3 class="serif">Reflection</h3><span class="small">Ladders are virtues, serpents are vices. A virtue grants a Karma token 🪷 that can carry you past one serpent.</span></div>
+    </div>
+  </div>
+  <div id="tut"></div>
+</section>
+
+<!-- Results -->
+<section id="s-results" class="screen"><div class="card">
+  <div class="title-lotus" style="font-size:48px" id="rIcon">🪷</div>
+  <h2 class="big" id="rTitle"></h2>
+  <div class="badge" id="rBadge"></div>
+  <p id="rStats"></p>
+  <div class="path" id="rPath"></div>
+  <p class="small" id="rBest"></p>
+  <p class="small" id="rUnlock" style="color:var(--accent)"></p>
+  <div class="fact"><b>Did you know?</b> <span id="rFact"></span></div>
+  <div class="row"><button class="primary" id="btnShare">Share result</button></div>
+  <div class="row"><button id="btnAgain">Play again</button><button id="btnMenu">Menu</button></div>
+</div></section>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Moksha Patam — a skill-based take on the ancient Indian game of
+   virtues and vices. Single file, canvas + Web Audio, no assets.
+   ===================================================================== */
+const SLUG = 'moksha-patam', LINK = 'https://isha-games.vercel.app/moksha-patam/';
+const $ = id => document.getElementById(id);
+
+/* ---------- Persistent storage (wrapped in try/catch) ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(SLUG + ':' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(SLUG + ':' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+};
+let prm = false; try { prm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+const S = {
+  kul: store.get('kul', null), sound: store.get('sound', true), reduced: store.get('reduced', prm),
+  theme: store.get('theme', 'dawn'), exact: store.get('exact', true), games: store.get('games', 0),
+  mokshas: store.get('mokshas', 0), streak: store.get('streak', 0), lastDaily: store.get('lastDaily', null),
+  bestDaily: store.get('bestDaily', null), bestPractice: store.get('bestPractice', null), tutDone: store.get('tutDone', false)
+};
+const save = k => store.set(k, S[k]);
+
+/* ---------- Static content ---------- */
+const KULS = {
+  Nandi:  { e: '🐂', c: '#f6ecd4', d: '#8a6d3b' },
+  Garuda: { e: '🦅', c: '#f2b441', d: '#8a5a10' },
+  Naga:   { e: '🐍', c: '#5fbfae', d: '#1f5f57' },
+  Gaja:   { e: '🐘', c: '#a4acd2', d: '#46507a' }
+};
+const THEMES = {
+  dawn:  { name: 'Dawn', need: 0, sq: ['#f8e8c8', '#f0d4a6'], ink: '#6a4428', edge: '#c49a68', glow: 'rgba(255,220,150,' },
+  dusk:  { name: 'Dusk', need: 3, sq: ['#f4dcc6', '#e6c0ae'], ink: '#5a3040', edge: '#b07a8e', glow: 'rgba(255,190,170,' },
+  night: { name: 'Temple Night', need: 7, sq: ['#3e3a66', '#34305a'], ink: '#f0dfb8', edge: '#8a7cbc', glow: 'rgba(240,200,120,' }
+};
+const DICE = [
+  { name: 'Sattvic', faces: [2, 3], col: '#f3ecd6' },
+  { name: 'Rajasic', faces: [1, 2, 3, 4, 5, 6], col: '#f0a060' },
+  { name: 'Tamasic', faces: [0, 8], col: '#7d6c90' }
+];
+// Original one-line reflections (not attributed to anyone).
+const VIRTUES = [
+  ['Generosity', 'What you give away with an open hand makes room for more to arrive.'],
+  ['Patience', 'The river does not hurry, yet it reaches the sea.'],
+  ['Truthfulness', 'A true word is light to carry; a false one grows heavier with every step.'],
+  ['Compassion', 'Seeing another’s pain as your own softens the walls between you.'],
+  ['Discipline', 'Small steady steps, taken daily, quietly become a mountain path.'],
+  ['Gratitude', 'Counting what you have turns an ordinary moment into a blessing.'],
+  ['Humility', 'The bough heavy with fruit bends lowest.'],
+  ['Contentment', 'Wanting less is a wealth no one can take from you.'],
+  ['Kindness', 'A gentle act costs little and travels far.'],
+  ['Devotion', 'Giving yourself fully to what you do turns work into offering.']
+];
+const VICES = [
+  ['Anger', 'Anger burns the hand that holds it long before it reaches anyone else.'],
+  ['Greed', 'A cup that is always being filled never gets to be drunk.'],
+  ['Pride', 'Standing on tiptoe to look taller, one easily loses balance.'],
+  ['Envy', 'Measuring your path by another’s steps, you forget to walk your own.'],
+  ['Laziness', 'Tomorrow is a soft pillow that never lets the day begin.'],
+  ['Deceit', 'A hidden thing asks to be guarded forever.'],
+  ['Attachment', 'Clutching tightly, the hand can receive nothing new.'],
+  ['Delusion', 'Mistaking the rope for a snake, we run from shadows.'],
+  ['Restlessness', 'A mind always leaving the present never quite arrives anywhere.'],
+  ['Resentment', 'Replaying an old hurt keeps the wound open.']
+];
+const FACTS = [
+  'Moksha Patam is an old Indian board game used to reflect on karma: good actions raise you, harmful ones pull you down. It was later carried to England and simplified into Snakes and Ladders.',
+  'In Sanskrit, "moksha" means liberation or release — in Indian philosophy, freedom from the cycle of birth and death (samsara).',
+  'Sattva, rajas and tamas are the three gunas of Samkhya and Yoga philosophy: roughly clarity and balance, activity and passion, and inertia and dullness.',
+  'The word "karma" comes from the Sanskrit root kṛ, meaning "to do" or "to act" — it refers to action and its consequences.',
+  'Many traditional boards had more snakes than ladders, a reminder that the path of virtue asks for steady effort.',
+  'Versions of this game were also played in Jain and other traditions in India, each with its own squares for virtues and vices.',
+  'In yogic thought, the aim is not to fight tamas or rajas but to cultivate sattva — a clear, balanced state from which steadiness grows.'
+];
+const AI_NAMES = ['Seeker', 'Sadhaka', 'Yatri'];
+
+/* ---------- Seeded randomness ---------- */
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const pad = n => String(n).padStart(2, '0');
+const dayStr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => dayStr(new Date());
+const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dayStr(d); };
+const dateSeed = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+function shuffle(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* ---------- Board geometry & generation ---------- */
+const rowOf = n => Math.floor((n - 1) / 10);
+// Centre of square n in cell units (0..10), boustrophedon from bottom-left.
+function cellXY(n) { const r = rowOf(n), i = (n - 1) % 10, c = r % 2 ? 9 - i : i; return { x: c + .5, y: 9 - r + .5 }; }
+
+function buildBoard(ladders, snakes, seed) {
+  const map = {};
+  ladders.forEach(l => map[l.from] = Object.assign({ type: 'ladder' }, l));
+  snakes.forEach(s => map[s.from] = Object.assign({ type: 'snake' }, s));
+  return { ladders, snakes, map, seed };
+}
+// Seeded board: 8 virtue ladders and 8 vice serpents, no shared squares.
+function genBoard(seed) {
+  const r = mulberry32(seed), used = new Set([1, 100]), L = [], Sn = [];
+  const vs = shuffle(VIRTUES.slice(), r), xs = shuffle(VICES.slice(), r);
+  for (let t = 0; L.length < 8 && t < 800; t++) {
+    const a = 2 + Math.floor(r() * 78), b = a + 10 + Math.floor(r() * 30);
+    if (b > 98 || used.has(a) || used.has(b) || rowOf(a) === rowOf(b)) continue;
+    used.add(a); used.add(b); L.push({ from: a, to: b, name: vs[L.length][0], line: vs[L.length][1] });
+  }
+  for (let t = 0; Sn.length < 8 && t < 800; t++) {
+    const h = 20 + Math.floor(r() * 79), tl = h - 10 - Math.floor(r() * 34);
+    if (h > 99 || tl < 2 || used.has(h) || used.has(tl) || rowOf(h) === rowOf(tl)) continue;
+    used.add(h); used.add(tl); Sn.push({ from: h, to: tl, name: xs[Sn.length][0], line: xs[Sn.length][1] });
+  }
+  return buildBoard(L, Sn, seed);
+}
+// Sinuous serpent path (cell units), head first.
+function snakePts(s) {
+  const a = cellXY(s.from), b = cellXY(s.to), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+  const nx = -dy / len, ny = dx / len, waves = Math.max(2, Math.round(len / 1.4)), pts = [];
+  for (let i = 0; i <= 48; i++) {
+    const t = i / 48, off = Math.sin(t * Math.PI * waves) * .3 * (.35 + .65 * Math.sin(t * Math.PI));
+    pts.push({ x: a.x + dx * t + nx * off, y: a.y + dy * t + ny * off, t });
+  }
+  return pts;
+}
+
+/* ---------- Audio (Web Audio only; starts on first gesture) ---------- */
+let AC = null, master = null;
+function initAudio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = S.sound ? .7 : 0; master.connect(AC.destination);
+    // Soft tanpura-like drone: Sa, Pa, upper Sa with a slow breathing swell.
+    const dg = AC.createGain(); dg.gain.value = .03; dg.connect(master);
+    [[110, 1], [164.8, .6], [220.4, .35]].forEach(([f, v]) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(dg); o.start(); });
+    const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = .08; lg.gain.value = .012; lfo.connect(lg); lg.connect(dg.gain); lfo.start();
+  } catch (e) { AC = null; }
+}
+function tone(f, dur, vol, type, when, glideTo) {
+  if (!AC || !S.sound) return;
+  const t = AC.currentTime + (when || 0), o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .05);
+}
+const bell = (f, w) => { tone(f, 1.8, .14, 'sine', w); tone(f * 2.76, 1, .04, 'sine', w); tone(f * 5.4, .5, .015, 'sine', w); };
+const SFX = {
+  click: () => tone(660, .12, .05, 'triangle'),
+  step: () => tone(480 + Math.random() * 60, .12, .05, 'triangle'),
+  roll: () => { for (let i = 0; i < 5; i++) tone(700 + i * 90, .08, .03, 'sine', i * .07); },
+  ladder: () => [0, 2, 4, 7, 9].forEach((s, i) => tone(440 * Math.pow(2, s / 12), .7, .08, 'sine', i * .11)),
+  snake: () => tone(392, 1.1, .07, 'sine', 0, 160),
+  karma: () => bell(880),
+  dodge: () => { bell(660); bell(990, .15); },
+  moksha: () => [0, 4, 7, 12, 16].forEach((s, i) => bell(330 * Math.pow(2, s / 12), i * .18))
+};
+function setSound(on) { S.sound = on; save('sound'); if (master) master.gain.value = on ? .7 : 0; refreshToggles(); }
+addEventListener('pointerdown', initAudio); addEventListener('keydown', initAudio);
+
+/* ---------- Tweens (RAF-driven promises) ---------- */
+const tweens = [];
+const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+function tween(ms, fn) { return new Promise(res => { if (S.reduced) ms = Math.min(ms, 40); tweens.push({ t0: performance.now(), ms, fn, res }); }); }
+const wait = ms => new Promise(res => setTimeout(res, S.reduced ? Math.min(ms, 300) : ms));
+
+/* ---------- Screens & UI helpers ---------- */
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 's-' + id)); $('tut').classList.remove('on'); if (id === 'game') resize(); }
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 1800); }
+function unlockedThemes() { return Object.keys(THEMES).filter(k => S.games >= THEMES[k].need); }
+function applyTheme() {
+  if (!unlockedThemes().includes(S.theme)) S.theme = 'dawn';
+  document.body.dataset.theme = S.theme; document.body.classList.toggle('rm', S.reduced);
+  boardDirty = true;
+}
+// Sound / motion / theme toggles appear on title and mode screens.
+function refreshToggles() {
+  ['toggles1', 'toggles2'].forEach(id => {
+    const el = $(id); el.innerHTML = '';
+    const mk = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = () => { SFX.click(); fn(); }; el.appendChild(b); };
+    mk(S.sound ? '🔊 Sound on' : '🔇 Sound off', () => setSound(!S.sound));
+    mk(S.reduced ? '🐢 Reduced motion' : '🌸 Full motion', () => { S.reduced = !S.reduced; save('reduced'); applyTheme(); refreshToggles(); });
+    const un = unlockedThemes(), next = Object.keys(THEMES).find(k => !un.includes(k));
+    mk('🎨 ' + THEMES[S.theme].name + (next ? ' · ' + THEMES[next].name + ' at ' + THEMES[next].need + ' journeys' : ''), () => {
+      S.theme = un[(un.indexOf(S.theme) + 1) % un.length]; save('theme'); applyTheme(); refreshToggles();
+    });
+  });
+  $('gSound').textContent = S.sound ? '🔊' : '🔇';
+}
+function refreshTitle() {
+  $('kulName').textContent = S.kul ? KULS[S.kul].e + ' ' + S.kul : 'choose';
+  const bits = [];
+  if (S.streak) bits.push('🔥 Daily streak ' + S.streak);
+  if (S.bestDaily) bits.push('Best daily: ' + S.bestDaily + ' turns');
+  bits.push('Journeys: ' + S.games + ' · Moksha: ' + S.mokshas);
+  $('titleStats').textContent = bits.join('  ·  ');
+  $('dailyInfo').textContent = (S.lastDaily === today() ? '✓ Played today. ' : '') + 'Same board for everyone today, with a companion.';
+}
+
+/* ---------- Kul selection ---------- */
+let afterKul = null;
+function buildKulGrid() {
+  const g = $('kulGrid'); g.innerHTML = '';
+  Object.keys(KULS).forEach(k => {
+    const b = document.createElement('button'); b.className = 'kul' + (S.kul === k ? ' sel' : '');
+    b.innerHTML = '<b>' + KULS[k].e + '</b><span class="serif">' + k + '</span>';
+    b.onclick = () => { SFX.karma(); S.kul = k; save('kul'); refreshTitle(); (afterKul || (() => show('title')))(); };
+    g.appendChild(b);
+  });
+}
+
+/* ---------- Game state ---------- */
+let G = null, RUN = 0;
+const busyDice = on => document.querySelectorAll('.die').forEach((b, i) => b.disabled = !on || (G && G.tut && G.tutAllow !== i));
+function setMsg(t) { $('msg').innerHTML = t; }
+function setReflect(title, body, color) { const r = $('reflect'); r.innerHTML = '<h3 class="serif" style="color:' + (color || 'inherit') + '">' + title + '</h3>' + body; }
+
+/* Create a game. cfg: {mode:'daily'|'practice'|'pvp'|'tut', seats:[{ai}], team, exact} */
+function newGame(cfg) {
+  RUN++;
+  const seed = cfg.mode === 'daily' ? dateSeed() : (Math.random() * 1e9) | 0;
+  const board = cfg.mode === 'tut'
+    ? buildBoard([{ from: 3, to: 22, name: 'Patience', line: VIRTUES[1][1] }, { from: 46, to: 74, name: 'Kindness', line: VIRTUES[8][1] }],
+                 [{ from: 30, to: 7, name: 'Anger', line: VICES[0][1] }, { from: 88, to: 53, name: 'Greed', line: VICES[1][1] }], 1)
+    : genBoard(seed);
+  const kulOrder = [S.kul].concat(Object.keys(KULS).filter(k => k !== S.kul));
+  let aiI = 0;
+  const players = cfg.seats.map((s, i) => ({
+    name: s.ai ? AI_NAMES[aiI++ % 3] : (cfg.mode === 'pvp' ? 'P' + (i + 1) : 'You'),
+    kul: kulOrder[i % 4], ai: !!s.ai, pos: 1, vx: .5, vy: 9.5, hop: 0, karma: 0, turns: 0,
+    path: [], ladders: 0, snakes: 0, dodges: 0, done: false, rank: 0, team: i % 2
+  }));
+  G = { cfg, mode: cfg.mode, board, players, cur: 0, exact: cfg.exact, team: !!cfg.team, finished: 0,
+        rng: mulberry32(seed ^ 0x9e3779b9), aiRng: mulberry32(seed + 7), tut: cfg.mode === 'tut', tutStep: 0, tutAllow: -1, totalTurns: 0 };
+  boardDirty = true; $('prompt').classList.remove('on');
+  setReflect('Reflection', '<span class="small">Ladders are virtues, serpents are vices. A virtue grants a Karma token 🪷 that can carry you past one serpent.</span>');
+  $('rollv').textContent = '·';
+  show('game');
+  if (G.tut) tutorial(0);
+  startTurn();
+}
+const teamSum = t => G.players.filter(p => p.team === t).reduce((s, p) => s + p.pos, 0);
+const TEAM_GOAL = 150;
+
+function renderChips() {
+  const c = $('chips'); c.innerHTML = '';
+  G.players.forEach((p, i) => {
+    const d = document.createElement('div'); d.className = 'chip' + (i === G.cur ? ' cur' : '');
+    d.innerHTML = '<i>' + KULS[p.kul].e + '</i><b>' + p.name + '</b> ' + p.pos + (p.karma ? ' · 🪷' + p.karma : '') + (p.done ? ' ✓' : '');
+    c.appendChild(d);
+  });
+  if (G.team) [0, 1].forEach(t => {
+    const d = document.createElement('div'); d.className = 'chip';
+    d.innerHTML = '<b>Team ' + G.players.filter(p => p.team === t).map(p => KULS[p.kul].e).join('') + '</b> ' + teamSum(t) + '/' + TEAM_GOAL;
+    c.appendChild(d);
+  });
+}
+
+async function startTurn() {
+  const run = RUN, p = G.players[G.cur];
+  renderChips();
+  if (p.done) return nextTurn();
+  if (p.ai) {
+    busyDice(false); setMsg('<b>' + p.name + '</b> ' + KULS[p.kul].e + ' is choosing a die…');
+    await wait(700); if (run !== RUN) return;
+    chooseDie(aiPick(p), true);
+  } else {
+    G.busy = false; busyDice(true);
+    setMsg((G.players.filter(q => !q.ai).length > 1 ? '<b>' + p.name + '</b> ' + KULS[p.kul].e + ', choose' : 'Choose') + ' your die');
+  }
+}
+
+function rollDie(k) {
+  if (G.tut && G.tutRoll != null) { const v = G.tutRoll; G.tutRoll = null; return v; }
+  const f = DICE[k].faces; return f[Math.floor(G.rng() * f.length)];
+}
+
+async function chooseDie(k, fromAI) {
+  if (!G || (G.busy && !fromAI)) return;
+  const p = G.players[G.cur]; if (p.ai && !fromAI) return;
+  if (G.tut && G.tutAllow !== k) return;
+  const run = RUN; G.busy = true; busyDice(false);
+  p.turns++; G.totalTurns++;
+  const v = rollDie(k);
+  // Roll flourish
+  SFX.roll(); setMsg('<b>' + p.name + '</b> casts the <b>' + DICE[k].name + '</b> die');
+  const faces = DICE[k].faces;
+  for (let i = 0; i < 6 && !S.reduced; i++) { $('rollv').textContent = faces[(i * 7 + 3) % faces.length]; await wait(70); }
+  $('rollv').textContent = v; $('rollv').style.background = DICE[k].col;
+  await wait(250); if (run !== RUN) return;
+  await movePlayer(p, v, run); if (run !== RUN) return;
+  if (G.tut) return tutAfterMove();
+  if (checkEnd()) return;
+  nextTurn();
+}
+
+function nextTurn() {
+  if (G.players.every(p => p.done)) return endGame();
+  do { G.cur = (G.cur + 1) % G.players.length; } while (G.players[G.cur].done);
+  startTurn();
+}
+
+async function hopTo(p, n) {
+  const a = { x: p.vx, y: p.vy }, b = cellXY(n);
+  SFX.step();
+  await tween(170, t => { p.vx = a.x + (b.x - a.x) * t; p.vy = a.y + (b.y - a.y) * t; p.hop = Math.sin(Math.PI * t); });
+  p.hop = 0; p.pos = n; renderChips();
+}
+
+async function movePlayer(p, roll, run) {
+  if (roll === 0) { setMsg('<b>' + p.name + '</b> rolls 0 — stillness. The piece rests.'); p.path.push('⚪'); await wait(600); return; }
+  let target = p.pos + roll;
+  if (target > 100) {
+    if (G.exact) { setMsg('<b>' + p.name + '</b> needs exactly ' + (100 - p.pos) + ' to reach Moksha. Resting.'); p.path.push('⚪'); await wait(800); return; }
+    target = 100;
+  }
+  for (let n = p.pos + 1; n <= target; n++) { await hopTo(p, n); if (run !== RUN) return; }
+  if (p.pos === 100) { p.done = true; p.rank = ++G.finished; p.path.push('🪷'); SFX.moksha(); burst(cellXY(100), 40); setMsg('<b>' + p.name + '</b> reaches the lotus of <b>Moksha</b>!'); await wait(900); return; }
+  const tile = G.board.map[p.pos];
+  if (!tile) { p.path.push('▫️'); return; }
+  if (tile.type === 'ladder') {
+    SFX.ladder(); p.ladders++; p.karma++; p.path.push('🪜');
+    setReflect('Virtue · ' + tile.name, tile.line + '<div class="small" style="margin-top:4px">' + p.name + ' climbs to ' + tile.to + ' and gains a Karma token 🪷</div>', 'var(--accent2)');
+    const a = cellXY(tile.from), b = cellXY(tile.to);
+    await tween(750, t => { const e = ease(t); p.vx = a.x + (b.x - a.x) * e; p.vy = a.y + (b.y - a.y) * e; p.hop = Math.sin(Math.PI * t) * .4; });
+    p.hop = 0; p.pos = tile.to; SFX.karma(); burst(b, 18); renderChips(); await wait(500);
+  } else {
+    let dodge = false;
+    if (p.karma > 0) dodge = p.ai ? (tile.from - tile.to >= 12 || G.aiRng() < .5) : await askDodge(tile);
+    if (run !== RUN) return;
+    if (dodge) {
+      p.karma--; p.dodges++; p.path.push('🛡️'); SFX.dodge(); burst(cellXY(p.pos), 14);
+      setReflect('Vice · ' + tile.name + ' — seen and released', tile.line + '<div class="small" style="margin-top:4px">' + p.name + ' spends a Karma token and stays on ' + p.pos + '.</div>', 'var(--plum)');
+      renderChips(); await wait(700);
+    } else {
+      SFX.snake(); p.snakes++; p.path.push('🌀');
+      setReflect('Vice · ' + tile.name, tile.line + '<div class="small" style="margin-top:4px">' + p.name + ' glides down to ' + tile.to + '. Every fall is a lesson.</div>', 'var(--plum)');
+      const pts = snakePts(tile);
+      await tween(1100, t => { const e = ease(t), i = Math.min(pts.length - 1, Math.floor(e * (pts.length - 1))); p.vx = pts[i].x; p.vy = pts[i].y; });
+      p.pos = tile.to; renderChips(); await wait(450);
+    }
+  }
+}
+
+// Human prompt: spend a Karma token to step past a serpent?
+let dodgeCb = null;
+function askDodge(tile) {
+  return new Promise(res => {
+    setMsg('<b>' + tile.name + '</b> rises before you. Spend a Karma token?');
+    $('prompt').classList.add('on');
+    if (G.tut) tutorial(2);
+    const done = v => { $('prompt').classList.remove('on'); dodgeCb = null; SFX.click(); res(v); };
+    dodgeCb = done;
+    $('pDodge').onclick = () => done(true); $('pAccept').onclick = () => done(false);
+    if (G.tut) $('pDodge').classList.add('pulse');
+  });
+}
+
+/* Simple AI: pick the die with best expected outcome (with a little noise). */
+function aiPick(p) {
+  const land = n => {
+    if (n > 100) { if (G.exact) return p.pos; n = 100; }
+    if (n === 100) return 135;
+    const t = G.board.map[n]; if (!t) return n;
+    if (t.type === 'ladder') return t.to + 4;
+    return p.karma > 0 ? n - 1 : t.to;
+  };
+  let best = 1, bv = -1e9;
+  DICE.forEach((d, i) => {
+    const v = d.faces.reduce((s, f) => s + land(p.pos + f), 0) / d.faces.length + G.aiRng() * 2;
+    if (v > bv) { bv = v; best = i; }
+  });
+  return best;
+}
+
+function checkEnd() {
+  if (G.team) { if (teamSum(0) >= TEAM_GOAL || teamSum(1) >= TEAM_GOAL) { endGame(); return true; } return false; }
+  if (G.mode === 'daily') { if (G.players[0].done || G.totalTurns > 400) { endGame(); return true; } return false; }
+  if (G.players.some(p => p.done) || G.totalTurns > 600) { endGame(); return true; }
+  return false;
+}
+
+/* ---------- Tutorial: learn by doing (~20s) ---------- */
+const TUT = [
+  'Each turn you choose one of three dice. <b>Sattvic</b> is steady: always 2 or 3. Tap <b>SATTVIC</b>.',
+  'A virtue lifted you and granted a <b>Karma token 🪷</b>. Now try <b>TAMASIC</b>: 0 or 8 — all or nothing.',
+  'A serpent of Anger! Spend your token to step past it.',
+  'Well done. <b>Rajasic</b> rolls anything from 1 to 6. Reach the lotus on <b>100</b> to attain Moksha. Tap here to begin.'
+];
+function tutorial(step) {
+  G.tutStep = step; const el = $('tut'); el.innerHTML = TUT[step]; el.classList.add('on');
+  document.querySelectorAll('.die').forEach(b => b.classList.remove('pulse'));
+  if (step === 0) { G.tutAllow = 0; G.tutRoll = 2; document.querySelector('.die.s').classList.add('pulse'); }
+  if (step === 1) { G.tutAllow = 2; G.tutRoll = 8; document.querySelector('.die.t').classList.add('pulse'); }
+  if (step === 2) G.tutAllow = -1;
+  if (step === 3) { G.tutAllow = -1; busyDice(false); el.onclick = finishTut; }
+  else el.onclick = null;
+}
+async function tutAfterMove() {
+  if (G.tutStep === 0) { tutorial(1); G.busy = false; busyDice(true); }
+  else { $('pDodge').classList.remove('pulse'); tutorial(3); }
+}
+function finishTut() { S.tutDone = true; save('tutDone'); $('tut').onclick = null; RUN++; G = null; show('modes'); }
+
+/* ---------- Results ---------- */
+let lastShare = '';
+function endGame() {
+  const run = RUN; busyDice(false);
+  const ps = G.players, me = ps[0], kul = KULS[S.kul];
+  let title, icon = '🪷', stats, win = false, winner;
+  if (G.team) {
+    const t = teamSum(0) >= teamSum(1) ? 0 : 1, mem = ps.filter(p => p.team === t);
+    winner = mem.map(p => p.name).join(' & ');
+    title = 'Team ' + mem.map(p => KULS[p.kul].e).join('') + ' attains Moksha';
+    stats = 'Team totals: ' + teamSum(0) + ' vs ' + teamSum(1) + ' · ' + G.totalTurns + ' turns in all';
+    win = me.team === t;
+  } else {
+    const sorted = ps.slice().sort((a, b) => (a.rank || 99) - (b.rank || 99) || b.pos - a.pos);
+    winner = sorted[0];
+    if (G.mode === 'daily') {
+      win = me.done; title = win ? 'Moksha in ' + me.turns + ' turns' : 'Breathe. Begin again.';
+      stats = (me.rank === 1 ? 'You arrived before ' : 'You arrived after ') + ps[1].name + '. Ladders ' + me.ladders + ' · Serpents ' + me.snakes + ' · Dodged ' + me.dodges;
+    } else if (G.mode === 'practice') {
+      win = winner === me; title = win ? 'Moksha attained' : 'Breathe. Begin again.'; icon = win ? '🪷' : '🌿';
+      stats = win ? 'In ' + me.turns + ' turns · Ladders ' + me.ladders + ' · Dodged ' + me.dodges : winner.name + ' reached the lotus first. You rest on ' + me.pos + '.';
+    } else {
+      win = true; title = winner.name + ' ' + KULS[winner.kul].e + ' attains Moksha';
+      stats = sorted.map((p, i) => (i + 1) + '. ' + KULS[p.kul].e + ' ' + p.name + ' (' + p.pos + ')').join('  ');
+    }
+  }
+  // Progress, streaks and bests
+  const prevUnlocked = unlockedThemes().length;
+  S.games++; save('games');
+  if (win) { S.mokshas++; save('mokshas'); }
+  let best = '';
+  if (G.mode === 'daily') {
+    if (S.lastDaily !== today()) { S.streak = S.lastDaily === yesterday() ? S.streak + 1 : 1; S.lastDaily = today(); save('streak'); save('lastDaily'); }
+    if (me.done && (!S.bestDaily || me.turns < S.bestDaily)) { S.bestDaily = me.turns; save('bestDaily'); best = 'New personal best! '; }
+    best += '🔥 Streak ' + S.streak + ' · Best daily ' + (S.bestDaily || '—') + ' turns';
+  } else if (G.mode === 'practice') {
+    if (win && (!S.bestPractice || me.turns < S.bestPractice)) { S.bestPractice = me.turns; save('bestPractice'); best = 'New personal best! '; }
+    best += 'Best practice: ' + (S.bestPractice || '—') + ' turns';
+  }
+  const un = unlockedThemes();
+  $('rUnlock').textContent = un.length > prevUnlocked ? '✨ New theme unlocked: ' + THEMES[un[un.length - 1]].name + ' (tap 🎨 in the menu)' : '';
+  $('rIcon').textContent = icon; $('rTitle').textContent = title;
+  $('rBadge').innerHTML = kul.e + ' ' + S.kul + ' Kul';
+  $('rStats').textContent = stats;
+  const path = me.path.filter(x => x !== '▫️' && x !== '⚪').join('') || '🌿';
+  $('rPath').textContent = path; $('rBest').textContent = best;
+  $('rFact').textContent = FACTS[Math.floor(Math.random() * FACTS.length)];
+  const modeName = G.mode === 'daily' ? 'Daily ' + today() : G.mode === 'practice' ? 'Practice' : (G.team ? 'Kul teams' : ps.length + '-player pass & play');
+  const line2 = G.mode === 'pvp' ? (G.team ? 'Winners: ' + winner : 'Winner: ' + winner.name + ' ' + KULS[winner.kul].e) : (win ? 'Moksha in ' + me.turns + ' turns' : 'Still on the path at ' + me.pos);
+  lastShare = 'Moksha Patam 🪷 ' + modeName + '\n' + kul.e + ' ' + S.kul + ' Kul · ' + line2 + '\n' + path + (G.mode === 'daily' ? '\n🔥 Streak ' + S.streak : '') + '\n' + LINK;
+  if (win) burst({ x: 5, y: 5 }, 50);
+  setTimeout(() => { if (run === RUN) { show('results'); refreshTitle(); refreshToggles(); } }, 900);
+}
+function share() {
+  const fallback = () => {
+    try { const ta = document.createElement('textarea'); ta.value = lastShare; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Copied to clipboard'); }
+    catch (e) { toast('Could not copy'); }
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(lastShare).then(() => toast('Copied to clipboard'), fallback); else fallback();
+}
+
+/* ---------- Setup screen ---------- */
+let setup = { mode: 'practice', seats: [{ ai: false }, { ai: true }], team: false };
+function openSetup(mode) {
+  setup = { mode, seats: mode === 'practice' ? [{ ai: false }, { ai: true }] : [{ ai: false }, { ai: false }], team: false };
+  $('setupTitle').textContent = mode === 'practice' ? 'Practice' : 'Pass & Play';
+  renderSetup(); show('setup');
+}
+function renderSetup() {
+  const sc = $('seatCount'); sc.innerHTML = '';
+  [2, 3, 4].forEach(n => {
+    const b = document.createElement('button'); b.textContent = n + (setup.mode === 'practice' ? ' seekers' : ' players');
+    if (setup.seats.length === n) b.className = 'sel';
+    b.onclick = () => { SFX.click(); while (setup.seats.length < n) setup.seats.push({ ai: setup.mode === 'practice' }); setup.seats.length = n; if (n < 4) setup.team = false; renderSetup(); };
+    sc.appendChild(b);
+  });
+  const se = $('seats'); se.innerHTML = '';
+  const order = [S.kul].concat(Object.keys(KULS).filter(k => k !== S.kul));
+  setup.seats.forEach((s, i) => {
+    const d = document.createElement('div'); d.className = 'seat';
+    d.innerHTML = '<span>' + KULS[order[i]].e + ' Seat ' + (i + 1) + '</span>';
+    const b = document.createElement('button'); b.textContent = s.ai ? '🤖 AI' : '🙂 Human'; b.style.padding = '6px 14px';
+    if (i === 0) b.disabled = true;
+    b.onclick = () => { SFX.click(); s.ai = !s.ai; renderSetup(); };
+    d.appendChild(b); se.appendChild(d);
+  });
+  $('tExact').textContent = (S.exact ? '☑' : '☐') + ' Exact roll to reach 100';
+  $('tTeam').textContent = (setup.team ? '☑' : '☐') + ' Kul teams (1&3 vs 2&4)';
+  $('tTeam').disabled = setup.seats.length !== 4;
+}
+
+/* ---------- Canvas rendering ---------- */
+const bc = $('board'), bx = bc.getContext('2d'), cache = document.createElement('canvas'), cx = cache.getContext('2d');
+let B = 300, DPR = 1, boardDirty = true;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  const W = innerWidth, H = innerHeight, wide = W > H * 1.15, st = $('stage');
+  st.className = wide ? 'wide' : 'tall';
+  const avail = wide ? Math.min(W - 340, H - 70) : Math.min(W - 16, H - 70 - 250);
+  B = Math.max(240, Math.floor(avail));
+  bc.style.width = bc.style.height = B + 'px'; bc.width = bc.height = cache.width = cache.height = Math.round(B * DPR);
+  fx.width = W * DPR; fx.height = H * DPR; fx.style.width = W + 'px'; fx.style.height = H + 'px';
+  boardDirty = true;
+}
+addEventListener('resize', resize);
+
+function pill(ctx, x, y, text, bg, fg, fs) {
+  ctx.font = '600 ' + fs + 'px system-ui,sans-serif'; const w = ctx.measureText(text).width + fs * .9, h = fs * 1.45;
+  ctx.fillStyle = bg; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2); else ctx.rect(x - w / 2, y - h / 2, w, h); ctx.fill();
+  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + fs * .05);
+}
+function drawLotus(ctx, x, y, r) {
+  for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2 + layer * Math.PI / 8, rr = r * (layer ? .62 : 1);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    const g = ctx.createLinearGradient(0, 0, 0, -rr); g.addColorStop(0, '#fff3e8'); g.addColorStop(1, layer ? '#f19ab4' : '#e9779c');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, -rr * .5, rr * .22, rr * .5, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  ctx.fillStyle = '#f6c84a'; ctx.beginPath(); ctx.arc(x, y, r * .18, 0, Math.PI * 2); ctx.fill();
+}
+// Paint the static board (squares, ladders, serpents, labels) into an offscreen cache.
+function paintBoard() {
+  const N = cache.width, cs = N / 10, th = THEMES[S.theme], r = mulberry32((G ? G.board.seed : 1) + 3);
+  cx.clearRect(0, 0, N, N);
+  for (let n = 1; n <= 100; n++) {
+    const { x, y } = cellXY(n), px = (x - .5) * cs, py = (y - .5) * cs;
+    cx.fillStyle = th.sq[(rowOf(n) + n) % 2]; cx.fillRect(px, py, cs + 1, cs + 1);
+    // hand-painted wash: a few translucent strokes
+    cx.globalAlpha = .08; cx.strokeStyle = th.edge; cx.lineWidth = cs * .12; cx.lineCap = 'round';
+    for (let k = 0; k < 2; k++) { cx.beginPath(); const yy = py + cs * (.25 + r() * .5); cx.moveTo(px + cs * .1, yy); cx.quadraticCurveTo(px + cs * .5, yy + (r() - .5) * cs * .3, px + cs * .9, yy + (r() - .5) * cs * .2); cx.stroke(); }
+    cx.globalAlpha = 1;
+    cx.strokeStyle = th.edge; cx.globalAlpha = .35; cx.lineWidth = Math.max(1, cs * .015); cx.strokeRect(px, py, cs, cs); cx.globalAlpha = 1;
+    cx.fillStyle = th.ink; cx.globalAlpha = .55; cx.font = (cs * .2) + 'px Georgia,serif'; cx.textAlign = 'left'; cx.textBaseline = 'top';
+    cx.fillText(n, px + cs * .07, py + cs * .06); cx.globalAlpha = 1;
+  }
+  const c100 = cellXY(100); drawLotus(cx, c100.x * cs, c100.y * cs + cs * .05, cs * .42);
+  const c1 = cellXY(1); cx.fillStyle = th.ink; cx.globalAlpha = .6; cx.font = 'italic ' + (cs * .18) + 'px Georgia,serif'; cx.textAlign = 'center'; cx.fillText('start', c1.x * cs, c1.y * cs + cs * .1); cx.globalAlpha = 1;
+  if (!G) return;
+  const labels = [];
+  // Ladders of virtue
+  G.board.ladders.forEach(l => {
+    const a = cellXY(l.from), b = cellXY(l.to), dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy), nx = -dy / len * .15, ny = dx / len * .15;
+    cx.lineCap = 'round';
+    for (const pass of [0, 1]) {
+      cx.strokeStyle = pass ? '#d9a54a' : 'rgba(80,50,20,.35)'; cx.lineWidth = cs * (pass ? .065 : .1);
+      [-1, 1].forEach(sd => { cx.beginPath(); cx.moveTo((a.x + nx * sd) * cs, (a.y + ny * sd) * cs); cx.lineTo((b.x + nx * sd) * cs, (b.y + ny * sd) * cs); cx.stroke(); });
+      const rungs = Math.floor(len / .32);
+      cx.lineWidth = cs * (pass ? .045 : .07);
+      for (let i = 1; i < rungs; i++) { const t = i / rungs; cx.beginPath(); cx.moveTo((a.x + dx * t - nx) * cs, (a.y + dy * t - ny) * cs); cx.lineTo((a.x + dx * t + nx) * cs, (a.y + dy * t + ny) * cs); cx.stroke(); }
+    }
+    labels.push([(a.x + dx * .5) * cs, (a.y + dy * .5) * cs, l.name, 'rgba(70,110,50,.88)']);
+  });
+  // Serpents of vice
+  const hues = ['#7a5a9a', '#5a7a6a', '#9a5a6a', '#6a6a9a', '#8a6a4a', '#5a6a8a', '#8a5a8a', '#6a8a5a'];
+  G.board.snakes.forEach((s, si) => {
+    const pts = snakePts(s), col = hues[si % hues.length];
+    cx.lineCap = 'round';
+    for (const pass of [0, 1, 2]) for (let i = 1; i < pts.length; i++) {
+      const w = cs * (.2 * (1 - pts[i].t) + .05);
+      cx.strokeStyle = pass === 0 ? 'rgba(40,20,30,.35)' : pass === 1 ? col : 'rgba(255,240,210,.35)';
+      cx.lineWidth = pass === 0 ? w + cs * .04 : pass === 1 ? w : w * .25;
+      if (pass === 2 && i % 4) continue;
+      cx.beginPath(); cx.moveTo(pts[i - 1].x * cs, pts[i - 1].y * cs); cx.lineTo(pts[i].x * cs, pts[i].y * cs); cx.stroke();
+    }
+    const h = pts[0], h2 = pts[2], ang = Math.atan2(h.y - h2.y, h.x - h2.x);
+    cx.save(); cx.translate(h.x * cs, h.y * cs); cx.rotate(ang);
+    cx.fillStyle = col; cx.beginPath(); cx.ellipse(0, 0, cs * .2, cs * .15, 0, 0, Math.PI * 2); cx.fill();
+    cx.fillStyle = '#fff8e8'; [-1, 1].forEach(sd => { cx.beginPath(); cx.arc(cs * .06, sd * cs * .07, cs * .035, 0, Math.PI * 2); cx.fill(); });
+    cx.fillStyle = '#2a1a20'; [-1, 1].forEach(sd => { cx.beginPath(); cx.arc(cs * .07, sd * cs * .07, cs * .018, 0, Math.PI * 2); cx.fill(); });
+    cx.restore();
+    labels.push([pts[10].x * cs, pts[10].y * cs, s.name, 'rgba(110,60,90,.88)']);
+  });
+  labels.forEach(l => pill(cx, l[0], l[1], l[2], l[3], '#fff8ec', Math.max(9, cs * .17)));
+}
+
+// Per-frame board draw: cached board + soft highlight + pieces.
+function drawBoard(now) {
+  if (boardDirty) { paintBoard(); boardDirty = false; }
+  const N = bc.width, cs = N / 10, th = THEMES[S.theme];
+  bx.clearRect(0, 0, N, N); bx.drawImage(cache, 0, 0);
+  if (!G) return;
+  const cur = G.players[G.cur];
+  if (cur && !G.busy) { const c = cellXY(cur.pos), a = .25 + .15 * Math.sin(now / 400); bx.fillStyle = th.glow + a + ')'; bx.fillRect((c.x - .5) * cs, (c.y - .5) * cs, cs, cs); }
+  // group players on same square so they sit side by side
+  const groups = {};
+  G.players.forEach((p, i) => { const k = Math.round(p.vx * 4) + ',' + Math.round(p.vy * 4); (groups[k] = groups[k] || []).push(i); });
+  G.players.forEach((p, i) => {
+    const k = Math.round(p.vx * 4) + ',' + Math.round(p.vy * 4), g = groups[k], idx = g.indexOf(i);
+    const off = g.length > 1 ? (idx - (g.length - 1) / 2) * .26 : 0, x = (p.vx + off) * cs, y = (p.vy + (g.length > 1 ? .08 : 0)) * cs, lift = p.hop * cs * .35, r = cs * (g.length > 1 ? .2 : .28), kul = KULS[p.kul];
+    bx.fillStyle = 'rgba(40,20,10,.25)'; bx.beginPath(); bx.ellipse(x, y + r * .8, r * .9, r * .35, 0, 0, Math.PI * 2); bx.fill();
+    if (i === G.cur) { bx.strokeStyle = th.glow + (.6 + .3 * Math.sin(now / 250)) + ')'; bx.lineWidth = cs * .05; bx.beginPath(); bx.arc(x, y - lift, r * 1.25, 0, Math.PI * 2); bx.stroke(); }
+    const grd = bx.createRadialGradient(x - r * .3, y - lift - r * .3, r * .1, x, y - lift, r);
+    grd.addColorStop(0, '#fffaf0'); grd.addColorStop(1, kul.c);
+    bx.fillStyle = grd; bx.beginPath(); bx.arc(x, y - lift, r, 0, Math.PI * 2); bx.fill();
+    bx.strokeStyle = kul.d; bx.lineWidth = cs * .03; bx.stroke();
+    bx.font = (r * 1.05) + 'px system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif'; bx.textAlign = 'center'; bx.textBaseline = 'middle';
+    bx.fillText(kul.e, x, y - lift + r * .06);
+  });
+}
+
+/* ---------- Ambient particles: drifting petals / light motes ---------- */
+const fx = $('fx'), fxc = fx.getContext('2d'), petals = [], sparks = [];
+for (let i = 0; i < 18; i++) petals.push({ x: Math.random(), y: Math.random(), s: .5 + Math.random(), v: .02 + Math.random() * .03, a: Math.random() * 6, w: Math.random() * 2 });
+// Burst of golden motes from a board cell (cell units).
+function burst(c, n) {
+  if (S.reduced) return;
+  const r = bc.getBoundingClientRect();
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, sp = 40 + Math.random() * 120; sparks.push({ x: r.left + c.x / 10 * r.width, y: r.top + c.y / 10 * r.height, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, life: 1 }); }
+}
+function drawFx(dt) {
+  const W = fx.width, H = fx.height; fxc.clearRect(0, 0, W, H);
+  if (S.reduced) return;
+  const night = S.theme === 'night';
+  petals.forEach(p => {
+    p.y += p.v * dt; p.x += Math.sin(p.a += dt * .8) * .0006 + .004 * dt; if (p.y > 1.05) { p.y = -.05; p.x = Math.random(); } if (p.x > 1.05) p.x = -.05;
+    fxc.save(); fxc.translate(p.x * W, p.y * H); fxc.rotate(p.a + p.w);
+    if (night) { fxc.fillStyle = 'rgba(255,220,150,.35)'; fxc.beginPath(); fxc.arc(0, 0, 2 * p.s * DPR, 0, 7); fxc.fill(); }
+    else { fxc.fillStyle = 'rgba(240,140,150,.28)'; fxc.beginPath(); fxc.ellipse(0, 0, 7 * p.s * DPR, 3.5 * p.s * DPR, 0, 0, 7); fxc.fill(); }
+    fxc.restore();
+  });
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 90 * dt; s.life -= dt * .9;
+    if (s.life <= 0) { sparks.splice(i, 1); continue; }
+    fxc.fillStyle = 'rgba(255,210,120,' + s.life + ')'; fxc.beginPath(); fxc.arc(s.x * DPR, s.y * DPR, 2.5 * DPR, 0, 7); fxc.fill();
+  }
+}
+
+/* ---------- Main loop ---------- */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  for (let i = tweens.length - 1; i >= 0; i--) { const tw = tweens[i], p = Math.min(1, (now - tw.t0) / tw.ms); tw.fn(p); if (p >= 1) { tweens.splice(i, 1); tw.res(); } }
+  if ($('s-game').classList.contains('on')) drawBoard(now);
+  drawFx(dt);
+  requestAnimationFrame(loop);
+}
+
+/* ---------- Wiring ---------- */
+function goPlay() {
+  if (!S.kul) { afterKul = goPlay; buildKulGrid(); return show('kul'); }
+  if (!S.tutDone) return startTutorial();
+  show('modes');
+}
+function startTutorial() { newGame({ mode: 'tut', seats: [{ ai: false }], exact: true }); }
+$('btnBegin').onclick = () => { SFX.click(); goPlay(); };
+$('btnHow').onclick = () => { SFX.click(); if (!S.kul) { afterKul = startTutorial; buildKulGrid(); return show('kul'); } startTutorial(); };
+$('btnKul').onclick = () => { SFX.click(); afterKul = null; buildKulGrid(); show('kul'); };
+$('btnBack1').onclick = () => { SFX.click(); refreshTitle(); show('title'); };
+$('btnBack2').onclick = () => { SFX.click(); show('modes'); };
+$('mDaily').onclick = () => { SFX.click(); newGame({ mode: 'daily', seats: [{ ai: false }, { ai: true }], exact: true }); };
+$('mPractice').onclick = () => { SFX.click(); openSetup('practice'); };
+$('mPvp').onclick = () => { SFX.click(); openSetup('pvp'); };
+$('tExact').onclick = () => { SFX.click(); S.exact = !S.exact; save('exact'); renderSetup(); };
+$('tTeam').onclick = () => { SFX.click(); setup.team = !setup.team; renderSetup(); };
+$('btnStart').onclick = () => { SFX.click(); newGame({ mode: setup.mode, seats: setup.seats.map(s => ({ ai: s.ai })), team: setup.team, exact: S.exact }); };
+$('gSound').onclick = () => setSound(!S.sound);
+$('gHome').onclick = () => { SFX.click(); RUN++; G = null; refreshTitle(); show('modes'); };
+$('btnShare').onclick = () => { SFX.click(); share(); };
+$('btnAgain').onclick = () => { SFX.click(); const c = G.cfg; newGame(c); };
+$('btnMenu').onclick = () => { SFX.click(); RUN++; G = null; show('modes'); };
+document.querySelectorAll('.die').forEach(b => b.onclick = () => { SFX.click(); chooseDie(+b.dataset.d); });
+addEventListener('keydown', e => {
+  if (!$('s-game').classList.contains('on') || !G) return;
+  if (dodgeCb) { const cb = dodgeCb; if (e.key === 'y' || e.key === 'Y') cb(true); if (e.key === 'n' || e.key === 'N') cb(false); return; }
+  if (G.tut && G.tutStep === 3 && (e.key === 'Enter' || e.key === ' ')) return finishTut();
+  const k = { '1': 0, '2': 1, '3': 2 }[e.key];
+  if (k != null && !G.busy) { SFX.click(); chooseDie(k); }
+});
+
+applyTheme(); refreshToggles(); refreshTitle(); resize(); show('title');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

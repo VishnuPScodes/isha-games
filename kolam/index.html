@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kolam · Isha Games</title>
+<meta name="description" content="A meditative single-line sikku kolam puzzle. Loop one unbroken line of rice flour around every dot.">
+<style>
+  :root{--ink:#3b2216;--card:rgba(255,244,228,.92);--accent:#c4622d;--soft:rgba(59,34,22,.08)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#8a5638;color:var(--ink);
+    font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  h1,h2{font-family:Georgia,"Palatino Linotype",Palatino,serif;font-weight:normal;margin:.2em 0 .4em;letter-spacing:.02em}
+  h1{font-size:clamp(2.6rem,9vw,4.4rem);color:#fff8ec;text-shadow:0 2px 18px rgba(80,40,10,.45)}
+  h2{font-size:1.6rem}
+  button{font:inherit;color:var(--ink);background:rgba(255,255,255,.55);border:1px solid rgba(59,34,22,.18);
+    border-radius:999px;padding:.55em 1.1em;cursor:pointer;transition:transform .15s,background .2s}
+  button:hover{background:rgba(255,255,255,.8)} button:active{transform:scale(.96)}
+  button.primary{background:var(--accent);color:#fff8ec;border-color:transparent}
+  button.ghost{background:rgba(255,248,236,.25);color:#fff8ec;border-color:rgba(255,248,236,.35)}
+  button:disabled{opacity:.4;cursor:default}
+  .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;z-index:5;
+    animation:fade .6s ease}
+  .screen.on{display:flex}
+  .screen.bottom{align-items:flex-end;background:linear-gradient(transparent 40%,rgba(30,15,5,.35))}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .card{background:var(--card);border-radius:22px;padding:22px 24px;max-width:430px;width:100%;text-align:center;
+    box-shadow:0 12px 40px rgba(40,20,5,.25);max-height:calc(100vh - 32px);overflow:auto}
+  .card.wide{max-width:520px}
+  .title{text-align:center;color:#fff8ec}
+  .title p{margin:.2em 0 1.4em;opacity:.9;font-size:1.05rem}
+  .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+  .big{display:block;width:100%;text-align:left;border-radius:16px;padding:12px 16px;margin:8px 0;background:rgba(255,255,255,.6)}
+  .big b{display:block;font-family:Georgia,serif;font-weight:normal;font-size:1.2rem}
+  .big span{font-size:.86rem;opacity:.75}
+  .kuls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .kuls button{border-radius:16px;padding:14px 8px}
+  .kuls .e{font-size:2rem;display:block}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+  .chips button.sel{background:var(--accent);color:#fff8ec}
+  .chips small{opacity:.7;margin-left:4px}
+  label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:var(--soft);cursor:pointer}
+  .themes{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:14px;font-size:.85rem}
+  .themes button{padding:.35em .8em}
+  .themes button.sel{outline:2px solid var(--accent)}
+  .badge{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border-radius:999px;padding:4px 12px;font-size:.9rem}
+  .stats{display:flex;justify-content:center;gap:18px;margin:8px 0;flex-wrap:wrap}
+  .stats div{min-width:64px} .stats b{display:block;font-size:1.3rem;font-family:Georgia,serif;font-weight:normal}
+  .stats span{font-size:.75rem;opacity:.7;text-transform:uppercase;letter-spacing:.06em}
+  .fact{background:var(--soft);border-radius:14px;padding:10px 12px;font-size:.9rem;text-align:left;margin-top:10px}
+  .unlock{color:var(--accent);margin:4px 0;min-height:0}
+  .muted{opacity:.7;font-size:.85rem}
+  #hud,#bar{position:fixed;left:0;right:0;display:none;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;z-index:3}
+  #hud{top:0;padding-top:max(10px,env(safe-area-inset-top))}
+  #bar{bottom:0;justify-content:center;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+  #bar button{background:rgba(255,248,236,.82);min-width:84px}
+  body.playing #hud,body.playing #bar{display:flex}
+  #hudMid{text-align:center;color:#fff8ec;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+  #hudLabel{font-family:Georgia,serif;font-size:1.1rem} #hudTime{font-variant-numeric:tabular-nums;opacity:.9;font-size:.9rem}
+  #hudRight{min-width:90px;text-align:right;color:#fff8ec;font-size:.9rem;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+  #tutBox{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:4;display:none;
+    background:var(--card);border-radius:18px;padding:10px 14px;max-width:min(92vw,440px);text-align:center;box-shadow:0 8px 26px rgba(0,0,0,.2)}
+  #tutBox p{margin:0 0 6px} #tutBox button{background:var(--soft);color:var(--ink);padding:.25em .9em;font-size:.85rem}
+  body.tut #tutBox{display:block} body.tut #hud,body.tut #bar{display:none}
+  #corner{position:fixed;right:10px;bottom:max(10px,env(safe-area-inset-bottom));z-index:6;display:flex;gap:6px}
+  body.playing #corner{bottom:auto;top:max(54px,calc(env(safe-area-inset-top) + 48px))}
+  #corner button{width:38px;height:38px;padding:0;background:rgba(255,248,236,.3);color:#fff8ec;border-color:rgba(255,248,236,.4)}
+  #corner button.off{opacity:.45;text-decoration:line-through}
+  #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);opacity:0;z-index:7;pointer-events:none;
+    background:rgba(40,22,12,.82);color:#fff8ec;padding:10px 16px;border-radius:14px;max-width:88vw;text-align:center;transition:.4s}
+  #toast.on{opacity:1;transform:translateX(-50%)}
+  .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin:10px 0}
+  .gal figure{margin:0;background:var(--soft);border-radius:12px;padding:6px;font-size:.75rem}
+  .gal canvas{position:static;width:100%;height:auto;aspect-ratio:1;border-radius:8px}
+  @media (prefers-reduced-motion:reduce){.screen{animation:none}}
+  body.reduced .screen{animation:none} body.reduced button{transition:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<!-- ===== Screens ===== -->
+<div class="screen on" id="s-title"><div class="title">
+  <h1>Kolam</h1>
+  <p>One unbroken line of rice flour,<br>looping around every dot, returning home.</p>
+  <button class="primary" data-act="start" style="font-size:1.15rem;padding:.7em 2em">Begin</button>
+  <div class="row"><button class="ghost" data-act="tutorial">How to play</button></div>
+</div></div>
+
+<div class="screen" id="s-kul"><div class="card">
+  <h2>Choose your Kul</h2>
+  <p class="muted">Your clan travels with you on every kolam you complete.</p>
+  <div class="kuls">
+    <button data-kul="Nandi"><span class="e">🐂</span>Nandi<br><small class="muted">steadiness</small></button>
+    <button data-kul="Garuda"><span class="e">🦅</span>Garuda<br><small class="muted">clear vision</small></button>
+    <button data-kul="Naga"><span class="e">🐍</span>Naga<br><small class="muted">awareness</small></button>
+    <button data-kul="Gaja"><span class="e">🐘</span>Gaja<br><small class="muted">patient strength</small></button>
+  </div>
+</div></div>
+
+<div class="screen" id="s-modes"><div class="card wide">
+  <h2>Sweep the courtyard</h2>
+  <div class="badge" id="kulLine"></div>
+  <button class="big" data-act="daily"><b>Daily Kolam</b><span id="dailyInfo"></span></button>
+  <button class="big" data-act="practice"><b>Practice</b><span>2×2 to 5×5 and diamond grids · symmetry · no-undo</span></button>
+  <button class="big" data-act="duo"><b>2-Player · Pass &amp; Play</b><span>Take turns drawing 1–2 segments. Whoever draws the last legal line wins.</span></button>
+  <div class="row"><button data-act="gallery">Gallery</button><button data-act="tutorial">How to play</button><button data-act="kul">Change Kul</button></div>
+  <div class="themes" id="themeRow"></div>
+</div></div>
+
+<div class="screen" id="s-practice"><div class="card wide">
+  <h2 id="pTitle">Practice</h2>
+  <div class="chips" id="levelChips"></div>
+  <div class="row" id="pToggles">
+    <label><input type="checkbox" id="optSym"> Symmetry</label>
+    <label><input type="checkbox" id="optNo"> No undo</label>
+  </div>
+  <p class="muted" id="pNote"></p>
+  <div class="row"><button data-act="modes">Back</button><button class="primary" data-act="beginLevel">Begin</button></div>
+</div></div>
+
+<div class="screen" id="s-gallery"><div class="card wide">
+  <h2>Your kolams</h2>
+  <div class="gal" id="galGrid"></div>
+  <div class="row"><button data-act="modes">Back</button></div>
+</div></div>
+
+<div class="screen bottom" id="s-results"><div class="card">
+  <div class="badge" id="rBadge"></div>
+  <h2 id="rTitle"></h2>
+  <p id="rSub" class="muted"></p>
+  <div class="stats" id="rStats"></div>
+  <p class="unlock" id="rUnlock"></p>
+  <div class="fact"><b>Did you know?</b> <span id="rFact"></span></div>
+  <div class="row"><button data-act="share" id="shareBtn">Share result</button><button class="primary" data-act="again" id="againBtn">Again</button><button data-act="modes">Menu</button></div>
+</div></div>
+
+<!-- ===== In-game UI ===== -->
+<div id="hud"><button class="ghost" data-act="modes">☰ Menu</button>
+  <div id="hudMid"><div id="hudLabel"></div><div id="hudTime"></div></div><div id="hudRight"></div></div>
+<div id="bar"><button data-act="undo" id="bUndo">↶ Undo</button><button data-act="hint" id="bHint">✧ Hint</button>
+  <button data-act="pass" id="bPass">Pass chalk ⇄</button><button data-act="restart">↺ Restart</button></div>
+<div id="tutBox"><p id="tutText"></p><button data-act="skipTut">Skip</button></div>
+<div id="corner"><button id="tSound" data-act="sound" title="Sound" aria-label="Toggle sound">♪</button>
+  <button id="tMotion" data-act="motion" title="Motion" aria-label="Toggle reduced motion">≈</button></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Kolam — a meditative sikku-kolam path puzzle
+   Graph model: dots sit at odd/odd points of a doubled lattice.
+   "Gates" are midpoints (odd/even) between dots or at the border.
+   Each dot owns 4 diagonal edges joining its 4 gates; the line
+   travels gate→gate along these edges. Every gate has degree 2 or
+   4, so an Eulerian circuit (a valid kolam) always exists when the
+   dot set is orthogonally connected.
+   ========================================================= */
+
+const $ = s => document.querySelector(s);
+const SLUG = 'kolam', LINK = 'https://isha-games.vercel.app/' + SLUG + '/';
+const KULS = { Nandi: '🐂', Garuda: '🦅', Naga: '🐍', Gaja: '🐘' };
+
+/* ---------- Seeded randomness & dates ---------- */
+function hashNum(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function dateStr(off = 0) { const d = new Date(); d.setDate(d.getDate() + off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+const fmtTime = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+/* ---------- Persistent storage (wrapped in try/catch) ---------- */
+const Store = {
+  key: 'isha-kolam-v1', d: null,
+  load() {
+    let d = {}; try { d = JSON.parse(localStorage.getItem(this.key)) || {}; } catch (e) { d = {}; }
+    const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.d = Object.assign({ kul: null, tut: false, sound: true, reduced, theme: 'dawn', completed: 0, streak: 0, lastDaily: '', daily: {}, best: {}, gallery: [] }, d);
+  },
+  save() { try { localStorage.setItem(this.key, JSON.stringify(this.d)); } catch (e) { /* storage unavailable */ } }
+};
+Store.load();
+const S = Store.d;
+const curStreak = () => (S.lastDaily === dateStr() || S.lastDaily === dateStr(-1)) ? S.streak : 0;
+
+/* ---------- Themes (unlocked by completing kolams) ---------- */
+const THEMES = {
+  dawn:     { name: 'Dawn', need: 0, sky: ['#e9b98f', '#b77a55', '#8a5638'], glow: 'rgba(255,214,160,.55)', swept: 'rgba(255,225,190,.13)', dot: '#fff7e6', line: '#fffaf0', fill: ['#f0b429', '#d9482b', '#5f9442'], card: 'rgba(255,244,228,.92)', ink: '#3b2216', accent: '#c4622d', mote: '255,236,190' },
+  dusk:     { name: 'Dusk', need: 3, sky: ['#c58f9a', '#7c5a7e', '#463a5c'], glow: 'rgba(255,190,170,.45)', swept: 'rgba(255,220,230,.10)', dot: '#fff3f0', line: '#fff6f2', fill: ['#f3b35a', '#e0607e', '#7fb08a'], card: 'rgba(250,238,244,.92)', ink: '#35243f', accent: '#a64f7a', mote: '255,210,220' },
+  night:    { name: 'Temple Night', need: 7, sky: ['#3a3358', '#221f3a', '#14121f'], glow: 'rgba(255,180,90,.32)', swept: 'rgba(255,200,120,.07)', dot: '#ffe9c2', line: '#fff4dc', fill: ['#f6c453', '#e2714a', '#79b07a'], card: 'rgba(250,240,222,.93)', ink: '#2a2236', accent: '#c7822c', mote: '255,200,120' },
+  margazhi: { name: 'Margazhi Mist', need: 12, sky: ['#d4d9cb', '#9eaa92', '#6c7a63'], glow: 'rgba(255,252,240,.6)', swept: 'rgba(255,255,255,.12)', dot: '#ffffff', line: '#ffffff', fill: ['#e8b43c', '#cf5a3c', '#4f8a4a'], card: 'rgba(245,248,240,.93)', ink: '#2c3527', accent: '#5f7f45', mote: '255,255,245' }
+};
+const T = () => THEMES[S.theme] || THEMES.dawn;
+const unlockedThemes = () => Object.keys(THEMES).filter(k => THEMES[k].need <= S.completed);
+
+/* ---------- Facts (shown after each game) ---------- */
+const FACTS = [
+  'Kolam is traditionally drawn at dawn on the threshold of Tamil homes with rice flour, which also feeds ants and small birds — a small daily act of sharing.',
+  'The dots of a kolam are called pulli. Kolams whose line winds around the dots without touching them are called sikku kolam — "sikku" means knot or tangle.',
+  'During the Tamil month of Margazhi (mid-December to mid-January), many households draw especially large, elaborate kolams before sunrise.',
+  'A sikku kolam made of one closed line has no beginning and no end, and is often read as a symbol of the cyclical nature of life.',
+  'Similar threshold art is found across India: rangoli in many regions, muggu in Andhra Pradesh and Telangana, alpana in Bengal and mandana in Rajasthan.',
+  'Mathematicians and computer scientists have studied kolam patterns as examples of symmetry, picture grammars and graph theory.',
+  'In graph terms, a single-line kolam that uses every segment exactly once is an Eulerian circuit — possible because every meeting point has an even number of paths.',
+  'Kolam skills are usually passed down within families, and experienced hands draw intricate patterns freehand from memory.',
+  'Many people describe drawing a kolam as a quiet, meditative way to begin the day: the hand must move steadily and the attention must stay present.',
+  'Kolams are traditionally drawn to welcome auspiciousness into the home and are associated with Lakshmi, the goddess of abundance.'
+];
+
+/* ---------- Audio (Web Audio, starts on first gesture) ---------- */
+const Au = {
+  ctx: null, m: null, dr: null,
+  unlock() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.m = this.ctx.createGain(); this.m.gain.value = S.sound ? 1 : 0; this.m.connect(this.ctx.destination);
+      this.drone();
+    } catch (e) { this.ctx = null; }
+  },
+  setOn(on) { if (this.ctx) this.m.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.1); },
+  tone(f, dur, vol, type = 'sine', delay = 0) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.m); o.start(t); o.stop(t + dur + 0.05);
+  },
+  bell(f, vol = 0.08, delay = 0) { this.tone(f, 1.8, vol, 'sine', delay); this.tone(f * 2.76, 0.6, vol * 0.22, 'sine', delay); this.tone(f * 5.4, 0.3, vol * 0.07, 'sine', delay); },
+  step(i) { const sc = [0, 2, 4, 7, 9], n = sc[i % 5] + 12 * Math.floor((i % 15) / 5); this.tone(261.63 * Math.pow(2, n / 12), 0.9, 0.06, 'sine'); },
+  chime() { [0, 4, 7, 12, 16, 19].forEach((n, i) => this.bell(261.63 * Math.pow(2, n / 12), 0.08, i * 0.16)); },
+  soft() { this.tone(174.6, 1.6, 0.06, 'triangle'); },
+  drone() { // soft tanpura-like Sa–Pa drone
+    if (!this.ctx || this.dr) return;
+    const c = this.ctx, g = c.createGain(); g.gain.value = 0; g.connect(this.m);
+    [[130.81, 0.5, 'sine'], [196, 0.28, 'sine'], [261.63, 0.06, 'triangle']].forEach(([f, v, ty], i) => {
+      const o = c.createOscillator(), og = c.createGain(); o.type = ty; o.frequency.value = f; o.detune.value = (i - 1) * 3;
+      og.gain.value = v; o.connect(og); og.connect(g); o.start();
+    });
+    g.gain.setTargetAtTime(0.045, c.currentTime, 2); this.dr = g;
+  }
+};
+
+/* ---------- Grid shapes ---------- */
+const sq = n => { const a = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) a.push([i, j]); return a; };
+const dia = r => { const a = []; for (let j = 0; j <= 2 * r; j++) for (let i = 0; i <= 2 * r; i++) if (Math.abs(i - r) + Math.abs(j - r) <= r) a.push([i, j]); return a; };
+const LEVELS = [
+  { id: 's2', name: '2×2', cells: () => sq(2) }, { id: 'd1', name: 'Diamond 5', cells: () => dia(1) },
+  { id: 's3', name: '3×3', cells: () => sq(3) }, { id: 'd2', name: 'Diamond 13', cells: () => dia(2) },
+  { id: 's4', name: '4×4', cells: () => sq(4) }, { id: 's5', name: '5×5', cells: () => sq(5) },
+  { id: 'd3', name: 'Diamond 25', cells: () => dia(3) }
+];
+function connected(cells) {
+  const key = c => c[0] + ',' + c[1], set = new Set(cells.map(key)), seen = new Set([key(cells[0])]), st = [cells[0]];
+  while (st.length) { const [i, j] = st.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (i + a) + ',' + (j + b); if (set.has(k) && !seen.has(k)) { seen.add(k); st.push([i + a, j + b]); } } }
+  return seen.size === cells.length;
+}
+/* Daily: seeded base grid with seeded, rotation-symmetric dots removed */
+function dailySpec(date) {
+  const r = mulberry32(hashNum('kolam-' + date));
+  const bases = [() => sq(4), () => sq(5), () => dia(2), () => sq(5), () => dia(3), () => sq(4)];
+  let cells = bases[Math.floor(r() * bases.length)]();
+  const n = Math.max(...cells.map(c => c[0])) + 1, k = 1 + Math.floor(r() * 3);
+  for (let t = 0; t < k; t++) {
+    const c = cells[Math.floor(r() * cells.length)], orb = [c];
+    for (let q = 0; q < 3; q++) { const p = orb[orb.length - 1]; orb.push([n - 1 - p[1], p[0]]); }
+    const next = cells.filter(x => !orb.some(o => o[0] === x[0] && o[1] === x[1]));
+    if (next.length >= 8 && connected(next)) cells = next;
+  }
+  return { id: 'daily', name: 'Daily', cells: () => cells };
+}
+
+/* ---------- Gate graph ---------- */
+function buildGraph(cells) {
+  const mi = Math.min(...cells.map(c => c[0])), mj = Math.min(...cells.map(c => c[1]));
+  cells = cells.map(c => [c[0] - mi, c[1] - mj]);
+  const W = 2 * (Math.max(...cells.map(c => c[0])) + 1), H = 2 * (Math.max(...cells.map(c => c[1])) + 1);
+  const gid = new Map(), gates = [], edges = [], adj = [];
+  const G = (x, y) => { const k = x + ',' + y; if (!gid.has(k)) { gid.set(k, gates.length); gates.push({ x, y }); adj.push([]); } return gid.get(k); };
+  const dots = cells.map(([i, j]) => ({ x: 2 * i + 1, y: 2 * j + 1 }));
+  for (const d of dots) {
+    const n = G(d.x, d.y - 1), e = G(d.x + 1, d.y), s = G(d.x, d.y + 1), w = G(d.x - 1, d.y);
+    for (const [a, b] of [[n, e], [e, s], [s, w], [w, n]]) {
+      const id = edges.length; edges.push({ a, b });
+      adj[a].push({ e: id, to: b, d: dirOf(gates[a], gates[b]) }); adj[b].push({ e: id, to: a, d: dirOf(gates[b], gates[a]) });
+    }
+  }
+  return { cells, W, H, dots, gates, edges, adj, gid, cx: W / 2, cy: H / 2 };
+}
+// diagonal direction index: 0=NW 1=NE 2=SW 3=SE
+function dirOf(p, q) { return (q.x > p.x ? 1 : 0) + (q.y > p.y ? 2 : 0); }
+// how the two passes at a 4-way gate pair up: 0 = cross (X), 1 = turn sharing vertical side (V), 2 = turn sharing horizontal side (H)
+function passType(d1, d2) { return d1 + d2 === 3 ? 0 : ((d1 >> 1) === (d2 >> 1) ? 1 : 2); }
+const rotType = t => t === 0 ? 0 : 3 - t;     // 90° rotation swaps V and H
+function rotGate(L, g, q = 1) { // rotate a gate by q quarter-turns about the grid centre
+  for (let i = 0; i < q && g >= 0; i++) { const p = L.gates[g], k = (L.cx - (p.y - L.cy)) + ',' + (L.cy + (p.x - L.cx)); g = L.gid.has(k) ? L.gid.get(k) : -1; }
+  return g;
+}
+
+/* Hierholzer's algorithm: proves a single-line kolam exists */
+function euler(L) {
+  const used = new Uint8Array(L.edges.length), ptr = new Array(L.gates.length).fill(0), st = [L.edges[0].a], out = [];
+  while (st.length) {
+    const v = st[st.length - 1], ad = L.adj[v];
+    while (ptr[v] < ad.length && used[ad[ptr[v]].e]) ptr[v]++;
+    if (ptr[v] < ad.length) { const o = ad[ptr[v]]; used[o.e] = 1; st.push(o.to); } else out.push(st.pop());
+  }
+  return out.length === L.edges.length + 1 ? out : null;
+}
+/* Follow the curve defined by a pairing type at each 4-way gate. Returns closed gate sequence if it is ONE loop. */
+function traceLoop(L, types) {
+  const E = L.edges.length, e0 = L.edges[0]; let a = e0.a, b = e0.b, e = 0, cnt = 0; const seq = [a];
+  do {
+    seq.push(b); cnt++;
+    const ad = L.adj[b]; let nx;
+    if (ad.length === 2) nx = ad[0].e === e ? ad[1] : ad[0];
+    else { const din = dirOf(L.gates[b], L.gates[a]), t = types[b], want = t === 0 ? 3 - din : t === 1 ? din ^ 1 : din ^ 2; nx = ad.find(o => o.d === want); }
+    a = b; b = nx.to; e = nx.e;
+  } while (!(e === 0 && a === e0.a) && cnt <= E * 2);
+  return cnt === E ? seq : null;
+}
+/* Solver: search 4-fold (else 2-fold) rotationally symmetric pairings for a single closed loop. Returns {seq, fold}. */
+const symCache = {};
+function solveSym(L, key) {
+  if (key in symCache) return symCache[key];
+  const res = solveFold(L, 4) || solveFold(L, 2);
+  return (symCache[key] = res);
+}
+function solveFold(L, fold) {
+  const q = 4 / fold; let res = null;
+  const inner = L.gates.map((g, i) => i).filter(i => L.adj[i].length === 4);
+  const ok = L.gates.every((g, i) => { const r = rotGate(L, i, q); return r >= 0 && L.adj[r].length === L.adj[i].length; });
+  if (ok) {
+    const seen = new Set(), orbits = [];
+    for (const g of inner) { if (seen.has(g)) continue; const orb = []; let h = g; for (let k = 0; k < fold; k++) { orb.push(h); seen.add(h); h = rotGate(L, h, q); } orbits.push(orb); }
+    const types = new Array(L.gates.length).fill(0), total = Math.pow(3, orbits.length), tries = Math.min(total, 40000), rng = mulberry32(L.edges.length);
+    for (let t = 0; t < tries && !res; t++) {
+      let code = total <= 40000 ? t : Math.floor(rng() * total);
+      for (const orb of orbits) { let ty = code % 3; code = Math.floor(code / 3); for (const g of orb) { types[g] = ty; if (q === 1) ty = rotType(ty); } }
+      const seq = traceLoop(L, types); if (seq) res = { seq, fold };
+    }
+  }
+  return res;
+}
+
+/* ---------- Game state ---------- */
+const G = {
+  mode: null, spec: null, L: null, opts: { sym: false, noUndo: false },
+  path: [], edgeSeq: [], owner: [], used: null, rem: 0,
+  active: false, done: false, running: false, t0: 0, elapsed: 0, undos: 0, hints: 0,
+  hintGate: -1, hintUntil: 0, sol: null, fold: 4, turn: 0, turnMoves: 0, tutStep: 0,
+  fillA: 0, pen: null, warnedAt: -1, demoT: 0, result: null
+};
+const last = () => G.path[G.path.length - 1];
+
+function loadLevel(spec, mode, opts = {}) {
+  G.spec = spec; G.mode = mode; G.opts = Object.assign({ sym: false, noUndo: false }, opts);
+  G.L = buildGraph(spec.cells());
+  if (!euler(G.L)) console.warn('kolam: unsolvable grid');   // should never happen (connected grids)
+  const sol = G.opts.sym ? solveSym(G.L, spec.id) : null;
+  G.sol = sol ? sol.seq : null; G.fold = sol ? sol.fold : 4;
+  if (G.opts.sym && !sol) { G.opts.sym = false; toast('Symmetry isn’t possible on this grid — draw freely.'); }
+  else if (sol && sol.fold === 2) toast('On this grid, aim for 2-fold symmetry: the same when turned half a circle.');
+  resetBoard(); layout();
+}
+function resetBoard() {
+  const L = G.L;
+  G.path = []; G.edgeSeq = []; G.owner = []; G.used = new Uint8Array(L.edges.length); G.rem = L.edges.length;
+  G.done = false; G.running = false; G.elapsed = 0; G.undos = 0; G.hints = 0; G.hintGate = -1; G.fillA = 0; G.pen = null;
+  G.turn = 0; G.turnMoves = 0; G.warnedAt = -1; G.active = true; updateHud();
+}
+
+/* Can the remaining (unused) edges still be walked from the current gate back to the start? */
+function canFinish() {
+  const L = G.L, cur = last();
+  if (G.rem === 0) return cur === G.path[0];
+  const seenG = new Uint8Array(L.gates.length), seenE = new Uint8Array(L.edges.length), st = [cur]; let n = 0; seenG[cur] = 1;
+  while (st.length) { const v = st.pop(); for (const o of L.adj[v]) if (!G.used[o.e] && !seenE[o.e]) { seenE[o.e] = 1; n++; if (!seenG[o.to]) { seenG[o.to] = 1; st.push(o.to); } } }
+  return n === G.rem;
+}
+const movesFrom = g => G.L.adj[g].filter(o => !G.used[o.e]);
+
+function startAt(g) { G.path = [g]; G.pen = null; if (!G.running && G.mode !== 'tut') { G.running = true; G.t0 = performance.now(); } Au.step(0); afterChange(); }
+function moveAlong(o) {
+  G.used[o.e] = 1; G.rem--; G.edgeSeq.push(o.e); G.owner.push(G.turn); G.path.push(o.to);
+  Au.step(G.edgeSeq.length); G.hintGate = -1;
+  if (G.mode === 'duo') {
+    G.turnMoves++;
+    if (!movesFrom(o.to).length) return finishDuo();
+    if (G.turnMoves >= 2) passTurn();
+  } else if (G.rem === 0 && last() === G.path[0]) return complete();
+  else if (!movesFrom(o.to).length || !canFinish()) {
+    if (G.opts.noUndo) return fail('The line can no longer reach every dot.');
+    if (G.warnedAt !== G.edgeSeq.length) { G.warnedAt = G.edgeSeq.length; toast(movesFrom(o.to).length ? 'This path closes off part of the kolam. Undo ↶ to find another way.' : 'The line has nowhere to go. Undo ↶ gently.'); Au.soft(); }
+  }
+  afterChange();
+}
+function undo() {
+  if (G.done || G.opts.noUndo) return;
+  if (G.mode === 'duo' && G.turnMoves === 0) return toast('Only strokes from this turn can be undone.');
+  if (!G.edgeSeq.length) { if (G.path.length && G.mode !== 'duo') { G.path = []; } afterChange(); return; }
+  const e = G.edgeSeq.pop(); G.owner.pop(); G.used[e] = 0; G.rem++; G.path.pop(); G.undos++; G.pen = null;
+  if (G.mode === 'duo') G.turnMoves--;
+  afterChange();
+}
+function afterChange() { if (G.mode === 'tut') G.hintGate = hintNext(); updateHud(); }
+function passTurn() { if (G.mode !== 'duo' || G.done) return; if (!G.turnMoves) return toast('Draw at least one segment first.'); G.turn ^= 1; G.turnMoves = 0; Au.soft(); updateHud(); }
+
+/* Hint: Fleury-style — any edge after which a full kolam is still possible. In symmetry mode, follow the solver's loop. */
+function hintNext() {
+  const L = G.L;
+  if (G.opts.sym && G.sol) {
+    const sol = G.sol.slice(0, -1), E = sol.length, p = G.path;
+    if (!p.length) return sol[0];
+    for (let o = 0; o < E; o++) for (const s of [1, -1]) {
+      let ok = true; for (let i = 0; i < p.length && ok; i++) ok = sol[((o + s * i) % E + E) % E] === p[i];
+      if (ok) return sol[((o + s * p.length) % E + E) % E];
+    }
+    return -2;
+  }
+  if (!G.path.length) return L.adj.findIndex(a => a.length === 2);
+  for (const o of movesFrom(last())) {
+    G.used[o.e] = 1; G.rem--; G.path.push(o.to); const ok = canFinish(); G.path.pop(); G.used[o.e] = 0; G.rem++;
+    if (ok) return o.to;
+  }
+  return -1;
+}
+function showHint() {
+  if (G.done || G.mode === 'duo') return;
+  const h = hintNext();
+  if (h < 0) return toast(h === -2 ? 'Your line has wandered from the symmetric way. Undo a little.' : 'Undo a few steps — this line can’t yet reach every dot.');
+  G.hints++; G.hintGate = h; G.hintUntil = performance.now() + 2600; Au.bell(523.25, 0.05);
+}
+
+/* Pairing at every 4-way gate, read from the finished loop; checks 4-fold rotational symmetry */
+function isSymmetric() {
+  const L = G.L, p = G.path, n = p.length - 1, types = new Array(L.gates.length).fill(-1);
+  for (let k = 0; k < n; k++) {
+    const g = p[k], prev = p[(k - 1 + n) % n], next = p[k + 1];
+    if (L.adj[g].length === 4 && types[g] < 0) types[g] = passType(dirOf(L.gates[g], L.gates[prev]), dirOf(L.gates[g], L.gates[next]));
+  }
+  const q = 4 / G.fold;
+  return L.gates.every((x, g) => L.adj[g].length !== 4 || types[rotGate(L, g, q)] === (q === 1 ? rotType(types[g]) : types[g]));
+}
+
+/* ---------- Completion / results ---------- */
+function complete() {
+  if (G.opts.sym && !isSymmetric()) {
+    if (G.opts.noUndo) return fail('A lovely line, but not ' + G.fold + '-fold symmetric.');
+    toast('A lovely loop — but not ' + G.fold + '-fold symmetric. Undo and try another turning.'); Au.soft(); updateHud(); return;
+  }
+  G.done = true; G.running = false; G.active = false; updateHud();
+  Au.chime(); petals(70);
+  if (G.mode === 'tut') { setTimeout(nextTut, 1700); return; }
+  const secs = (performance.now() - G.t0) / 1000, before = unlockedThemes().length;
+  S.completed++;
+  S.gallery.unshift({ n: G.spec.name, c: G.L.cells, p: G.path.slice(0, -1), d: dateStr(), t: S.theme });
+  S.gallery = S.gallery.slice(0, 30);
+  const key = G.spec.id + (G.opts.sym ? 's' : '') + (G.opts.noUndo ? 'n' : ''); const prevBest = S.best[key];
+  const isBest = prevBest == null || secs < prevBest; if (isBest) S.best[key] = secs;
+  let first = false;
+  if (G.mode === 'daily') {
+    const today = dateStr();
+    if (S.lastDaily !== today) { S.streak = S.lastDaily === dateStr(-1) ? S.streak + 1 : 1; S.lastDaily = today; first = true; }
+    const p = S.daily[today]; if (!p || secs < p.t) S.daily[today] = { t: secs, u: G.undos, h: G.hints };
+  }
+  Store.save();
+  const newThemes = unlockedThemes().length > before ? unlockedThemes().slice(before) : [];
+  G.result = { ok: true, secs, isBest, prevBest, first, newThemes };
+  setTimeout(showResults, 1500);
+}
+function fail(msg) {
+  G.done = true; G.running = false; G.active = false; Au.soft();
+  G.result = { ok: false, msg }; updateHud(); setTimeout(showResults, 700);
+}
+function finishDuo() {
+  G.done = true; G.active = false; Au.chime();
+  const full = G.rem === 0; if (full) petals(60);
+  G.result = { duo: true, winner: G.turn, full }; updateHud(); setTimeout(showResults, 1300);
+}
+function shapeEmoji() {
+  const L = G.L, w = L.W / 2, h = L.H / 2, set = new Set(L.cells.map(c => c[0] + ',' + c[1])), pal = ['🟨', '🟧', '🟩'];
+  let s = ''; for (let j = 0; j < h; j++) { for (let i = 0; i < w; i++) s += set.has(i + ',' + j) ? pal[(i + j) % 3] : '🟫'; s += '\n'; }
+  return s;
+}
+function showResults() {
+  const r = G.result, kul = S.kul || 'Nandi';
+  $('#rBadge').textContent = KULS[kul] + ' ' + kul + ' Kul';
+  $('#rFact').textContent = FACTS[Math.floor(Math.random() * FACTS.length)];
+  $('#rUnlock').textContent = '';
+  const st = []; let title, sub = '';
+  if (r.duo) {
+    title = 'Player ' + (r.winner + 1) + ' drew the last line';
+    sub = r.full ? 'And the kolam closed perfectly — every dot embraced.' : 'The line found no further way. A gentle victory.';
+    st.push(['Segments', G.edgeSeq.length], ['Of', G.L.edges.length]);
+  } else if (!r.ok) {
+    title = 'Breathe. Begin again.'; sub = r.msg;
+    st.push(['Segments', G.edgeSeq.length + '/' + G.L.edges.length]);
+  } else {
+    title = G.mode === 'daily' ? 'Today’s kolam is complete' : 'The line returns to its beginning';
+    sub = G.spec.name + (G.opts.sym ? ' · symmetric' : '') + (G.opts.noUndo ? ' · no undo' : '') + (r.isBest ? ' · personal best' : '');
+    st.push(['Time', fmtTime(r.secs)], ['Undos', G.undos], ['Hints', G.hints]);
+    if (G.mode === 'daily') st.push(['Streak', curStreak() + '🔥']);
+    else if (r.prevBest != null) st.push(['Best', fmtTime(Math.min(r.prevBest, r.secs))]);
+    if (r.newThemes.length) $('#rUnlock').textContent = '✦ New theme unlocked: ' + r.newThemes.map(k => THEMES[k].name).join(', ');
+  }
+  $('#rTitle').textContent = title; $('#rSub').textContent = sub;
+  $('#rStats').innerHTML = st.map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('');
+  $('#againBtn').textContent = r.ok === false ? 'Begin again' : (G.mode === 'daily' ? 'Replay' : 'Again');
+  setPlaying(false); show('s-results');
+}
+function shareText() {
+  const r = G.result, kul = S.kul || 'Nandi';
+  let head;
+  if (r.duo) head = `Kolam · Pass & Play ${G.spec.name}\nPlayer ${r.winner + 1} drew the last line${r.full ? ' — full kolam!' : ''}`;
+  else if (!r.ok) head = `Kolam · ${G.spec.name}\nBreathed and began again 🌱`;
+  else head = `Kolam · ${G.mode === 'daily' ? 'Daily ' + dateStr() : 'Practice ' + G.spec.name}${G.opts.sym ? ' ✦sym' : ''}${G.opts.noUndo ? ' ✦no-undo' : ''}\n⏱ ${fmtTime(r.secs)} · ↶${G.undos} · 💡${G.hints}${G.mode === 'daily' ? ' · 🔥' + curStreak() : ''}`;
+  return `${head}\n${KULS[kul]} ${kul} Kul\n${shapeEmoji()}${LINK}`;
+}
+function copyText(txt) {
+  const fallback = () => {
+    const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove(); toast(ok ? 'Copied — share your kolam 🌸' : 'Could not copy, sorry.');
+  };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(() => toast('Copied — share your kolam 🌸'), fallback);
+  else fallback();
+}
+
+/* ---------- Tutorial (learn by doing) ---------- */
+const TUT = [
+  { cells: () => [[0, 0]], text: 'Touch a glowing gate, then drag your line around the dot and back to where you began.' },
+  { cells: () => [[0, 0], [1, 0]], text: 'One line around two dots. You may cross yourself, but never retrace a segment. Follow the glow.' },
+  { cells: () => sq(2), text: 'Every dot embraced, ending where you began. Drag backwards to undo.' }
+];
+function startTutorial() {
+  G.tutStep = 0; setPlaying(true); document.body.classList.add('tut'); show(null); runTut();
+}
+function runTut() {
+  const t = TUT[G.tutStep];
+  loadLevel({ id: 'tut' + G.tutStep, name: 'Tutorial', cells: t.cells }, 'tut');
+  $('#tutText').textContent = t.text; G.hintGate = hintNext();
+}
+function nextTut() { G.tutStep++; if (G.tutStep < TUT.length) runTut(); else endTutorial(); }
+function endTutorial() { S.tut = true; Store.save(); document.body.classList.remove('tut'); toast('Beautiful. The courtyard is yours.'); goModes(); }
+
+/* ---------- Screens & flow ---------- */
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+function setPlaying(on) { document.body.classList.toggle('playing', on); if (!on) document.body.classList.remove('tut'); }
+function goModes() {
+  setPlaying(false); G.active = false; setDemo();
+  const kul = S.kul || 'Nandi', today = dateStr(), dd = S.daily[today];
+  $('#kulLine').textContent = KULS[kul] + ' ' + kul + ' Kul · ' + S.completed + ' kolams drawn · streak ' + curStreak() + '🔥';
+  $('#dailyInfo').textContent = dd ? `Completed today in ${fmtTime(dd.t)} — replay to improve` : 'Same courtyard for everyone today · timed';
+  $('#themeRow').innerHTML = Object.keys(THEMES).map(k => {
+    const th = THEMES[k], open = th.need <= S.completed;
+    return `<button data-theme="${k}" class="${S.theme === k ? 'sel' : ''}" ${open ? '' : 'disabled'} title="${open ? '' : 'Complete ' + th.need + ' kolams'}">${open ? '' : '🔒 '}${th.name}${open ? '' : ' · ' + th.need}</button>`;
+  }).join('');
+  show('s-modes');
+}
+let pickLevel = 's3', pickMode = 'practice';
+function goPractice(mode) {
+  pickMode = mode;
+  $('#pTitle').textContent = mode === 'duo' ? 'Pass & Play — choose a grid' : 'Practice';
+  $('#pToggles').style.display = mode === 'duo' ? 'none' : '';
+  $('#pNote').textContent = mode === 'duo' ? 'Player 1 starts. Each turn draw 1 or 2 segments, then pass the chalk. Whoever makes the last legal move wins.' : 'Symmetry (odd grids and diamonds): the finished loop must look the same when turned 90°. No undo: every stroke is final.';
+  const lv = mode === 'duo' ? LEVELS.filter(l => ['s3', 'd2', 's4', 's5'].includes(l.id)) : LEVELS;
+  if (!lv.some(l => l.id === pickLevel)) pickLevel = lv[0].id;
+  $('#levelChips').innerHTML = lv.map(l => { const b = S.best[l.id]; return `<button data-level="${l.id}" class="${l.id === pickLevel ? 'sel' : ''}">${l.name}${b != null && mode !== 'duo' ? `<small>✓ ${fmtTime(b)}</small>` : ''}</button>`; }).join('');
+  show('s-practice');
+}
+function beginLevel(spec, mode, opts) {
+  setPlaying(true); show(null); loadLevel(spec, mode, opts); petalsClear();
+}
+function updateHud() {
+  if (!G.spec) return;
+  const duo = G.mode === 'duo';
+  $('#hudLabel').textContent = (G.mode === 'daily' ? 'Daily Kolam' : duo ? 'Pass & Play' : 'Practice') + ' · ' + G.spec.name;
+  $('#hudRight').textContent = duo ? 'Player ' + (G.turn + 1) + ' · ' + (2 - G.turnMoves) + ' left' : (G.opts.sym ? '✦ symmetry ' : '') + (G.opts.noUndo ? '✦ no undo' : '');
+  $('#hudRight').style.color = duo ? (G.turn ? '#ffc0a8' : '#ffe08a') : '';
+  $('#bUndo').style.display = G.opts.noUndo ? 'none' : '';
+  $('#bHint').style.display = duo ? 'none' : '';
+  $('#bPass').style.display = duo ? '' : 'none';
+  $('#bPass').disabled = !G.turnMoves || G.done;
+  $('#hudTime').textContent = duo ? (G.edgeSeq.length + ' / ' + G.L.edges.length + ' segments') : fmtTime(G.elapsed);
+}
+function applyTheme() {
+  const th = T(), r = document.documentElement.style;
+  r.setProperty('--card', th.card); r.setProperty('--ink', th.ink); r.setProperty('--accent', th.accent);
+  renderBg();
+}
+function applyToggles() {
+  $('#tSound').classList.toggle('off', !S.sound); $('#tMotion').classList.toggle('off', S.reduced);
+  $('#tMotion').title = S.reduced ? 'Reduced motion on' : 'Reduced motion off';
+  document.body.classList.toggle('reduced', S.reduced);
+}
+let toastTimer = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2800); }
+
+function renderGallery() {
+  const g = $('#galGrid');
+  if (!S.gallery.length) { g.innerHTML = '<p class="muted">Completed kolams will rest here.</p>'; return; }
+  g.innerHTML = S.gallery.map((k, i) => `<figure><canvas width="220" height="220" data-g="${i}"></canvas><figcaption>${k.n} · ${k.d}</figcaption></figure>`).join('');
+  g.querySelectorAll('canvas').forEach(c => {
+    const k = S.gallery[+c.dataset.g]; let L; try { L = buildGraph(k.c); } catch (e) { return; }
+    const x = c.getContext('2d'), th = THEMES[k.t] || T(), uu = 200 / Math.max(L.W, L.H);
+    x.fillStyle = th.sky[2]; x.fillRect(0, 0, 220, 220);
+    const view = { u: uu, ox: (220 - L.W * uu) / 2, oy: (220 - L.H * uu) / 2 };
+    drawKolam(x, L, k.p.concat([k.p[0]]), true, view, th, 0.6, null);
+  });
+}
+
+/* ---------- Actions (event delegation) ---------- */
+const ACT = {
+  start() { if (!S.kul) show('s-kul'); else if (!S.tut) startTutorial(); else goModes(); },
+  tutorial: startTutorial, skipTut: endTutorial, modes: goModes,
+  kul() { show('s-kul'); },
+  daily() { beginLevel(dailySpec(dateStr()), 'daily'); },
+  practice() { goPractice('practice'); }, duo() { goPractice('duo'); },
+  beginLevel() { const l = LEVELS.find(x => x.id === pickLevel); beginLevel(l, pickMode, pickMode === 'duo' ? {} : { sym: $('#optSym').checked, noUndo: $('#optNo').checked }); },
+  gallery() { renderGallery(); show('s-gallery'); },
+  undo, hint: showHint, pass: passTurn,
+  restart() { if (G.L) { resetBoard(); setPlaying(true); show(null); } },
+  again() { if (!G.spec) return goModes(); beginLevel(G.spec, G.mode, G.opts); },
+  share() { if (G.result) copyText(shareText()); },
+  sound() { S.sound = !S.sound; Store.save(); Au.setOn(S.sound); applyToggles(); },
+  motion() { S.reduced = !S.reduced; Store.save(); applyToggles(); if (S.reduced) parts.length = 0; }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  Au.unlock();
+  if (b.dataset.act && ACT[b.dataset.act]) ACT[b.dataset.act]();
+  else if (b.dataset.kul) { S.kul = b.dataset.kul; Store.save(); Au.bell(392, 0.07); if (!S.tut) startTutorial(); else goModes(); }
+  else if (b.dataset.level) { pickLevel = b.dataset.level; goPractice(pickMode); }
+  else if (b.dataset.theme) { S.theme = b.dataset.theme; Store.save(); applyTheme(); goModes(); }
+});
+document.addEventListener('keydown', e => {
+  Au.unlock();
+  if (!document.body.classList.contains('playing')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' || k === 'backspace') undo(); else if (k === 'h') showHint(); else if (k === 'r') ACT.restart();
+  else if (k === 'p' || k === ' ') { e.preventDefault(); passTurn(); } else if (k === 'escape') goModes();
+});
+
+/* ---------- Canvas, layout & input ---------- */
+const cv = $('#cv'), ctx = cv.getContext('2d'), bg = document.createElement('canvas');
+let vw = 0, vh = 0, dpr = 1;
+const view = { u: 40, ox: 0, oy: 0 };
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2); vw = innerWidth; vh = innerHeight;
+  cv.width = vw * dpr; cv.height = vh * dpr; renderBg(); layout();
+}
+function layout() {
+  if (!G.L) return;
+  const L = G.L, playing = document.body.classList.contains('playing');
+  const top = !playing ? 30 : (G.mode === 'tut' ? 130 : 70), bot = playing ? 84 : 30;
+  const aw = vw - 24, ah = vh - top - bot;
+  view.u = Math.min(aw / (L.W + 1.4), ah / (L.H + 1.4), 74);
+  view.ox = (vw - L.W * view.u) / 2; view.oy = top + (ah - L.H * view.u) / 2;
+}
+function renderBg() {
+  bg.width = vw * dpr; bg.height = vh * dpr;
+  const b = bg.getContext('2d'), th = T(); b.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const g = b.createLinearGradient(0, 0, 0, vh); g.addColorStop(0, th.sky[0]); g.addColorStop(0.4, th.sky[1]); g.addColorStop(1, th.sky[2]);
+  b.fillStyle = g; b.fillRect(0, 0, vw, vh);
+  const R = Math.max(vw, vh), rg = b.createRadialGradient(vw * 0.25, -vh * 0.1, 0, vw * 0.25, -vh * 0.1, R);
+  rg.addColorStop(0, th.glow); rg.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = rg; b.fillRect(0, 0, vw, vh);
+  const r = mulberry32(7), n = Math.min(vw * vh / 90, 26000);  // earthy speckle texture
+  for (let i = 0; i < n; i++) { b.fillStyle = r() < 0.5 ? `rgba(255,240,220,${r() * 0.08})` : `rgba(40,20,10,${r() * 0.1})`; b.fillRect(r() * vw, r() * vh, 1 + r() * 1.5, 1 + r() * 1.5); }
+  const vg = b.createRadialGradient(vw / 2, vh / 2, R * 0.3, vw / 2, vh / 2, R * 0.8);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(20,8,0,.28)'); b.fillStyle = vg; b.fillRect(0, 0, vw, vh);
+}
+const ptr = { down: false, x: 0, y: 0, lx: 0, ly: 0 };
+const toGrid = (px, py) => ({ x: (px - view.ox) / view.u, y: (py - view.oy) / view.u });
+function near(g, p, r) { const q = G.L.gates[g]; return Math.hypot(q.x - p.x, q.y - p.y) < r; }
+function handleAt(px, py) {
+  if (!G.active || G.done) return;
+  const p = toGrid(px, py), L = G.L;
+  if (!G.path.length) {
+    let best = -1, bd = 0.7; L.gates.forEach((q, i) => { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bd) { bd = d; best = i; } });
+    if (best >= 0) startAt(best); return;
+  }
+  const canBack = !G.opts.noUndo && G.edgeSeq.length && (G.mode !== 'duo' || G.turnMoves > 0);
+  if (canBack && near(G.path[G.path.length - 2], p, 0.42)) { undo(); return; }
+  if (G.mode === 'duo' && G.turnMoves >= 2) return;
+  for (const o of movesFrom(last())) if (near(o.to, p, 0.5)) { moveAlong(o); return; }
+}
+function sampleTo(x, y) {   // walk along fast drags so no gate is skipped
+  const d = Math.hypot(x - ptr.lx, y - ptr.ly), n = Math.max(1, Math.ceil(d / (view.u * 0.18)));
+  for (let i = 1; i <= n; i++) handleAt(ptr.lx + (x - ptr.lx) * i / n, ptr.ly + (y - ptr.ly) * i / n);
+  ptr.lx = x; ptr.ly = y;
+}
+cv.addEventListener('pointerdown', e => {
+  Au.unlock(); if (!G.active) return;
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  ptr.down = true; ptr.x = ptr.lx = e.clientX; ptr.y = ptr.ly = e.clientY; handleAt(ptr.x, ptr.y);
+});
+cv.addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; if (ptr.down) sampleTo(ptr.x, ptr.y); });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => cv.addEventListener(t, () => { ptr.down = false; }));
+
+/* ---------- Drawing the kolam ---------- */
+// Smooth path through gate points: straight between edge midpoints, quadratic-curved at each gate.
+function tracePath(c, pts, closed, penEnd) {
+  const n = pts.length; if (n < 2) return;
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  if (closed) {
+    const m = n - 1; let s = mid(pts[0], pts[1]); c.moveTo(s[0], s[1]);
+    for (let i = 1; i <= m; i++) { const p = pts[i % m], q = mid(p, pts[(i + 1) % m]); c.quadraticCurveTo(p[0], p[1], q[0], q[1]); }
+    c.closePath();
+  } else {
+    c.moveTo(pts[0][0], pts[0][1]); let s = mid(pts[0], pts[1]); c.lineTo(s[0], s[1]);
+    for (let i = 1; i < n - 1; i++) { const q = mid(pts[i], pts[i + 1]); c.quadraticCurveTo(pts[i][0], pts[i][1], q[0], q[1]); }
+    const e = penEnd || pts[n - 1]; c.lineTo(e[0], e[1]);
+  }
+}
+function drawKolam(c, L, path, closed, v, th, fillA, live) {
+  const u = v.u, P = g => [v.ox + L.gates[g].x * u, v.oy + L.gates[g].y * u];
+  // swept courtyard patch
+  c.fillStyle = th.swept; c.beginPath();
+  if (c.roundRect) c.roundRect(v.ox - 0.25 * u, v.oy - 0.25 * u, (L.W + 0.5) * u, (L.H + 0.5) * u, u * 0.8); else c.rect(v.ox - 0.25 * u, v.oy - 0.25 * u, (L.W + 0.5) * u, (L.H + 0.5) * u);
+  c.fill();
+  const pts = path.map(P);
+  // completion colour fill (even-odd gives alternating petals of colour)
+  if (closed && fillA > 0.01 && pts.length > 2) {
+    const gr = c.createLinearGradient(v.ox, v.oy, v.ox + L.W * u, v.oy + L.H * u);
+    th.fill.forEach((col, i) => gr.addColorStop(i / (th.fill.length - 1), col));
+    c.save(); c.globalAlpha = fillA; c.fillStyle = gr; c.beginPath(); tracePath(c, pts, true); c.fill('evenodd'); c.restore();
+  }
+  // the rice-flour line: a soft wide pass then a bright core
+  if (pts.length > 1) {
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); tracePath(c, pts, closed, live && live.pen);
+    c.strokeStyle = th.line; c.globalAlpha = 0.28; c.lineWidth = u * 0.3; c.stroke();
+    c.globalAlpha = 1; c.lineWidth = u * 0.13; c.shadowColor = 'rgba(0,0,0,.25)'; c.shadowBlur = u * 0.15; c.stroke(); c.shadowBlur = 0;
+  }
+  // dots (pulli)
+  for (const d of L.dots) {
+    const x = v.ox + d.x * u, y = v.oy + d.y * u;
+    if (closed && fillA > 0.05) { c.fillStyle = th.fill[(d.x + d.y) % 3]; c.globalAlpha = fillA * 0.8; c.beginPath(); c.arc(x, y, u * 0.24, 0, 7); c.fill(); c.globalAlpha = 1; }
+    c.fillStyle = th.dot; c.beginPath(); c.arc(x, y, u * 0.1, 0, 7); c.fill();
+  }
+}
+function drawLive(t) {
+  const L = G.L, th = T(), u = view.u, P = g => [view.ox + L.gates[g].x * u, view.oy + L.gates[g].y * u];
+  // smooth pen that glides into each new gate
+  let pen = null;
+  if (G.path.length > 1 && !G.done) {
+    const tgt = P(last()); if (!G.pen) G.pen = tgt.slice();
+    const k = S.reduced ? 1 : 0.35; G.pen[0] += (tgt[0] - G.pen[0]) * k; G.pen[1] += (tgt[1] - G.pen[1]) * k; pen = G.pen;
+  }
+  if (G.opts.sym && G.active) { // faint symmetry axes
+    ctx.strokeStyle = 'rgba(255,248,236,.12)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath();
+    ctx.moveTo(view.ox + L.cx * u, view.oy - 0.3 * u); ctx.lineTo(view.ox + L.cx * u, view.oy + (L.H + 0.3) * u);
+    ctx.moveTo(view.ox - 0.3 * u, view.oy + L.cy * u); ctx.lineTo(view.ox + (L.W + 0.3) * u, view.oy + L.cy * u); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const closed = G.done && G.mode !== 'duo' && G.rem === 0;
+  drawKolam(ctx, L, G.path, closed, view, th, G.fillA, { pen });
+  // pass-and-play: coloured beads mark who drew each segment
+  if (G.mode === 'duo') for (let i = 0; i < G.edgeSeq.length; i++) {
+    const a = P(G.path[i]), b = P(G.path[i + 1]); ctx.fillStyle = G.owner[i] ? '#e86f4f' : '#f2b632';
+    ctx.beginPath(); ctx.arc((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, u * 0.08, 0, 7); ctx.fill();
+  }
+  if (!G.active || G.done) return;
+  const pulse = S.reduced ? 0.7 : 0.55 + 0.35 * Math.sin(t / 300);
+  // where can the line go next?
+  if (!G.path.length) {
+    ctx.fillStyle = `rgba(255,248,236,${0.25 + 0.2 * pulse})`;
+    L.gates.forEach((q, i) => { ctx.beginPath(); ctx.arc(view.ox + q.x * u, view.oy + q.y * u, u * 0.07, 0, 7); ctx.fill(); });
+  } else {
+    const cur = P(last());
+    ctx.strokeStyle = `rgba(255,248,236,${0.5 + 0.3 * pulse})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cur[0], cur[1], u * 0.2, 0, 7); ctx.stroke();
+    if (!(G.mode === 'duo' && G.turnMoves >= 2)) for (const o of movesFrom(last())) {
+      const q = P(o.to); ctx.fillStyle = `rgba(255,236,190,${0.35 + 0.35 * pulse})`; ctx.beginPath(); ctx.arc(q[0], q[1], u * 0.1, 0, 7); ctx.fill();
+    }
+    const s = P(G.path[0]); ctx.strokeStyle = 'rgba(255,236,190,.45)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(s[0], s[1], u * 0.26, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    if (ptr.down && pen) { ctx.strokeStyle = 'rgba(255,250,240,.22)'; ctx.lineWidth = u * 0.06; ctx.beginPath(); ctx.moveTo(pen[0], pen[1]); ctx.lineTo(ptr.x, ptr.y); ctx.stroke(); }
+  }
+  // hint glow
+  if (G.hintGate >= 0 && (G.mode === 'tut' || t < G.hintUntil)) {
+    const q = P(G.hintGate), r = u * (0.22 + 0.12 * pulse);
+    const gr = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], r * 2); gr.addColorStop(0, 'rgba(255,214,120,.85)'); gr.addColorStop(1, 'rgba(255,214,120,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q[0], q[1], r * 2, 0, 7); ctx.fill();
+  }
+}
+
+/* ---------- Title demo: a kolam that draws itself ---------- */
+let demo = null;
+function setDemo() {
+  if (!demo) { const L = buildGraph(sq(3)); const s = solveSym(L, 's3'); demo = { L, seq: s ? s.seq : euler(L) }; }
+  demo.t = performance.now();
+}
+function drawDemo(t) {
+  const L = demo.L, u = Math.min(vw, vh) / (L.W + 2) * 0.9;
+  const v = { u, ox: (vw - L.W * u) / 2, oy: (vh - L.H * u) / 2 };
+  const n = demo.seq.length, k = S.reduced ? n : Math.min(n, 2 + Math.floor((t - demo.t) / 140));
+  const fa = k >= n ? Math.min(0.45, (t - demo.t - n * 140) / 3000) : 0;
+  ctx.save(); ctx.globalAlpha = 0.45; drawKolam(ctx, L, demo.seq.slice(0, k), k >= n, v, T(), S.reduced ? 0.4 : fa, null); ctx.restore();
+}
+
+/* ---------- Particles: light motes & petals ---------- */
+const parts = [];
+function petals(n) {
+  if (S.reduced) return; const th = T();
+  for (let i = 0; i < n; i++) parts.push({ k: 1, x: Math.random() * vw, y: -20 - Math.random() * vh * 0.6, vx: (Math.random() - 0.5) * 30, vy: 40 + Math.random() * 50, r: 5 + Math.random() * 6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 3, col: th.fill[i % 3], ph: Math.random() * 6 });
+}
+function petalsClear() { for (let i = parts.length - 1; i >= 0; i--) if (parts[i].k === 1) parts.splice(i, 1); }
+function stepParts(dt, t) {
+  if (S.reduced) return;
+  const th = T();
+  if (parts.filter(p => p.k === 0).length < 26 && Math.random() < 0.3) parts.push({ k: 0, x: Math.random() * vw, y: vh + 10, vx: (Math.random() - 0.5) * 8, vy: -(8 + Math.random() * 16), r: 1 + Math.random() * 2.2, ph: Math.random() * 6 });
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.x += (p.vx + Math.sin(t / 900 + p.ph) * 10) * dt; p.y += p.vy * dt;
+    if (p.k === 0) {
+      const a = Math.min(1, (vh - p.y) / 200) * 0.5; ctx.fillStyle = `rgba(${th.mote},${a})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); if (p.y < -10) parts.splice(i, 1);
+    } else {
+      p.rot += p.vr * dt; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = 0.85; ctx.fillStyle = p.col;
+      ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * 0.5, 0, 0, 7); ctx.fill(); ctx.restore(); if (p.y > vh + 20) parts.splice(i, 1);
+    }
+  }
+}
+
+/* ---------- Main loop ---------- */
+let lastT = performance.now(), lastSec = -1;
+function frame(t) {
+  const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.drawImage(bg, 0, 0, vw, vh);
+  const playing = document.body.classList.contains('playing') || $('#s-results').classList.contains('on');
+  if (playing && G.L) {
+    if (G.running) { G.elapsed = (t - G.t0) / 1000; const s = Math.floor(G.elapsed); if (s !== lastSec) { lastSec = s; updateHud(); } }
+    if (G.done && G.rem === 0) G.fillA += (0.6 - G.fillA) * (S.reduced ? 1 : dt * 1.5);
+    drawLive(t);
+  } else if (demo) drawDemo(t);
+  stepParts(dt, t);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Boot ---------- */
+window.addEventListener('resize', resize);
+window.addEventListener('pointerdown', () => Au.unlock(), { once: true });
+applyToggles(); resize(); applyTheme(); setDemo();
+new MutationObserver(layout).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

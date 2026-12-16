@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Nadi Shodhana · Isha Games</title>
+<meta name="description" content="A calm alternate-nostril breathing rhythm game: guide a lotus boat down a river at dusk.">
+<style>
+  :root{--silver:#dfe6ff;--gold:#ffc76b;--ink:#fff7ec;--soft:rgba(255,247,236,.72);--card:rgba(32,24,52,.62);}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#1c1733;color:var(--ink);
+    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;user-select:none;-webkit-user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  .screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;
+    background:radial-gradient(ellipse at 50% 30%,rgba(60,40,90,.35),rgba(15,12,30,.72));transition:opacity .6s ease}
+  .screen.hide{opacity:0;pointer-events:none}
+  .card{width:min(520px,100%);max-height:100%;overflow:auto;background:var(--card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid rgba(255,230,200,.16);border-radius:22px;padding:26px 24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  h1{font-weight:300;letter-spacing:.08em;font-size:clamp(30px,7vw,46px);margin:.1em 0 .1em;
+    background:linear-gradient(90deg,var(--silver),#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+  h2{font-weight:400;letter-spacing:.05em;margin:.2em 0 .5em}
+  p{line-height:1.5;color:var(--soft);margin:.5em 0}
+  .small{font-size:13px;opacity:.8}
+  button{font:inherit;color:var(--ink);background:rgba(255,240,220,.1);border:1px solid rgba(255,230,200,.28);border-radius:999px;
+    padding:11px 22px;margin:6px;cursor:pointer;transition:background .25s,transform .15s}
+  button:hover{background:rgba(255,240,220,.2)} button:active{transform:scale(.97)}
+  button.main{background:linear-gradient(90deg,rgba(223,230,255,.28),rgba(255,199,107,.32));font-size:18px;padding:13px 34px}
+  button:disabled{opacity:.4;cursor:default}
+  .row{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+  .mode{display:block;width:100%;margin:8px 0;padding:14px;border-radius:16px;text-align:left}
+  .mode b{display:block;font-size:17px;font-weight:500} .mode span{font-size:13px;opacity:.75}
+  .chip{padding:7px 13px;font-size:13px;margin:3px}
+  .chip.on{background:rgba(255,199,107,.35);border-color:var(--gold)}
+  .kul{width:104px;padding:14px 6px;border-radius:16px}
+  .kul i{display:block;font-style:normal;font-size:34px}
+  .stat{display:flex;justify-content:space-around;margin:12px 0;flex-wrap:wrap}
+  .stat div{min-width:90px;margin:4px} .stat b{display:block;font-size:24px;font-weight:400}
+  .stat small{opacity:.7;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+  .emoji{font-size:22px;letter-spacing:3px;margin:8px 0}
+  .fact{background:rgba(255,255,255,.06);border-radius:14px;padding:10px 14px;text-align:left;font-size:14px}
+  #top{position:fixed;top:10px;right:10px;display:flex;gap:6px;z-index:5}
+  #top button,#quit{width:40px;height:40px;padding:0;margin:0;font-size:16px;background:rgba(20,15,40,.45)}
+  #quit{position:fixed;top:10px;left:10px;z-index:5}
+  #tip{position:fixed;left:50%;top:26%;transform:translateX(-50%);width:min(560px,92%);text-align:center;font-size:clamp(16px,2.6vw,20px);
+    background:rgba(20,15,40,.55);border-radius:16px;padding:12px 16px;pointer-events:none;transition:opacity .4s;line-height:1.45}
+  #tip.hide{opacity:0} #skip{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:5}
+  .hidden{display:none!important}
+  @media (prefers-reduced-motion:reduce){.screen{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="top"><button id="bSound" title="Sound" aria-label="Toggle sound">&#9835;</button><button id="bMotion" title="Reduced motion" aria-label="Toggle reduced motion">&#9680;</button></div>
+<button id="quit" class="hidden" title="Back to menu" aria-label="Back to menu">&#10005;</button>
+<div id="tip" class="hide"></div>
+<button id="skip" class="hidden">Skip tutorial</button>
+
+<!-- Kul selection (first launch) -->
+<div id="sKul" class="screen hide"><div class="card">
+  <h2>Choose your Kul</h2><p>Your Kul travels with you: on your results and in what you share.</p>
+  <div class="row" id="kulRow"></div>
+</div></div>
+
+<!-- Title -->
+<div id="sTitle" class="screen hide"><div class="card">
+  <p class="small" style="letter-spacing:.3em">ISHA GAMES</p>
+  <h1>Nadi Shodhana</h1>
+  <p>Guide a glowing lotus boat down a river at dusk, breathing in one side and out the other.</p>
+  <button class="main" id="bBegin">Begin</button><br>
+  <button id="bHow" class="chip">How to play</button><button id="bKul" class="chip">Change Kul</button>
+  <p class="small">Breathe comfortably and never strain. This is a gentle rhythm guide, not medical instruction.</p>
+</div></div>
+
+<!-- Mode select -->
+<div id="sModes" class="screen hide"><div class="card">
+  <h2>Choose your river</h2>
+  <button class="mode" id="mDaily"><b>Daily Challenge</b><span id="dailyInfo"></span></button>
+  <div class="mode" style="border:1px solid rgba(255,230,200,.28);background:rgba(255,240,220,.06)">
+    <b>Practice</b><span>Pick a breath ratio and flow for three rounds.</span>
+    <div class="row" id="lvRow" style="margin-top:8px;justify-content:flex-start"></div>
+  </div>
+  <button class="mode" id="mTwo"><b>2-Player</b><span>Two boats, one screen. P1 A / S · P2 K / L · touch: your half, left or right.</span></button>
+  <p class="small" style="margin-top:12px">Theme</p><div class="row" id="themeRow"></div>
+</div></div>
+
+<!-- Results -->
+<div id="sResults" class="screen hide"><div class="card" id="resCard"></div></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Nadi Shodhana: alternate-nostril breathing rhythm game
+   ========================================================= */
+const SLUG = 'nadi-shodhana';
+const LINK = 'https://isha-games.vercel.app/' + SLUG + '/';
+const $ = id => document.getElementById(id);
+
+/* ---------- safe storage ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('ns_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('ns_' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+};
+
+/* ---------- seeded randomness & dates ---------- */
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function dayStr(off = 0) { const d = new Date(); d.setDate(d.getDate() + off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------- content ---------- */
+const KULS = [{ n: 'Nandi', e: '🐂' }, { n: 'Garuda', e: '🦅' }, { n: 'Naga', e: '🐍' }, { n: 'Gaja', e: '🐘' }];
+const LEVELS = [
+  { name: 'Sama', ratio: '4 : 4', inC: 4, holdC: 0, outC: 4, arc: 1, gw: .40 },
+  { name: 'Deepening', ratio: '4 : 6', inC: 4, holdC: 0, outC: 6, arc: .7, gw: .37 },
+  { name: 'Long Exhale', ratio: '4 : 8', inC: 4, holdC: 0, outC: 8, arc: .4, gw: .34 },
+  { name: 'Kumbhaka', ratio: '4 : 8 : 8', inC: 4, holdC: 8, outC: 8, arc: .15, gw: .32 }
+];
+const THEMES = {
+  dusk:  { name: 'Dusk', need: 0, sky: ['#2b2350', '#7a4a6e', '#eda06e'], water: ['#2c2850', '#8a6a8c'], bank: '#1d2134', hill: ['#4a3a66', '#2c2a48'], orb: '#ffd59a', stars: .35 },
+  dawn:  { name: 'Dawn', need: 3, sky: ['#5b6fa6', '#e3a6a2', '#ffe2b4'], water: ['#4f6290', '#e0b4a8'], bank: '#33463c', hill: ['#8a7aa6', '#5c6e7e'], orb: '#fff3cf', stars: 0 },
+  night: { name: 'Temple Night', need: 6, sky: ['#060a1c', '#121b42', '#2e3166'], water: ['#0c1432', '#30396e'], bank: '#090d1b', hill: ['#1d2244', '#11152c'], orb: '#e8ecff', stars: 1, temple: true }
+};
+const FACTS = [
+  '"Nadi Shodhana" is Sanskrit for "channel cleansing": nadi means channel or flow, shodhana means purifying.',
+  'In yogic tradition the Ida nadi is linked with the left side and cooling, lunar qualities; Pingala with the right side and warming, solar qualities.',
+  'Yoga texts describe a central channel, Sushumna, which is said to become active when the flow through Ida and Pingala is balanced.',
+  'The practice is traditionally done with Nasika (Vishnu) mudra: the right thumb gently closes the right nostril and the ring finger the left.',
+  'In pranayama, inhalation is called puraka, exhalation rechaka, and holding the breath kumbhaka.',
+  'Medieval hatha yoga texts such as the Hatha Yoga Pradipika describe alternate-nostril breathing as a foundational pranayama practice.',
+  'Physiologists have documented a natural "nasal cycle": over a few hours, airflow shifts between being stronger in the left or right nostril.',
+  'Traditional teaching starts with slow, even breathing and only gradually lengthens the exhale or adds a hold, never forcing it.'
+];
+
+/* ---------- settings & profile ---------- */
+const S = {
+  sound: store.get('sound', true),
+  reduced: store.get('reduced', window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches),
+  kul: store.get('kul', null),
+  theme: store.get('theme', 'dusk'),
+  tutDone: store.get('tutDone', false)
+};
+const isTouch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+
+/* =========================================================
+   Audio (Web Audio only, started on first gesture)
+   ========================================================= */
+const A = {
+  ctx: null, master: null, breaths: null,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const c = this.ctx = new C();
+    this.master = c.createGain(); this.master.gain.value = S.sound ? .8 : 0; this.master.connect(c.destination);
+    // soft drone: Sa + Pa with a slow swell
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+    const dg = c.createGain(); dg.gain.value = .05; lp.connect(dg); dg.connect(this.master);
+    [110, 164.8, 220, 329.6].forEach((f, i) => {
+      const o = c.createOscillator(); o.type = i % 2 ? 'sine' : 'triangle'; o.frequency.value = f; o.detune.value = (i - 1.5) * 3;
+      const g = c.createGain(); g.gain.value = [.5, .25, .2, .07][i]; o.connect(g); g.connect(lp); o.start();
+    });
+    const lfo = c.createOscillator(); lfo.frequency.value = .07; const lg = c.createGain(); lg.gain.value = .018;
+    lfo.connect(lg); lg.connect(dg.gain); lfo.start();
+    // breath "air" voices: filtered noise, panned to the active nostril
+    const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.breaths = [0, 1].map(() => {
+      const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 600; f.Q.value = .8;
+      const g = c.createGain(); g.gain.value = 0;
+      const p = c.createStereoPanner ? c.createStereoPanner() : null;
+      s.connect(f); f.connect(g); if (p) { g.connect(p); p.connect(this.master); } else g.connect(this.master);
+      s.start(); return { f, g, p };
+    });
+  },
+  breath(i, side, type, dur) {
+    const b = this.breaths && this.breaths[i]; if (!b) return; const t = this.ctx.currentTime;
+    if (b.p) b.p.pan.setTargetAtTime(side === 'L' ? -.7 : .7, t, .05);
+    b.g.gain.cancelScheduledValues(t); b.g.gain.setTargetAtTime(type === 'in' ? .09 : .07, t, .25);
+    b.f.frequency.cancelScheduledValues(t); b.f.frequency.setValueAtTime(type === 'in' ? 380 : 950, t);
+    b.f.frequency.linearRampToValueAtTime(type === 'in' ? 1000 : 340, t + dur);
+  },
+  stopBreath(i) { const b = this.breaths && this.breaths[i]; if (!b) return; const t = this.ctx.currentTime; b.g.gain.cancelScheduledValues(t); b.g.gain.setTargetAtTime(0, t, .15); },
+  bell(f, v = .1) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
+    [[1, 1, 2.2], [2.01, .4, 1.4], [3.92, .18, .8]].forEach(([m, a, dec]) => {
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dec);
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dec + .05);
+    });
+  },
+  tick(v) {
+    if (!this.ctx || v <= .02) return; const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.value = 1320; g.gain.setValueAtTime(.018 * v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .08);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + .1);
+  },
+  setOn(on) { S.sound = on; store.set('sound', on); if (this.master) this.master.gain.setTargetAtTime(on ? .8 : 0, this.ctx.currentTime, .1); }
+};
+
+/* =========================================================
+   Game model
+   ========================================================= */
+const BASE_SPEED = 2.4, BOATZ = 1.2, K = 4, VIEW = 48;
+const G = { mode: null, players: [], running: false, t: 0, unit: .62, tut: false, endT: 0, seed: 1, practiceLv: 0, lastTut: '' };
+
+/** One full alternate-nostril round: in L, out R, in R, out L (with optional holds after inhales). */
+function buildCycle(lv) {
+  const s = [], hold = () => { if (lv.holdC) s.push({ side: null, type: 'hold', counts: lv.holdC }); };
+  s.push({ side: 'L', type: 'in', counts: lv.inC }); hold();
+  s.push({ side: 'R', type: 'out', counts: lv.outC });
+  s.push({ side: 'R', type: 'in', counts: lv.inC }); hold();
+  s.push({ side: 'L', type: 'out', counts: lv.outC });
+  return s;
+}
+function makePlayer(id, plan, seed) {
+  return {
+    id, plan, pi: 0, cyc: 0, steps: buildCycle(LEVELS[plan[0].lv]), si: 0, phase: 'await', held: null, t0: 0, lastAct: 0,
+    errs: [], cycAcc: [], curAcc: [], gates: 0, gatesSeen: 0, off: 0, tOff: 0, spd: BASE_SPEED, acc: .8, dist: 0,
+    gatesArr: [], nextGate: 7, rng: mulberry(seed), fb: null, banner: { txt: LEVELS[plan[0].lv].name + ' · ' + LEVELS[plan[0].lv].ratio, t: 0 },
+    done: false, glow: { L: 0, R: 0 }, sparks: [], lastCount: 0, bx: .5, by: .85
+  };
+}
+const level = p => LEVELS[p.plan[Math.min(p.pi, p.plan.length - 1)].lv];
+const cur = p => p.steps[p.si];
+const totalCycles = p => p.plan.reduce((a, b) => a + b.c, 0);
+const doneCycles = p => p.plan.slice(0, p.pi).reduce((a, b) => a + b.c, 0) + p.cyc;
+
+function startGame(mode, lv) {
+  G.mode = mode; G.tut = mode === 'tut'; G.unit = G.tut ? .5 : .62; G.t = 0; G.endT = 0;
+  let plan, n = 1;
+  if (mode === 'daily') { G.seed = hashStr(SLUG + dayStr()); plan = [{ lv: 0, c: 2 }, { lv: 1, c: 2 }, { lv: 2, c: 2 }, { lv: 3, c: 1 }]; }
+  else if (mode === 'practice') { G.seed = (Math.random() * 1e9) | 0; G.practiceLv = lv; plan = [{ lv, c: 3 }]; }
+  else if (mode === 'two') { G.seed = (Math.random() * 1e9) | 0; plan = [{ lv: 0, c: 2 }, { lv: 1, c: 2 }, { lv: 2, c: 2 }]; n = 2; }
+  else { G.seed = 7; plan = [{ lv: 0, c: 1 }]; }
+  G.players = []; for (let i = 0; i < n; i++) G.players.push(makePlayer(i, plan, G.seed));
+  G.running = true; pointers.clear();
+  showScreen(null); $('quit').classList.remove('hidden');
+  $('skip').classList.toggle('hidden', !G.tut); $('tip').classList.toggle('hide', !G.tut);
+}
+
+/* ---------- input → breath logic ---------- */
+function press(p, side) {
+  if (!G.running || p.done || p.held) return;
+  p.lastAct = G.t;
+  if (p.phase === 'hold') { evalStep(p, G.t - p.t0, cur(p)); advance(p); if (p.done) return; p.phase = 'await'; }
+  const st = cur(p);
+  if (side === st.side) {
+    p.held = side; p.phase = 'active'; p.t0 = G.t; p.lastCount = 0;
+    A.breath(p.id, side, st.type, st.counts * G.unit);
+  } else {
+    p.fb = { txt: 'Gently, the ' + (st.side === 'L' ? 'left' : 'right') + ' side', t: G.t };
+  }
+}
+function release(p, side) {
+  if (p.held !== side) return;
+  p.held = null; p.lastAct = G.t; A.stopBreath(p.id);
+  evalStep(p, G.t - p.t0, cur(p)); advance(p);
+  if (!p.done && cur(p).type === 'hold') { p.phase = 'hold'; p.t0 = G.t; } else p.phase = 'await';
+}
+function evalStep(p, dur, st) {
+  const tgt = st.counts * G.unit, err = (dur - tgt) / tgt, acc = Math.max(0, 1 - Math.abs(err) / .5);
+  p.errs.push(err); p.curAcc.push(acc); p.acc = p.acc * .55 + acc * .45;
+  p.tOff = clamp(p.tOff * .35 + err * 1.4, -1, 1);   // short pulls to the moon bank, long to the sun bank
+  const a = Math.abs(err);
+  p.fb = { t: G.t, txt: a < .08 ? 'Steady' : a < .2 ? 'Gentle' : err < 0 ? 'A little longer' : 'A little shorter', good: a < .08 };
+}
+function advance(p) {
+  p.si++;
+  if (p.si < p.steps.length) return;
+  p.si = 0; p.cycAcc.push(p.curAcc.reduce((a, b) => a + b, 0) / Math.max(1, p.curAcc.length)); p.curAcc = [];
+  p.cyc++;
+  if (p.cyc >= p.plan[p.pi].c) {
+    p.cyc = 0; p.pi++;
+    if (p.pi >= p.plan.length) { p.done = true; p.phase = 'done'; A.bell(523, .08); onPlayerDone(); return; }
+    const lv = level(p); p.steps = buildCycle(lv); p.banner = { txt: lv.name + ' · ' + lv.ratio, t: G.t };
+    A.bell(392, .07);
+  }
+}
+function onPlayerDone() {
+  if (G.players.every(p => p.done)) G.endT = G.t + (G.tut ? 2.6 : 1.8);
+}
+
+/* ---------- keyboard ---------- */
+function keyMap(code) {
+  if (G.mode === 'two') return ({ KeyA: [0, 'L'], KeyS: [0, 'R'], KeyK: [1, 'L'], KeyL: [1, 'R'] })[code];
+  return ({ KeyA: [0, 'L'], KeyL: [0, 'R'], ArrowLeft: [0, 'L'], ArrowRight: [0, 'R'] })[code];
+}
+addEventListener('keydown', e => {
+  A.init(); if (e.repeat || !G.running) return;
+  const m = keyMap(e.code); if (m && G.players[m[0]]) { e.preventDefault(); press(G.players[m[0]], m[1]); }
+});
+addEventListener('keyup', e => { if (!G.running) return; const m = keyMap(e.code); if (m && G.players[m[0]]) release(G.players[m[0]], m[1]); });
+
+/* ---------- touch / mouse: halves (solo) or quarters (2P) ---------- */
+const pointers = new Map();
+const cv = $('cv'), ctx = cv.getContext('2d');
+cv.addEventListener('pointerdown', e => {
+  A.init(); if (!G.running) return; e.preventDefault();
+  const W = innerWidth; let pi = 0, side;
+  if (G.mode === 'two') { pi = e.clientX < W / 2 ? 0 : 1; side = (e.clientX - pi * W / 2) < W / 4 ? 'L' : 'R'; }
+  else side = e.clientX < W / 2 ? 'L' : 'R';
+  pointers.set(e.pointerId, [pi, side]); press(G.players[pi], side);
+});
+function endPointer(e) { const m = pointers.get(e.pointerId); if (!m) return; pointers.delete(e.pointerId); if (G.running && G.players[m[0]]) release(G.players[m[0]], m[1]); }
+addEventListener('pointerup', endPointer); addEventListener('pointercancel', endPointer);
+addEventListener('blur', () => { if (G.running) G.players.forEach(p => p.held && release(p, p.held)); pointers.clear(); });
+addEventListener('pointerdown', () => A.init(), { once: true });
+
+/* =========================================================
+   Update loop
+   ========================================================= */
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener('resize', resize); resize();
+
+const motes = Array.from({ length: 36 }, () => ({ x: Math.random(), y: Math.random(), ph: Math.random() * 6.28, s: .5 + Math.random() }));
+const stars = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random() * .33, a: Math.random() }));
+
+function update(dt) {
+  if (!G.running) { G.t += dt; return; }
+  G.t += dt;
+  for (const p of G.players) {
+    const lv = level(p);
+    // live drift if a breath runs past its count
+    let live = 0;
+    if (p.phase === 'active' || p.phase === 'hold') {
+      const st = cur(p), tgt = st.counts * G.unit, el = G.t - p.t0;
+      if (el > tgt) live = Math.min(1, (el - tgt) / tgt * 1.3);
+      const c = Math.floor(el / G.unit) + 1;   // soft tick per count while the guide is visible
+      if (c !== p.lastCount && c <= st.counts) { p.lastCount = c; if (G.players.length === 1) A.tick(G.tut ? 1 : lv.arc); }
+    }
+    p.off += (clamp(p.tOff + live, -1, 1) - p.off) * Math.min(1, dt * 1.8);
+    p.tOff *= 1 - dt * .08;
+    const idle = p.phase === 'await' && G.t - p.lastAct > 3 && !p.done;
+    const target = BASE_SPEED * (.45 + .55 * p.acc) * (Math.abs(p.off) > .75 ? .6 : 1) * (idle ? .55 : 1);
+    p.spd += (target - p.spd) * Math.min(1, dt * 1.2);
+    p.dist += p.spd * dt;
+    // channel glow follows the active nostril
+    for (const s of ['L', 'R']) p.glow[s] += ((p.held === s ? 1 : 0) - p.glow[s]) * Math.min(1, dt * 4);
+    // gates
+    if (!p.done && !G.tut) while (p.nextGate < p.dist + VIEW) { p.gatesArr.push({ d: p.nextGate, ok: null, h: p.rng() }); p.nextGate += 6.5 + p.rng() * 4; }
+    for (const g of p.gatesArr) if (g.ok === null && g.d <= p.dist) {
+      g.ok = Math.abs(p.off) < lv.gw; p.gatesSeen++;
+      if (g.ok) { p.gates++; A.bell(659 + (p.gates % 5) * 66, .07); burst(p, 14); }
+    }
+    p.gatesArr = p.gatesArr.filter(g => g.d > p.dist - 3);
+    for (const s of p.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += .05 * dt; s.l -= dt; }
+    p.sparks = p.sparks.filter(s => s.l > 0);
+  }
+  if (G.tut) updateTip();
+  if (G.endT && G.t >= G.endT) finish();
+}
+function burst(p, n) { if (S.reduced) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = .03 + Math.random() * .08; p.sparks.push({ x: p.bx, y: p.by, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .05, l: .8 + Math.random() * .6 }); } }
+
+/* ---------- interactive tutorial prompts ---------- */
+function updateTip() {
+  const p = G.players[0]; let t;
+  const kL = isTouch ? 'touch & hold the <b>left half</b>' : 'hold <b>A</b>', kR = isTouch ? 'touch & hold the <b>right half</b>' : 'hold <b>L</b>';
+  if (p.done) t = 'Beautiful. That is one round of Nadi Shodhana.<br><span class="small">Even breaths keep your boat centred and gliding through the gates.</span>';
+  else if (p.phase === 'active') t = (cur(p).type === 'in' ? 'Inhale' : 'Exhale') + ' slowly... let go when the arc is full.';
+  else t = [
+    'To inhale through the <span style="color:var(--silver)">left (Ida)</span>, ' + kL + '.',
+    'Now ' + kR + ' to exhale through the <span style="color:var(--gold)">right (Pingala)</span>.',
+    'Stay on the right: ' + kR + ' to inhale.',
+    'Switch sides: ' + kL + ' to exhale through the left.'][p.si];
+  if (t !== G.lastTut) { $('tip').innerHTML = t; G.lastTut = t; }
+}
+
+/* =========================================================
+   Rendering
+   ========================================================= */
+const SILVER = '#dfe6ff', GOLD = '#ffc76b';
+function render() {
+  const th = THEMES[S.theme] || THEMES.dusk;
+  ctx.clearRect(0, 0, W, H);
+  if (G.running && G.players.length === 2) {
+    const hw = W / 2;
+    G.players.forEach((p, i) => { ctx.save(); ctx.beginPath(); ctx.rect(i * hw, 0, hw, H); ctx.clip(); drawScene(p, i * hw, 0, hw, H, th); ctx.restore(); });
+    ctx.fillStyle = 'rgba(255,240,220,.25)'; ctx.fillRect(hw - 1, 0, 2, H);
+  } else drawScene(G.running ? G.players[0] : null, 0, 0, W, H, th);
+}
+
+function drawScene(p, vx, vy, vw, vh, th) {
+  const t = G.t, rm = S.reduced, hy = vy + vh * .36, bot = vy + vh * 1.02, cx = vx + vw / 2;
+  const dist = p ? p.dist : t * 1.2, off = p ? p.off : Math.sin(t * .4) * .15;
+  const pz = z => K / (K + z);
+  const bend = d => Math.sin(d * .045);
+  const Y = z => hy + (bot - hy) * pz(z);
+  const X = (z, lat) => { const q = pz(z); return cx + (bend(dist + z) - bend(dist + BOATZ)) * vw * .35 * (1 - q) + lat * vw * .52 * q; };
+
+  // sky
+  let g = ctx.createLinearGradient(0, vy, 0, hy);
+  g.addColorStop(0, th.sky[0]); g.addColorStop(.6, th.sky[1]); g.addColorStop(1, th.sky[2]);
+  ctx.fillStyle = g; ctx.fillRect(vx, vy, vw, hy - vy + 1);
+  if (th.stars) for (const s of stars) { ctx.globalAlpha = th.stars * (.3 + .5 * (rm ? s.a : (Math.sin(t + s.a * 9) * .5 + .5))) * (1 - s.y * 2); ctx.fillStyle = '#fff'; ctx.fillRect(vx + s.x * vw, vy + s.y * vh, 1.6, 1.6); }
+  ctx.globalAlpha = 1;
+  // orb (setting sun / moon)
+  const ox = cx + vw * .18, oy = hy - vh * .05, orr = Math.min(vw, vh) * .05;
+  g = ctx.createRadialGradient(ox, oy, 0, ox, oy, orr * 5); g.addColorStop(0, th.orb + 'aa'); g.addColorStop(1, th.orb + '00');
+  ctx.fillStyle = g; ctx.fillRect(ox - orr * 5, oy - orr * 5, orr * 10, orr * 10);
+  ctx.fillStyle = th.orb; ctx.beginPath(); ctx.arc(ox, oy, orr, 0, 6.29); ctx.fill();
+  // hills (two layers)
+  th.hill.forEach((col, li) => {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(vx, hy + 1);
+    for (let x = 0; x <= vw; x += 12) { const u = x / vw * 6.28 + li * 2; ctx.lineTo(vx + x, hy - vh * (.05 + li * -.02) - Math.sin(u * 1.3 + G.seed % 7) * vh * .025 - Math.sin(u * 3.1) * vh * .012); }
+    ctx.lineTo(vx + vw, hy + 1); ctx.fill();
+  });
+  if (th.temple) { // small gopuram silhouette on the far bank
+    const tx = vx + vw * .22, tb = hy - vh * .03, tw = vw * .05, thh = vh * .1; ctx.fillStyle = '#0c1028'; ctx.beginPath();
+    ctx.moveTo(tx - tw, tb); for (let i = 0; i < 5; i++) { const f = 1 - i / 5, y = tb - thh * i / 5; ctx.lineTo(tx - tw * f, y); ctx.lineTo(tx - tw * (f - .1), y); }
+    ctx.lineTo(tx, tb - thh * 1.1); for (let i = 4; i >= 0; i--) { const f = 1 - i / 5, y = tb - thh * i / 5; ctx.lineTo(tx + tw * (f - .1), y); ctx.lineTo(tx + tw * f, y); } ctx.fill();
+    ctx.fillStyle = '#ffcf7a'; ctx.globalAlpha = .6 + .3 * Math.sin(t * 3); ctx.fillRect(tx - 1.5, tb - thh * .25, 3, 4); ctx.globalAlpha = 1;
+  }
+  // banks
+  ctx.fillStyle = th.bank; ctx.fillRect(vx, hy, vw, vh - (hy - vy));
+  // river polygon
+  const N = 26, L = [], R = [];
+  for (let i = 0; i <= N; i++) { const z = VIEW * Math.pow(1 - i / N, 2); L.push([X(z, -1), Y(z)]); R.push([X(z, 1), Y(z)]); }
+  g = ctx.createLinearGradient(0, hy, 0, bot); g.addColorStop(0, th.water[1]); g.addColorStop(1, th.water[0]);
+  ctx.fillStyle = g; ctx.beginPath(); L.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
+  for (let i = N; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]); ctx.closePath(); ctx.fill();
+  // orb reflection
+  ctx.globalAlpha = .18; ctx.fillStyle = th.orb; ctx.fillRect(ox - orr * .8, hy, orr * 1.6, vh * .12); ctx.globalAlpha = 1;
+  // ripples drifting toward the viewer
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+  const k0 = Math.ceil((dist - BOATZ) / 1.3);
+  for (let k = k0; k < k0 + 34; k++) {
+    const z = k * 1.3 - (dist - BOATZ); if (z <= 0) continue;
+    const h = (Math.sin(k * 127.1) * 43758.5) % 1, lat = (Math.abs(h) * 2 - 1) * .85, q = pz(z), x = X(z, lat), y = Y(z), len = vw * .05 * q;
+    ctx.globalAlpha = .07 + .18 * q; ctx.beginPath(); ctx.moveTo(x - len, y); ctx.lineTo(x + len, y); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // Ida (left, silver) and Pingala (right, gold) channels of light along the banks
+  const flow = rm ? 0 : t * 40;
+  [[L, SILVER, p ? p.glow.L : 0], [R, GOLD, p ? p.glow.R : 0]].forEach(([pts, col, gl]) => {
+    const path = () => { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); };
+    ctx.strokeStyle = col; ctx.lineCap = 'round';
+    path(); ctx.globalAlpha = .12 + .25 * gl; ctx.lineWidth = 8 + 10 * gl; ctx.stroke();
+    path(); ctx.globalAlpha = .55 + .45 * gl; ctx.lineWidth = 2; ctx.stroke();
+    ctx.setLineDash([4, 18]); ctx.lineDashOffset = -flow * (1 + gl * 2); path(); ctx.globalAlpha = .4 + .6 * gl; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
+  });
+  ctx.globalAlpha = 1;
+
+  // gates (far ones first), boat, near gates
+  const lv = p ? level(p) : LEVELS[0];
+  const gates = p ? p.gatesArr.map(gt => ({ gt, z: gt.d - dist + BOATZ })).filter(o => o.z > 0 && o.z < VIEW).sort((a, b) => b.z - a.z) : [];
+  gates.filter(o => o.z > BOATZ).forEach(o => drawGate(o, lv, X, Y, pz, vw, vh));
+  const bx = X(BOATZ, off), by = Y(BOATZ) + (rm ? 0 : Math.sin(t * 2) * 2), bs = vw * .52 * pz(BOATZ) * .26;
+  if (p) { p.bx = (bx - vx) / vw; p.by = (by - vy) / vh; }
+  drawBoat(bx, by, bs, p);
+  gates.filter(o => o.z <= BOATZ).forEach(o => drawGate(o, lv, X, Y, pz, vw, vh));
+
+  // floating light motes
+  if (!rm) for (const m of motes) {
+    const x = vx + ((m.x + Math.sin(t * .1 * m.s + m.ph) * .03) % 1) * vw, y = vy + (m.y * .9 + .05) * vh + Math.sin(t * .5 * m.s + m.ph) * 8;
+    ctx.globalAlpha = .25 + .35 * Math.sin(t * m.s + m.ph) ** 2; ctx.fillStyle = '#ffe6b0'; ctx.beginPath(); ctx.arc(x, y, 1.6 * m.s, 0, 6.29); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (!p) return;
+  // sparks
+  ctx.fillStyle = '#fff3c4';
+  for (const s of p.sparks) { ctx.globalAlpha = Math.min(1, s.l); ctx.beginPath(); ctx.arc(vx + s.x * vw, vy + s.y * vh, 2, 0, 6.29); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  drawHUD(p, vx, vy, vw, vh, bx, by, bs);
+}
+
+function drawGate(o, lv, X, Y, pz, vw, vh) {
+  const { gt, z } = o, q = pz(z), y = Y(z), xl = X(z, -lv.gw - .06), xr = X(z, lv.gw + .06), ht = vh * .3 * q;
+  const fade = Math.min(1, (VIEW - z) / 10), col = gt.ok === false ? 'rgba(200,190,230,' : 'rgba(255,226,170,';
+  const a = fade * (gt.ok === true ? .45 : gt.ok === false ? .3 : .9);
+  ctx.lineWidth = Math.max(1, 5 * q); ctx.strokeStyle = col + a + ')'; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(xl, y); ctx.lineTo(xl, y - ht); ctx.moveTo(xr, y); ctx.lineTo(xr, y - ht); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(xl - 6 * q, y - ht); ctx.quadraticCurveTo((xl + xr) / 2, y - ht * 1.35, xr + 6 * q, y - ht); ctx.stroke();
+  ctx.strokeStyle = col + a * .25 + ')'; ctx.lineWidth = Math.max(3, 16 * q); ctx.stroke();
+  ctx.fillStyle = `hsla(${30 + gt.h * 30},100%,75%,${a})`;    // little lanterns
+  [xl, xr].forEach(x => { ctx.beginPath(); ctx.arc(x, y - ht * .7, Math.max(1.5, 6 * q), 0, 6.29); ctx.fill(); });
+  ctx.globalAlpha = .25 * a; ctx.beginPath(); ctx.ellipse((xl + xr) / 2, y, (xr - xl) / 2, 3 * q + 1, 0, 0, 6.29); ctx.fillStyle = '#ffe2aa'; ctx.fill(); ctx.globalAlpha = 1;
+}
+
+function drawBoat(x, y, s, p) {
+  // reflection glow on the water
+  let g = ctx.createRadialGradient(x, y, 0, x, y, s * 2.2); g.addColorStop(0, 'rgba(255,220,180,.35)'); g.addColorStop(1, 'rgba(255,220,180,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, s * 2.2, s * .8, 0, 0, 6.29); ctx.fill();
+  const tilt = p ? p.off * .25 : 0;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(tilt);
+  // outer then inner petals
+  [[9, 1, '#f7b9c9', '#fbe3ea'], [7, .68, '#ffd6e0', '#fff4f6']].forEach(([n, sc, c1, c2], li) => {
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI + (i + .5) / n * Math.PI; ctx.save(); ctx.rotate(a + Math.PI / 2); ctx.scale(1, .45 + li * .1);
+      const pg = ctx.createLinearGradient(0, 0, 0, -s * sc); pg.addColorStop(0, c1); pg.addColorStop(1, c2); ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * .32 * sc, -s * .55 * sc, 0, -s * sc); ctx.quadraticCurveTo(-s * .32 * sc, -s * .55 * sc, 0, 0); ctx.fill(); ctx.restore();
+    }
+  });
+  ctx.fillStyle = '#c98a4b'; ctx.beginPath(); ctx.ellipse(0, -s * .05, s * .32, s * .1, 0, 0, 6.29); ctx.fill();
+  // diya flame
+  const fl = S.reduced ? 1 : 1 + Math.sin(G.t * 13) * .08 + Math.sin(G.t * 7.3) * .06;
+  g = ctx.createRadialGradient(0, -s * .3, 0, 0, -s * .3, s * .6); g.addColorStop(0, 'rgba(255,210,120,.6)'); g.addColorStop(1, 'rgba(255,210,120,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -s * .3, s * .6, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.moveTo(0, -s * .45 * fl); ctx.quadraticCurveTo(s * .09, -s * .2, 0, -s * .12); ctx.quadraticCurveTo(-s * .09, -s * .2, 0, -s * .45 * fl); ctx.fill();
+  ctx.restore();
+}
+
+function keyLabel(p, side) { return G.mode === 'two' ? (p.id ? { L: 'K', R: 'L' } : { L: 'A', R: 'S' })[side] : (side === 'L' ? 'A' : 'L'); }
+
+function drawHUD(p, vx, vy, vw, vh, bx, by, bs) {
+  const lv = level(p), cx = vx + vw / 2, small = Math.min(vw, vh), fs = clamp(small * .035, 12, 18);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // top line: player tag / gates / round dots
+  ctx.font = `500 ${fs}px system-ui,sans-serif`; ctx.fillStyle = 'rgba(255,247,236,.85)';
+  const tag = G.mode === 'two' ? 'P' + (p.id + 1) + '  ·  ' : '';
+  if (!G.tut) ctx.fillText(tag + 'Gates ' + p.gates + '   ·   ' + lv.name + ' ' + lv.ratio, cx, vy + 30);
+  const tc = totalCycles(p), dc = doneCycles(p);
+  for (let i = 0; i < tc; i++) { ctx.globalAlpha = i < dc ? .95 : .3; ctx.fillStyle = i < dc ? GOLD : '#fff'; ctx.beginPath(); ctx.arc(cx + (i - (tc - 1) / 2) * 14, vy + 52, 4, 0, 6.29); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  // level banner
+  const bt = G.t - p.banner.t;
+  if (bt < 2.5 && !G.tut) { ctx.globalAlpha = Math.min(1, bt * 2, (2.5 - bt) * 2); ctx.font = `300 ${fs * 1.7}px system-ui,sans-serif`; ctx.fillStyle = '#fff7ec'; ctx.fillText(p.banner.txt, cx, vy + vh * .3); ctx.globalAlpha = 1; }
+  if (p.done) { ctx.font = `300 ${fs * 1.4}px system-ui,sans-serif`; ctx.fillStyle = '#fff7ec'; ctx.fillText('Complete · resting on the river', cx, vy + vh * .16); return; }
+  // breath guide arc
+  const st = cur(p), r = small * .07 + 10, gy = vy + vh * .16;
+  const col = st.type === 'hold' ? '#e7dcff' : st.side === 'L' ? SILVER : GOLD, arcA = G.tut ? 1 : lv.arc;
+  let prog = 0, cnt = 0;
+  if (p.phase === 'active' || p.phase === 'hold') { const el = G.t - p.t0; prog = el / (st.counts * G.unit); cnt = Math.min(st.counts, Math.floor(el / G.unit) + 1); }
+  ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,.14)'; ctx.beginPath(); ctx.arc(cx, gy, r, 0, 6.29); ctx.stroke();
+  if (prog > 0) {
+    ctx.globalAlpha = arcA; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(cx, gy, r, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.min(1, prog)); ctx.stroke();
+    if (prog > 1) { ctx.globalAlpha = .6; ctx.strokeStyle = '#f2a9b8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, gy, r + 8, -Math.PI / 2, -Math.PI / 2 + 6.283 * Math.min(1, prog - 1)); ctx.stroke(); }
+    ctx.globalAlpha = Math.max(arcA, .0); ctx.font = `300 ${r * .8}px system-ui,sans-serif`; ctx.fillStyle = col; ctx.fillText(cnt, cx, gy + 1);
+    ctx.globalAlpha = 1;
+  } else if (!S.reduced) { ctx.globalAlpha = .3 + .25 * Math.sin(G.t * 3); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx, gy, r * .35, 0, 6.29); ctx.fill(); ctx.globalAlpha = 1; }
+  const word = st.type === 'hold' ? 'Hold · rest, press nothing' : (st.type === 'in' ? 'Inhale' : 'Exhale') + ' · ' + (st.side === 'L' ? 'left' : 'right') + '  ' + st.counts;
+  ctx.font = `400 ${fs}px system-ui,sans-serif`; ctx.fillStyle = col; ctx.fillText(word, cx, gy + r + 22);
+  if (p.phase === 'await') { ctx.globalAlpha = .75; ctx.fillText('hold ' + keyLabel(p, st.side) + (isTouch ? ' / touch ' + (st.side === 'L' ? 'left' : 'right') : ''), cx, gy + r + 22 + fs * 1.3); ctx.globalAlpha = 1; }
+  // key caps in lower corners
+  ['L', 'R'].forEach(s => {
+    const kx = s === 'L' ? vx + 36 : vx + vw - 36, ky = vy + vh - 40, on = p.held === s, want = p.phase === 'await' && st.side === s;
+    ctx.globalAlpha = on ? 1 : want ? .55 + .3 * Math.sin(G.t * 4) : .3;
+    ctx.strokeStyle = s === 'L' ? SILVER : GOLD; ctx.lineWidth = 2; ctx.fillStyle = on ? (s === 'L' ? 'rgba(223,230,255,.3)' : 'rgba(255,199,107,.3)') : 'rgba(0,0,0,.2)';
+    ctx.beginPath(); ctx.arc(kx, ky, 22, 0, 6.29); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = s === 'L' ? SILVER : GOLD; ctx.font = `500 16px system-ui,sans-serif`; ctx.fillText(keyLabel(p, s), kx, ky + 1);
+    ctx.font = `400 10px system-ui,sans-serif`; ctx.fillText(s === 'L' ? 'IDA' : 'PINGALA', kx, ky - 32);
+  });
+  ctx.globalAlpha = 1;
+  // step feedback floating over the boat
+  if (p.fb) { const ft = G.t - p.fb.t; if (ft < 1.3) { ctx.globalAlpha = 1 - ft / 1.3; ctx.font = `400 ${fs}px system-ui,sans-serif`; ctx.fillStyle = p.fb.good ? '#fff1c2' : '#f3e6ff'; ctx.fillText(p.fb.txt, bx, by - bs * 1.3 - ft * 20); ctx.globalAlpha = 1; } }
+}
+
+/* =========================================================
+   Results, progression, sharing
+   ========================================================= */
+function stats(p) {
+  const errs = p.errs, n = Math.max(1, errs.length);
+  const accs = p.cycAcc, avgAcc = accs.reduce((a, b) => a + b, 0) / Math.max(1, accs.length);
+  const mean = errs.reduce((a, b) => a + b, 0) / n, sd = Math.sqrt(errs.reduce((a, b) => a + (b - mean) ** 2, 0) / n);
+  const even = clamp(1 - sd / .35, 0, 1);
+  return { gates: p.gates, seen: p.gatesSeen, avgAcc, even, score: p.gates * 50 + Math.round(avgAcc * 400) + Math.round(even * 600),
+    row: accs.map(a => a > .85 ? '🪷' : a > .6 ? '🌊' : '🍃').join('') };
+}
+const fact = () => FACTS[(Math.random() * FACTS.length) | 0];
+const kulObj = () => KULS.find(k => k.n === S.kul) || KULS[0];
+
+function finish() {
+  G.running = false; G.endT = 0; $('quit').classList.add('hidden'); $('skip').classList.add('hidden'); $('tip').classList.add('hide');
+  G.players.forEach(p => A.stopBreath(p.id));
+  if (G.tut) { S.tutDone = true; store.set('tutDone', true); openModes(); return; }
+  const before = unlockedThemes();
+  store.set('games', store.get('games', 0) + 1);
+  const st = G.players.map(stats);
+  if (st[0].even > store.get('bestEven', 0) && G.mode !== 'two') store.set('bestEven', st[0].even);
+  const kul = kulObj(); let html = '', share = '';
+  if (G.mode === 'two') {
+    const [a, b] = st, w = a.gates !== b.gates ? (a.gates > b.gates ? 0 : 1) : (a.even === b.even ? -1 : a.even > b.even ? 0 : 1);
+    html = `<h2>${w < 0 ? 'Two rivers, one rhythm' : 'Player ' + (w + 1) + ' flows furthest'}</h2>
+      <div class="stat">${st.map((s, i) => `<div><small>Player ${i + 1}</small><b>${s.gates} gates</b><small>${Math.round(s.even * 100)}% even</small><div class="emoji">${s.row}</div></div>`).join('')}</div>`;
+    share = `Nadi Shodhana · 2-Player ${kul.e}\nP1 ${a.row} ${a.gates} gates · ${Math.round(a.even * 100)}% even\nP2 ${b.row} ${b.gates} gates · ${Math.round(b.even * 100)}% even\n${LINK}`;
+  } else {
+    const s = st[0], key = G.mode === 'daily' ? 'best_daily' : 'best_p' + G.practiceLv, best = store.get(key, 0), isBest = s.score > best;
+    if (isBest) store.set(key, s.score);
+    let streak = store.get('streak', 0);
+    if (G.mode === 'daily') {
+      const last = store.get('lastDaily', ''); if (last !== dayStr()) { streak = last === dayStr(-1) ? streak + 1 : 1; store.set('streak', streak); store.set('lastDaily', dayStr()); }
+    }
+    const title = G.mode === 'daily' ? 'Daily ' + dayStr() : 'Practice · ' + LEVELS[G.practiceLv].name + ' ' + LEVELS[G.practiceLv].ratio;
+    html = `<p class="small">${title}</p><h2>${s.even < .5 ? 'Breathe. Begin again.' : s.even < .8 ? 'The river softens.' : 'Steady as the river.'}</h2>
+      <p style="font-size:15px">${kul.e} ${kul.n} Kul</p><div class="emoji">${s.row}</div>
+      <div class="stat"><div><b>${s.score}</b><small>Score${isBest ? ' · best!' : ''}</small></div><div><b>${s.gates}/${s.seen}</b><small>Gates</small></div>
+      <div><b>${Math.round(s.even * 100)}%</b><small>Evenness</small></div></div>
+      <p class="small">Personal best ${Math.max(best, s.score)}${G.mode === 'daily' ? ' · Daily streak ' + streak : ''}</p>`;
+    share = `Nadi Shodhana ${G.mode === 'daily' ? dayStr() : 'Practice'} ${kul.e} ${kul.n} Kul\n${s.row}\nGates ${s.gates} · Evenness ${Math.round(s.even * 100)}% · Score ${s.score}${G.mode === 'daily' ? '\nStreak ' + streak : ''}\n${LINK}`;
+  }
+  const newly = unlockedThemes().filter(t => !before.includes(t));
+  if (newly.length) html += `<p style="color:var(--gold)">New theme unlocked: ${newly.map(t => THEMES[t].name).join(', ')}</p>`;
+  html += `<div class="fact"><b>Did you know?</b><br>${fact()}</div>
+    <p class="small">Evenness rewards steady, consistent breaths over speed. Always breathe comfortably; if you feel any strain, return to normal breathing.</p>
+    <div class="row"><button id="rShare">Share result</button><button class="main" id="rAgain">Again</button><button id="rMenu">Menu</button></div>`;
+  $('resCard').innerHTML = html;
+  $('rShare').onclick = () => copyText(share, $('rShare'));
+  $('rAgain').onclick = () => startGame(G.mode, G.practiceLv);
+  $('rMenu').onclick = openModes;
+  showScreen('sResults');
+}
+function copyText(txt, btn) {
+  const ok = () => { btn.textContent = 'Copied!'; setTimeout(() => btn.textContent = 'Share result', 1600); };
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { btn.textContent = 'Copy failed'; } ta.remove(); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(ok, fallback); else fallback();
+}
+function unlockedThemes() {
+  const g = store.get('games', 0), be = store.get('bestEven', 0);
+  return Object.keys(THEMES).filter(k => g >= THEMES[k].need || (k === 'night' && be >= .85));
+}
+
+/* =========================================================
+   Screens & menus
+   ========================================================= */
+function showScreen(id) { ['sKul', 'sTitle', 'sModes', 'sResults'].forEach(s => $(s).classList.toggle('hide', s !== id)); }
+function openModes() {
+  const last = store.get('lastDaily', ''), streak = (last === dayStr() || last === dayStr(-1)) ? store.get('streak', 0) : 0;
+  $('dailyInfo').textContent = `Today's river, the same for everyone. Streak ${streak}${last === dayStr() ? ' · done today' : ''} · Best ${store.get('best_daily', 0)}`;
+  $('lvRow').innerHTML = LEVELS.map((l, i) => `<button class="chip" data-lv="${i}">${l.ratio}</button>`).join('');
+  $('lvRow').querySelectorAll('button').forEach(b => b.onclick = () => startGame('practice', +b.dataset.lv));
+  const un = unlockedThemes();
+  $('themeRow').innerHTML = Object.keys(THEMES).map(k => `<button class="chip ${S.theme === k ? 'on' : ''}" data-t="${k}" ${un.includes(k) ? '' : 'disabled'}>${THEMES[k].name}${un.includes(k) ? '' : ' · ' + THEMES[k].need + ' games'}</button>`).join('');
+  $('themeRow').querySelectorAll('button').forEach(b => b.onclick = () => { S.theme = b.dataset.t; store.set('theme', S.theme); openModes(); });
+  showScreen('sModes');
+}
+function openKul() {
+  $('kulRow').innerHTML = KULS.map(k => `<button class="kul" data-k="${k.n}"><i>${k.e}</i>${k.n}</button>`).join('');
+  $('kulRow').querySelectorAll('button').forEach(b => b.onclick = () => { S.kul = b.dataset.k; store.set('kul', S.kul); showScreen('sTitle'); });
+  showScreen('sKul');
+}
+function quit() { G.running = false; G.endT = 0; G.players.forEach(p => A.stopBreath(p.id)); $('quit').classList.add('hidden'); $('skip').classList.add('hidden'); $('tip').classList.add('hide'); openModes(); }
+
+$('bBegin').onclick = () => { A.init(); S.tutDone ? openModes() : startGame('tut'); };
+$('bHow').onclick = () => { A.init(); startGame('tut'); };
+$('bKul').onclick = openKul;
+$('mDaily').onclick = () => startGame('daily');
+$('mTwo').onclick = () => startGame('two');
+$('quit').onclick = quit;
+$('skip').onclick = () => { S.tutDone = true; store.set('tutDone', true); quit(); };
+function syncToggles() { $('bSound').style.opacity = S.sound ? 1 : .4; $('bMotion').style.opacity = S.reduced ? 1 : .4; $('bMotion').title = 'Reduced motion: ' + (S.reduced ? 'on' : 'off'); }
+$('bSound').onclick = () => { A.init(); A.setOn(!S.sound); syncToggles(); };
+$('bMotion').onclick = () => { S.reduced = !S.reduced; store.set('reduced', S.reduced); syncToggles(); };
+syncToggles();
+S.kul ? showScreen('sTitle') : openKul();
+
+/* ---------- main loop ---------- */
+let last = performance.now();
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; update(dt); render(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
