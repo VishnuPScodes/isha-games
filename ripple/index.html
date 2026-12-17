@@ -77,10 +77,10 @@
   #toggles{position:fixed;top:10px;right:10px;z-index:9;display:flex;gap:6px}
   .tg{padding:7px 12px;font-size:13px}
   .tg.off{opacity:.55;text-decoration:line-through}
-  #hint{position:fixed;left:0;right:0;bottom:80px;text-align:center;z-index:4;pointer-events:none;padding:0 16px;
+  #hint{position:fixed;left:0;right:0;bottom:80px;max-width:720px;margin:0 auto;text-align:center;z-index:4;pointer-events:none;padding:0 16px;
     font-family:Georgia,serif;font-size:18px;color:var(--ink);text-shadow:0 2px 12px #000;opacity:0;transition:opacity .5s}
   #hint.on{opacity:1}
-  #ghostTag{position:fixed;left:12px;top:64px;z-index:4;font-size:13px;color:#cfe3ee;display:none;text-shadow:0 1px 6px #000}
+  #ghostTag{font-size:13px;color:#cfe3ee;display:none;text-shadow:0 1px 6px #000;margin-top:3px;max-width:46vw}
   #toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:rgba(17,31,38,.94);border:1px solid var(--line);
     padding:9px 18px;border-radius:999px;z-index:20;font-size:15px;opacity:0;transition:opacity .4s;pointer-events:none;max-width:92vw;text-align:center}
   #toast.on{opacity:1}
@@ -88,9 +88,13 @@
   #breath.on{display:flex}
   #bcirc{width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(246,194,107,.5),rgba(95,179,168,.15));border:2px solid var(--gold);transform:scale(.55);transition:transform 1.8s ease-in-out}
   #btext{margin:26px 0 10px;font-family:Georgia,serif;font-size:24px;color:var(--gold)}
-  @media (max-width:600px){h1{font-size:44px}.btn{padding:11px 20px}#bar button{padding:9px 10px;font-size:13px}
-    #top.on{flex-wrap:wrap}#top .spacer{display:none}#counter{order:3;width:100%;margin-top:-2px}#pondName{font-size:17px}#pondSub{font-size:12px}
-    .tg{padding:6px 9px;font-size:12px}#toggles{top:8px;right:8px;gap:4px}#cntBig{font-size:22px}}
+  /* phones: toggles get their own row, the pond title/counter sit below it, buttons are >=44px tall */
+  @media (max-width:600px){h1{font-size:44px}.btn{padding:11px 20px}
+    .screen{padding:50px 10px 10px}.panel{max-height:calc(100vh - 60px);padding:20px 16px 16px}
+    #bar{gap:6px;padding:6px 8px 10px}#bar button{padding:0 12px;min-height:44px;font-size:14px}#bar button.main{flex-basis:100%;max-width:300px}
+    #top{top:46px;padding:4px 12px}#top .spacer{display:none}#pondName{font-size:17px}#pondSub{font-size:12px}
+    #counter{text-align:right}#cntBig{font-size:20px}#counter small{font-size:12px}#ghostTag{font-size:12px;max-width:52vw}
+    .tg{padding:0 12px;min-height:38px;font-size:13px}#toggles{top:6px;right:6px;gap:5px}#hint{font-size:15px;line-height:1.3}}
 </style>
 </head>
 <body>
@@ -104,11 +108,10 @@
 
 <!-- in-game HUD -->
 <div id="top">
-  <div><div id="pondName"></div><div id="pondSub"></div></div>
+  <div><div id="pondName"></div><div id="pondSub"></div><div id="ghostTag"></div></div>
   <div id="counter"><b id="cntBig"></b><small id="cntSmall"></small></div>
   <div style="width:150px" class="spacer"></div>
 </div>
-<div id="ghostTag"></div>
 <div id="hint"></div>
 <div id="bar">
   <button id="bUndo">Undo (U)</button>
@@ -330,31 +333,60 @@ function solve(pond,kmax){
   return null;
 }
 function T_slots(pond,kmax){return (pond.gap||0)>0?kmax:1}
+// Why did a flower stay closed? Returns a short, kind reason per flower (null if it bloomed).
+function missReasons(pond,plan,ev){
+  const gap=pond.gap||0;
+  return pond.flowers.map((f,i)=>{
+    if(isFinite(ev.bloomT[i]))return null;
+    const ts=ev.arrs[i];
+    if(f.tw&&ts.length===1)return 'only one ripple came';
+    if(f.tw&&ts.length>1){let d=Infinity;for(let j=1;j<ts.length;j++)d=Math.min(d,ts[j]-ts[j-1]);return 'ripples '+d.toFixed(1)+' s apart'}
+    // nothing arrived: was a ripple in range but blocked (shadow / calm water), or simply too far?
+    let calm=false,shadow=false;
+    plan.forEach((n,s)=>{const sx=nodeX(n),sy=nodeY(n);for(const im of images(sx,sy)){
+      const p=fpos(f,s*gap+Math.hypot(im.x-f.x,im.y-f.y)/SPEED);
+      if(Math.hypot(im.x-p.x,im.y-p.y)>pond.R)continue;
+      for(const o of pond.obs)if(pathBlocked({obs:[o]},sx,sy,im,p.x,p.y)){if(o.k==='calm')calm=true;else shadow=true}
+    }});
+    return shadow?'in a shadow':calm?'calm water stopped it':'out of reach';
+  });
+}
 /*ENGINE_END*/
 /*PONDS_START*/
 // ===== Hand-designed story ponds (min/sol verified by the solver) =====
+// key for personal bests: redesigned ponds get a new key so stale ghosts are not replayed
+const pkey=p=>p.id+(p.v?'v'+p.v:'');
 const STORY_PONDS=[
- {id:'s1',name:'The Last Tree',R:46,gap:0,
-  obs:[{k:'stone',x:78,y:42,r:4.2},{k:'reed',x:28,y:22,r:3},{k:'reed',x:96,y:62,r:3}],
-  flowers:[{x:46,y:40},{x:68,y:30},{x:64,y:56},{x:48,y:58}]},
- {id:'s2',name:'A Neighbour\'s Pot',R:38,gap:0,
-  obs:[{k:'stone',x:60,y:40,r:7},{k:'reed',x:60,y:16,r:3},{k:'reed',x:60,y:66,r:3}],
-  flowers:[{x:18,y:24},{x:26,y:56},{x:34,y:40},{x:102,y:26},{x:96,y:56},{x:86,y:40}]},
+ // Each story pond teaches one idea; the solver checks that the idea is really needed (see the notes).
+ // v:2 marks a redesigned pond so old personal bests/ghosts from the earlier layout are not reused.
+ // 1: one pebble can reach every flower, but the stone casts a shadow. Only 5 of 89 spots see all five.
+ {id:'s1',v:2,name:'The Last Tree',R:44,gap:0,
+  obs:[{k:'stone',x:60,y:40,r:6},{k:'reed',x:22,y:18,r:3},{k:'reed',x:100,y:64,r:3}],
+  flowers:[{x:50,y:30},{x:73,y:62},{x:59,y:56},{x:75,y:42},{x:43,y:45}]},
+ // 2: the flower in the stone "pot" can only be reached by an echo off the bank (without echoes: unsolvable).
+ {id:'s2',v:2,name:'A Neighbour\'s Pot',R:44,gap:0,
+  obs:[{k:'stone',x:50,y:9,r:5},{k:'stone',x:70,y:9,r:5},{k:'stone',x:60,y:19,r:5.5},{k:'reed',x:53,y:17,r:3},{k:'reed',x:67,y:17,r:3}],
+  flowers:[{x:60,y:8},{x:34,y:69},{x:11,y:30},{x:97,y:65},{x:73,y:28}]},
+ // 3: a twin flower needs two ripples arriving together: two pebbles at equal distances.
  {id:'s3',name:'The School Pond',R:42,gap:0,
   obs:[{k:'stone',x:60,y:22,r:4},{k:'stone',x:60,y:60,r:4},{k:'reed',x:14,y:70,r:3}],
   flowers:[{x:24,y:46},{x:96,y:46},{x:60,y:40,tw:1},{x:42,y:16}]},
- {id:'s4',name:'Channels of Hope',R:36,gap:0,
+ // 4: calm zones split the pond into channels (ignoring them, 2 pebbles would do; with them, 3).
+ {id:'s4',v:2,name:'Channels of Hope',R:36,gap:0,
   obs:[{k:'calm',x:44,y:40,r:11},{k:'calm',x:82,y:40,r:10},{k:'stone',x:64,y:18,r:4},{k:'reed',x:64,y:64,r:3}],
-  flowers:[{x:12,y:40},{x:108,y:40},{x:60,y:8},{x:60,y:72},{x:24,y:64},{x:96,y:16},{x:100,y:68},{x:20,y:14}]},
- {id:'s5',name:'The Waiting Well',R:40,gap:1.6,
+  flowers:[{x:91,y:52},{x:90,y:6},{x:103,y:61},{x:13,y:40},{x:111,y:9},{x:48,y:20},{x:7,y:70},{x:79,y:63}]},
+ // 5: pebbles fall 1.6 s apart, so a twin needs the later pebble to be closer (dropped together, 2 would do).
+ {id:'s5',v:2,name:'The Waiting Well',R:40,gap:1.6,
   obs:[{k:'stone',x:40,y:20,r:4},{k:'stone',x:80,y:60,r:4},{k:'reed',x:20,y:62,r:3}],
-  flowers:[{x:60,y:40,tw:1},{x:104,y:36},{x:14,y:44},{x:60,y:10},{x:60,y:72},{x:100,y:70,tw:1}]},
+  flowers:[{x:28,y:38,tw:1},{x:8,y:10},{x:99,y:65},{x:81,y:17},{x:9,y:36},{x:50,y:14,tw:1}]},
+ // 6: lily pads drift; a plan made for pads at rest misses them.
  {id:'s6',name:'Floating Gardens',R:34,gap:0,
   obs:[{k:'stone',x:60,y:40,r:5},{k:'calm',x:30,y:60,r:8},{k:'reed',x:92,y:42,r:3}],
   flowers:[{x:26,y:20,pad:1,mv:{dx:1,dy:0,a:10,per:9}},{x:94,y:18,pad:1,mv:{dx:-1,dy:0,a:10,per:9}},{x:100,y:62,pad:1,mv:{dx:0,dy:1,a:8,per:8}},{x:60,y:68,pad:1},{x:60,y:12,tw:1,pad:1},{x:12,y:44,pad:1,mv:{dx:0,dy:1,a:8,per:10}}]},
- {id:'s7',name:'Before the Monsoon',R:36,gap:0,
+ // 7: everything. Planning for pads at rest fails (they drift), and the stones' shadows cost a pebble.
+ {id:'s7',v:2,name:'Before the Monsoon',R:36,gap:0,
   obs:[{k:'stone',x:44,y:30,r:4},{k:'stone',x:76,y:50,r:4},{k:'calm',x:60,y:40,r:8},{k:'reed',x:20,y:66,r:3},{k:'reed',x:100,y:14,r:3}],
-  flowers:[{x:14,y:18,pad:1,mv:{dx:0,dy:1,a:8,per:9}},{x:106,y:62,pad:1,mv:{dx:0,dy:-1,a:8,per:9}},{x:26,y:46},{x:94,y:34},{x:60,y:12,tw:1},{x:60,y:68,tw:1},{x:12,y:70},{x:108,y:10},{x:36,y:64,pad:1}]},
+  flowers:[{x:8,y:56,pad:1,mv:{dx:0,dy:1,a:8,per:9}},{x:90,y:50,pad:1,mv:{dx:0,dy:-1,a:8,per:9}},{x:76,y:13},{x:26,y:56},{x:39,y:21,tw:1},{x:18,y:45,tw:1},{x:108,y:8},{x:84,y:64},{x:54,y:21,pad:1}]},
 ];
 // Tutorial micro-ponds
 const TUT_PONDS=[
@@ -363,18 +395,22 @@ const TUT_PONDS=[
 /*PONDS_END*/
 /*GEN_START*/
 // ===== Procedural pond generator: plants a known solution, then the solver finds the true minimum =====
+// target = the minimum the pond must need; smaller ripple range at higher k keeps flowers from being covered cheaply.
 const LEVELS=[null,
- {k:2,stones:0,calm:0,twins:0,flowers:5},
- {k:2,stones:2,calm:0,twins:0,flowers:6},
- {k:3,stones:2,calm:0,twins:0,flowers:7},
- {k:3,stones:2,calm:1,twins:1,flowers:7},
- {k:3,stones:2,calm:1,twins:1,flowers:8,gap:1.5},
- {k:4,stones:3,calm:1,twins:1,flowers:9},
- {k:4,stones:3,calm:2,twins:2,flowers:10}];
+ {k:2,target:1,stones:1,calm:0,twins:0,flowers:5},
+ {k:2,target:2,stones:2,calm:0,twins:0,flowers:6},
+ {k:3,target:2,stones:2,calm:0,twins:1,flowers:6},
+ {k:3,target:3,stones:2,calm:1,twins:0,flowers:7},
+ {k:3,target:3,stones:2,calm:1,twins:1,flowers:7,gap:1.5},
+ {k:4,target:3,stones:3,calm:1,twins:1,flowers:8},
+ {k:4,target:4,stones:3,calm:2,twins:1,flowers:9}];
+// daily pond recipe: always needs 3 or 4 pebbles, with one twin
+function dailyOpts(r){const k=r()<0.55?3:4;return {k,target:3,stones:2,calm:1,twins:1,flowers:k===3?7:8,name:'Daily Pond'}}
 function genPond(seed,o){
   const rnd=mulberry32(seed);let fallback=null;
-  const R=(o.k>=4?38:44)+Math.floor(rnd()*6);
-  for(let att=0;att<40;att++){
+  const target=o.target||Math.max(2,o.k-1);
+  for(let att=0;att<60;att++){
+    const R=(o.k>=4?31:o.k===3?37:43)+Math.floor(rnd()*5);
     const pond={id:'g'+seed,name:o.name||'A Quiet Pond',R,gap:o.gap||0,obs:[],flowers:[]};
     const add=(k,r)=>{for(let q=0;q<40;q++){const x=Math.round(14+rnd()*(FW-28)),y=Math.round(14+rnd()*(FH-28));
       if(pond.obs.every(b=>Math.hypot(b.x-x,b.y-y)>b.r+r+8)){pond.obs.push({k,x,y,r});return}}};
@@ -382,9 +418,13 @@ function genPond(seed,o){
     for(let i=0;i<(o.stones||0);i++)add('stone',3.5+Math.floor(rnd()*2));
     for(let i=0;i<2;i++)add('reed',3);
     const valid=[];for(let n=0;n<NN;n++)if(nodeValid(pond,n))valid.push(n);
-    const plan=[];while(plan.length<o.k){const n=valid[Math.floor(rnd()*valid.length)];if(plan.indexOf(n)<0)plan.push(n)}
+    // planted pebbles are spread apart so each one owns its own patch of flowers
+    const plan=[];let tries=0;
+    while(plan.length<o.k&&tries++<400){const n=valid[Math.floor(rnd()*valid.length)];
+      if(plan.every(m=>Math.hypot(nodeX(m)-nodeX(n),nodeY(m)-nodeY(n))>=(tries<300?R*0.95:12)))plan.push(n)}
+    if(plan.length<o.k)continue;
     const gap=pond.gap,free=(x,y,m)=>x>=m&&x<=FW-m&&y>=m&&y<=FH-m&&pond.obs.every(b=>Math.hypot(b.x-x,b.y-y)>b.r+3.5)&&pond.flowers.every(f=>Math.hypot(f.x-x,f.y-y)>9);
-    // twins: need all-plan meeting but no single pebble alone
+    // twins: bloomed by the planted plan but by no single planted pebble alone
     for(let t=0;t<(o.twins||0)&&o.k>=2;t++){
       for(let q=0;q<500;q++){
         const x=Math.round(8+rnd()*(FW-16)),y=Math.round(8+rnd()*(FH-16));
@@ -398,17 +438,22 @@ function genPond(seed,o){
     let guard=0;
     while(pond.flowers.length<o.flowers&&guard++<600){
       const s=pond.flowers.length%plan.length,n=plan[s];
-      const a=rnd()*6.283,d=8+rnd()*(R-14),x=Math.round(nodeX(n)+Math.cos(a)*d),y=Math.round(nodeY(n)+Math.sin(a)*d);
+      // flowers sit on the far side of their pebble, away from the other planted pebbles
+      const a=rnd()*6.283,d=8+rnd()*(R-12),x=Math.round(nodeX(n)+Math.cos(a)*d),y=Math.round(nodeY(n)+Math.sin(a)*d);
       if(!free(x,y,6))continue;
       const f={x,y};if(arrivals(pond,nodeX(n),nodeY(n),s*gap,f).length===0)continue;
       if(rnd()<0.35)f.pad=1;pond.flowers.push(f);
     }
     if(pond.flowers.length<Math.max(3,o.flowers-2))continue;
     const res=solve(pond,o.k);if(!res)continue;
-    pond.min=res.min;pond.sol=res.sol;fallback=pond;
-    if(res.min>=Math.max(2,o.k-(o.relax===undefined?1:o.relax))||o.k===1)return pond;
+    pond.min=res.min;pond.sol=res.sol;
+    if(!fallback||res.min>fallback.min)fallback=pond;
+    if(res.min>=target)return pond;
   }
-  return fallback;
+  if(fallback)return fallback;
+  // last resort (never seen in tests): a gentle two-pebble pond that is always solvable
+  const p={id:'g'+seed,name:o.name||'A Quiet Pond',R:44,gap:0,obs:[{k:'stone',x:60,y:40,r:5}],flowers:[{x:15,y:20},{x:25,y:60},{x:100,y:18},{x:105,y:62}]};
+  const r=solve(p,4);p.min=r.min;p.sol=r.sol;return p;
 }
 /*GEN_END*/
 // ===== UI / RENDERING / GAME FLOW =====
@@ -456,7 +501,7 @@ let dailyCache=null;
 function dailyPond(){
   const d=todayStr();if(dailyCache&&dailyCache.date===d)return dailyCache.pond;
   const seed=hashStr('ripple-daily-'+d),r=mulberry32(seed);
-  const o={k:r()<0.55?3:4,stones:2,calm:1,twins:1,flowers:8,name:'Daily Pond'};
+  const o=dailyOpts(r);
   const p=genPond(seed,o);p.id='d'+d;p.name='Daily Pond '+d;dailyCache={date:d,pond:p};return p;
 }
 // A decorative pond for menus (flowers bloom as the village grows greener)
@@ -505,12 +550,26 @@ function applySound(){if(AU.master)AU.master.gain.setTargetAtTime(SV.snd?0.8:0,A
 function applyRM(){document.body.classList.toggle('rm',RM);$('rmBtn').classList.toggle('off',RM)}
 
 // ---------- layout ----------
-function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);layout()}
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);layout();if(G)updateHUD()}
+// On tall (portrait) screens the pond is drawn rotated 90 degrees so it fills the phone and nodes are far apart.
+// The puzzle itself is unchanged; only the world->screen transform differs (see inWorld / toWorld / w2s).
 function layout(){
-  const hud=G&&(ST==='game'||ST==='breath'||ST==='results'||ST==='chapter');
-  const top=hud?(W<600?100:86):10,bot=hud?(W<600?128:120):10,aw=W-20,ah=H-top-bot,s=Math.min(aw/FW,ah/FH);
-  LAY={s,x:(W-FW*s)/2,y:top+(ah-FH*s)/2};
+  const hud=G&&(ST==='game'||ST==='breath');
+  let top=10,bot=10;
+  if(hud){
+    const tb=$('top').getBoundingClientRect(),bb=$('bar').getBoundingClientRect();
+    top=Math.max(tb.bottom,W<600?90:60)+6;
+    const barH=bb.height||(W<600?110:64),hintH=W<600?44:34;
+    bot=barH+hintH;
+    $('hint').style.bottom=(barH+4)+'px';
+  }
+  const aw=W-16,ah=Math.max(60,H-top-bot),s0=Math.min(aw/FW,ah/FH),s1=Math.min(aw/FH,ah/FW),rot=s1>s0*1.05;
+  const s=rot?s1:s0,pw=(rot?FH:FW)*s,ph=(rot?FW:FH)*s;
+  LAY={s,rot,x:(W-pw)/2,y:top+(ah-ph)/2};
+  $('toast').style.top=(hud?Math.max(LAY.y+8,top):76)+'px';   // toasts float over the pond's top edge, never over the HUD
 }
+// world point -> screen pixels
+function w2s(x,y){return LAY.rot?{x:LAY.x+y*LAY.s,y:LAY.y+(FW-x)*LAY.s}:{x:LAY.x+x*LAY.s,y:LAY.y+y*LAY.s}}
 const curPond=()=>(G&&G.pond&&(ST==='game'||ST==='breath'||ST==='results'||ST==='chapter'))?G.pond:DEMO;
 
 // ---------- water renderer: sums ripple packets from every active source (+ reflections), shaded as a lit surface ----------
@@ -597,7 +656,7 @@ function drawStone(o){
   cx.restore();
 }
 function drawReed(x,y,r,now,sc){
-  cx.save();cx.translate(x,y);cx.lineCap='round';
+  cx.save();cx.translate(x,y);if(LAY.rot)cx.rotate(Math.PI/2);cx.lineCap='round';
   for(let k=0;k<7;k++){
     const a=-1.2+k*.4,sw=RM?0:Math.sin(now*1.2+k+x)*.18,hgt=(r*2.3+(k%3)*.9)*(sc||1);
     const tx=Math.sin(a+sw)*hgt*.55,ty=-Math.cos(a+sw)*hgt*.9;
@@ -619,17 +678,21 @@ function drawPebble(x,y,label,alpha){
   cx.fillStyle='rgba(0,0,0,.3)';cx.beginPath();cx.ellipse(-.5,.7,2.3,1.7,0,0,6.3);cx.fill();
   const g=cx.createRadialGradient(.6,-.6,.2,0,0,2.4);g.addColorStop(0,'#e7e2d4');g.addColorStop(1,'#6d6a64');
   cx.fillStyle=g;cx.beginPath();cx.arc(0,0,2.3,0,6.3);cx.fill();
-  cx.fillStyle='#1d2a30';cx.font='bold 3px Georgia,serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(label,0,.2);
+  cx.fillStyle='#1d2a30';cx.font='bold 3px Georgia,serif';cx.textAlign='center';cx.textBaseline='middle';wText(label,0,.2);
   cx.restore();
 }
-function inWorld(fn){cx.save();cx.translate(LAY.x,LAY.y);cx.scale(LAY.s,LAY.s);fn();cx.restore()}
+function inWorld(fn){cx.save();
+  if(LAY.rot){cx.translate(LAY.x,LAY.y+FW*LAY.s);cx.rotate(-Math.PI/2)}else cx.translate(LAY.x,LAY.y);
+  cx.scale(LAY.s,LAY.s);fn();cx.restore()}
+// upright text inside the (possibly rotated) world
+function wText(t,x,y){cx.save();cx.translate(x,y);if(LAY.rot)cx.rotate(Math.PI/2);cx.fillText(t,0,0);cx.restore()}
 function rrPath(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
 
 function drawGround(now){
   const g=greenness(),sk=cx.createLinearGradient(0,0,0,H);
   sk.addColorStop(0,mixHex('#5a4636','#4d6a4a',g));sk.addColorStop(1,mixHex('#7a5a3a','#3e6a44',g));
   cx.fillStyle=sk;cx.fillRect(0,0,W,H);
-  const sun=cx.createRadialGradient(W*.9,-H*.05,0,W*.9,-H*.05,Math.max(W,H)*.9);
+  const sx=LAY.rot?W*.1:W*.9,sun=cx.createRadialGradient(sx,-H*.05,0,sx,-H*.05,Math.max(W,H)*.9);
   sun.addColorStop(0,'rgba(255,200,110,.38)');sun.addColorStop(1,'rgba(255,200,110,0)');cx.fillStyle=sun;cx.fillRect(0,0,W,H);
   inWorld(()=>{
     for(const d of DECOR){
@@ -676,7 +739,7 @@ function drawGame(now){
     demoRings=demoRings.filter(r=>now-r.t0<6);rings=demoRings;
   }
   renderWater(P,rings,tw,ghost,now);
-  cx.save();rrPath(LAY.x,LAY.y,FW*LAY.s,FH*LAY.s,2*LAY.s);cx.clip();cx.imageSmoothingEnabled=true;cx.drawImage(wc,LAY.x,LAY.y,FW*LAY.s,FH*LAY.s);cx.restore();
+  inWorld(()=>{rrPath(0,0,FW,FH,2);cx.clip();cx.imageSmoothingEnabled=true;cx.drawImage(wc,0,0,FW,FH)});
   inWorld(()=>{
     cx.save();rrPath(0,0,FW,FH,2);cx.clip();
     for(const o of P.obs)if(o.k==='calm')drawCalm(o,now);
@@ -700,7 +763,9 @@ function drawGame(now){
     }
     cx.restore();
     for(const o of P.obs){if(o.k==='stone')drawStone(o);else if(o.k==='reed')drawReed(o.x,o.y,o.r,now)}
-    // flowers
+    // flowers. In a duel, flowers the chosen/hovered spot would wake get a soft gold ring (full information for both sides).
+    let reach=0;
+    if(inG&&ST==='game'&&G.mode==='duel'&&G.phase==='plan'&&!G.locked){const n=G.plan.length?G.plan[0]:G.hover;if(n>=0)reach=G.cover[n]&duelRem()}
     cx.save();rrPath(-3,-3,FW+6,FH+6,3);cx.clip();
     for(let i=0;i<P.flowers.length;i++){
       const f=P.flowers[i],p=flowerPos(P,i),st=flowerOpen(P,i);
@@ -713,11 +778,23 @@ function drawGame(now){
         cx.strokeStyle='rgba(255,226,150,'+(.5+.3*st.o)+')';cx.lineWidth=.3;cx.setLineDash([.8,.8]);cx.beginPath();cx.arc(p.x,p.y+bob,5.6,0,6.3);cx.stroke();cx.setLineDash([]);
         drawBloom(p.x-2.2,p.y+bob,.72,st.o,0,Math.max(st.o*.45,st.g*.7));drawBloom(p.x+2.2,p.y+bob,.72,st.o,.4,Math.max(st.o*.45,st.g*.7));
       }else drawBloom(p.x,p.y+bob,1,st.o,i,st.o*.45);
+      if(reach&(1<<i)){const q=RM?.6:.6+.25*Math.sin(now*3);cx.strokeStyle='rgba(255,226,140,'+q+')';cx.lineWidth=.5;cx.beginPath();cx.arc(p.x,p.y,f.tw?7.6:6,0,6.3);cx.stroke()}
       if(st.pv){cx.strokeStyle='rgba(190,235,255,.85)';cx.lineWidth=.35;cx.setLineDash([.7,.7]);cx.beginPath();cx.arc(p.x,p.y,f.tw?7.4:5.6,0,6.3);cx.stroke();cx.setLineDash([])}
     }
     cx.restore();
     if(inG&&(ST==='game'||ST==='breath'||ST==='results'||ST==='chapter'))drawMarkers(P,now);
   });
+  if(inG&&ST==='game'&&G.why&&G.phase==='plan')drawWhy(P);
+}
+// small notes under flowers that stayed closed after a run or preview ("in a shadow", "ripples 0.6 s apart")
+function drawWhy(P){
+  cx.save();cx.font=(W<600?11:12)+'px system-ui,sans-serif';cx.textAlign='center';cx.textBaseline='middle';
+  P.flowers.forEach((f,i)=>{const t=G.why[i];if(!t)return;
+    const q=w2s(f.x,f.y),y=q.y+Math.max(14,5.5*LAY.s),w=cx.measureText(t).width+12;
+    const x=clamp(q.x,w/2+4,W-w/2-4);
+    rrPath(x-w/2,y-9,w,18,9);cx.fillStyle='rgba(14,26,33,.82)';cx.fill();cx.strokeStyle='rgba(246,194,107,.45)';cx.lineWidth=1;cx.stroke();
+    cx.fillStyle='#fbefd9';cx.fillText(t,x,y+.5)});
+  cx.restore();
 }
 function drawMarkers(P,now){
   const gap=P.gap||0;
@@ -731,13 +808,13 @@ function drawMarkers(P,now){
   pl.forEach((n,s)=>{
     let a=1;if(G.phase==='run'||G.phase==='done'){a=1-clamp((G.runT-s*gap)*3,0,1);if(a<=0)return}
     drawPebble(nodeX(n),nodeY(n),String(s+1),a);
-    if(gap>0&&G.phase==='plan'){cx.fillStyle='rgba(255,240,200,.9)';cx.font='2.6px Georgia,serif';cx.textAlign='center';cx.fillText((s*gap).toFixed(1)+'s',nodeX(n),nodeY(n)+5.2)}
+    if(gap>0&&G.phase==='plan'){cx.fillStyle='rgba(255,240,200,.9)';cx.font='2.6px Georgia,serif';cx.textAlign='center';wText((s*gap).toFixed(1)+'s',nodeX(n)-(LAY.rot?5.2:0),nodeY(n)+(LAY.rot?0:5.2))}
   });
   if(G.hintNode>=0&&G.phase==='plan'){
     const x=nodeX(G.hintNode),y=nodeY(G.hintNode),p=RM?.5:.5+.5*Math.sin(now*3);
     cx.strokeStyle='rgba(255,214,110,'+(.55+.45*p)+')';cx.lineWidth=.6;cx.beginPath();cx.arc(x,y,3.6+p*.8,0,6.3);cx.stroke();
     cx.fillStyle='rgba(255,214,110,.25)';cx.beginPath();cx.arc(x,y,3.6,0,6.3);cx.fill();
-    if(gap>0){cx.fillStyle='#ffe7a8';cx.font='3px Georgia,serif';cx.textAlign='center';cx.fillText('#'+(G.hintSlot+1),x,y-5)}
+    if(gap>0){cx.fillStyle='#ffe7a8';cx.font='3px Georgia,serif';cx.textAlign='center';wText('#'+(G.hintSlot+1),x+(LAY.rot?5:0),y-(LAY.rot?0:5))}
   }
 }
 
@@ -799,7 +876,7 @@ function show(name){
 let toastT=0;
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),3400)}
 function setHint(t){const h=$('hint');if(t){h.textContent=t;h.classList.add('on')}else h.classList.remove('on')}
-const STORY_TIPS=['Tap the water to place a pebble, then press Release. Ripples fade with distance, and stones cast shadows.','Two corners of the pond, so plan where each pebble will reach.','Twin flowers (dashed ring) bloom only when two ripples arrive together. Equal distances help.','Calm zones swallow any ripple that passes through them.','Pebbles fall in the order you place them, 1.6 seconds apart. A late pebble can catch up with an early one.','Lily pads drift along their dotted tracks. Ripples must meet them where they are.','Everything you have learned, together.'];
+const STORY_TIPS=['Tap the water to place a pebble, then Release. One pebble can reach every flower, but the stone casts a shadow.','Ripples echo once off the bank. The flower inside the stone pot can only be reached by an echo.','Twin flowers (dashed ring) bloom only when two ripples arrive together. Equal distances help.','Calm zones swallow any ripple that passes through them. Look for the channels between.','Pebbles fall in order, 1.6 s apart. For a twin, the later pebble must sit closer so it catches up.','Lily pads drift along their dotted tracks. Ripples must meet them where they are.','Everything you have learned, together.'];
 
 // ---------- starting a pond ----------
 function newGame(mode,pond,o){
@@ -812,18 +889,23 @@ function newGame(mode,pond,o){
   if(o.setup)o.setup(G);
   breathThen(()=>{show('game');setHint(G.tip);updateHUD()});
 }
-function startStory(i){newGame('story',STORY_PONDS[i],{key:STORY_PONDS[i].id,idx:i,tip:STORY_TIPS[i]})}
+function startStory(i){newGame('story',STORY_PONDS[i],{key:pkey(STORY_PONDS[i]),idx:i,tip:STORY_TIPS[i]})}
 function startDaily(){newGame('daily',dailyPond(),{key:'d'+todayStr(),previews:2,tip:'The same pond for everyone today. Fewest pebbles first, then time.'})}
 function startFree(){
   const o=Object.assign({name:'Practice Pond'},LEVELS[SV.level]);
   const p=genPond((Math.random()*1e9)|0,o);newGame('free',p,{tip:'A fresh pond at your level ('+SV.level+' of 7).'});
 }
 function startTutorial(){newGame('tut',TUT_PONDS[0],{tutIdx:0,previews:3,tip:'Tap the water to place a pebble, then press Release (Space) and watch the ripples reach the flowers.'})}
-function startDuel(ai){
-  const p=genPond((Math.random()*1e9)|0,{k:3,stones:2,calm:1,twins:0,flowers:7,name:'Duel Pond',relax:3});
-  newGame('duel',p,{previews:0,tip:'One pebble per turn. Whoever blooms the last flower wins.',setup:g=>{
-    g.duel={turn:0,ai,names:ai?['You','Heron']:['Lotus','Reed'],moves:0};
-    g.bl=p.flowers.map(()=>false);g.cover=buildTables(p,1).cover[0]}});
+// Duel: who goes first alternates between rematches (going first is a real advantage in this game).
+let duelFirst=0;
+function startDuel(ai,rematch){
+  if(!rematch)duelFirst=0;else duelFirst^=1;
+  const p=genPond((Math.random()*1e9)|0,{k:3,target:3,stones:2,calm:1,twins:0,flowers:7,name:'Duel Pond'});
+  const first=duelFirst,names=ai?['You','Heron']:['Lotus','Reed'];
+  newGame('duel',p,{previews:0,tip:'One pebble per turn, and each must wake a flower. Glowing rings show what a spot reaches. Bloom the last flower to win.',setup:g=>{
+    g.duel={turn:first,ai,names,moves:0,first};
+    g.bl=p.flowers.map(()=>false);g.cover=buildTables(p,1).cover[0];
+    if(ai&&first===1){g.locked=true;const me=g;setTimeout(()=>{if(G===me)aiMove()},1600)}}});
 }
 // optional 3-breath settling animation before a pond
 let breathTok=0;
@@ -843,44 +925,48 @@ function breathThen(cb){
 
 // ---------- HUD ----------
 function updateHUD(){
-  if(!G)return;const P=G.pond,d=G.duel;
+  if(!G)return;const P=G.pond,d=G.duel,narrow=W<600;   // phones: shorter labels, no keyboard hints
   $('pondName').textContent=P.name;
   const modeTxt=G.mode==='story'?'Chapter '+(G.idx+1)+' of 7':G.mode==='daily'?'Daily challenge':G.mode==='free'?'Free practice':G.mode==='tut'?'Tutorial '+(G.tutIdx+1)+' of 2':'Duel';
   $('pondSub').textContent=modeTxt;
   const duel=G.mode==='duel';
-  $('bPrev').style.display=duel?'none':'';$('bHint').style.display=duel?'none':'';$('bUndo').style.display='';
+  $('bPrev').style.display=duel?'none':'';$('bHint').style.display=duel?'none':'';$('bReset').style.display=duel?'none':'';
+  $('bUndo').textContent=narrow?'Undo':'Undo (U)';$('bReset').textContent=narrow?'Reset':'Reset (R)';
   if(duel){
     $('cntBig').textContent=d.names[d.turn]+(d.names[d.turn]==='You'?'r turn':"'s turn");
     $('cntSmall').textContent='Bloomed '+G.bl.filter(Boolean).length+' of '+P.flowers.length;
-    $('bGo').textContent='Drop pebble (Space)';
+    $('bGo').textContent=narrow?'Drop pebble':'Drop pebble (Space)';
   }else{
     $('cntBig').textContent='Pebbles '+G.plan.length+' / '+G.max;
-    $('cntSmall').textContent='Pond minimum '+P.min+'  \u00B7  '+fmtT(G.elapsed);
-    $('bGo').textContent='Release (Space)';
+    $('cntSmall').textContent=(narrow?'Min ':'Pond minimum ')+P.min+'  \u00B7  '+fmtT(G.elapsed);
+    $('bGo').textContent=narrow?'Release':'Release (Space)';
   }
   const plan=G.phase==='plan'&&!G.locked;
   $('bUndo').disabled=!plan||!G.plan.length;$('bReset').disabled=!plan||!G.plan.length;
   $('bGo').disabled=!plan||!G.plan.length;
   $('bPrev').disabled=!plan||G.previewLeft<=0;$('bPrev').textContent='Preview ('+G.previewLeft+')';
   const hintReady=G.fails>=3||G.mode==='tut';
-  $('bHint').textContent=hintReady?'Hint (H)':'Hint (in '+(3-G.fails)+')';
+  $('bHint').textContent=hintReady?(narrow?'Hint':'Hint (H)'):'Hint (in '+(3-G.fails)+')';
   $('bHint').disabled=!plan;$('bHint').classList.toggle('glow',hintReady&&plan&&G.hintNode<0&&G.mode!=='tut');
   if(G.ghost&&G.mode!=='duel'){
     const gh=G.ghost,placed=gh.pl.filter(e=>e.t<=G.elapsed&&G.started).length;
     $('ghostTag').style.display='block';
-    $('ghostTag').textContent='Ghost of your best: '+placed+' of '+gh.drops+' pebbles placed \u00B7 finishes at '+fmtT(gh.time);
+    $('ghostTag').textContent=(narrow?'Ghost: ':'Ghost of your best: ')+placed+' of '+gh.drops+(narrow?' placed, done ':' pebbles placed \u00B7 finishes at ')+fmtT(gh.time);
   }else $('ghostTag').style.display='none';
+  // the HUD height can change (ghost line appears): keep the pond clear of it
+  const tb=$('top').getBoundingClientRect().bottom;if(tb!==updateHUD.lastTop){updateHUD.lastTop=tb;layout()}
 }
 
 // ---------- planning actions ----------
-function toWorld(e){const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left-LAY.x)/LAY.s,y:(e.clientY-r.top-LAY.y)/LAY.s}}
+function toWorld(e){const r=cv.getBoundingClientRect(),sx=(e.clientX-r.left-LAY.x)/LAY.s,sy=(e.clientY-r.top-LAY.y)/LAY.s;
+  return LAY.rot?{x:FW-sy,y:sx}:{x:sx,y:sy}}
 function place(n){
   if(G.plan.length>=G.max){toast(G.mode==='duel'?'One pebble per turn. Tap your pebble to move it.':'That is every pebble this pond allows. Tap a pebble to lift it.');return}
-  G.started=true;G.plan.push(n);G.times.push(G.elapsed);if(G.hintNode===n)G.hintNode=-1;sTick();updateHUD();
+  G.started=true;G.why=null;G.plan.push(n);G.times.push(G.elapsed);if(G.hintNode===n)G.hintNode=-1;sTick();updateHUD();
 }
-function removeAt(i){G.plan.splice(i,1);G.times.splice(i,1);sSoft();updateHUD()}
+function removeAt(i){G.why=null;G.plan.splice(i,1);G.times.splice(i,1);sSoft();updateHUD()}
 function undo(){if(G.phase!=='plan'||G.locked||!G.plan.length)return;removeAt(G.plan.length-1)}
-function resetPlan(){if(G.phase!=='plan'||G.locked)return;G.plan=[];G.times=[];G.hintNode=-1;sSoft();updateHUD()}
+function resetPlan(){if(G.phase!=='plan'||G.locked)return;G.why=null;G.plan=[];G.times=[];G.hintNode=-1;sSoft();updateHUD()}
 function runEndTime(){
   const P=G.pond,fin=G.ev.bloomT.filter(isFinite);
   return Math.max((G.rplan.length-1)*(P.gap||0)+P.R/SPEED+.6,(fin.length?Math.max.apply(null,fin):0)+1.8);
@@ -889,12 +975,16 @@ function preview(){
   if(G.phase!=='plan'||G.locked)return;
   if(!G.plan.length){toast('Place a pebble first, then preview it.');return}
   if(G.previewLeft<=0){toast('No previews left on this pond.');return}
-  G.previewLeft--;G.rplan=G.plan.slice();G.ev=evalPlan(G.pond,G.rplan);G.runT=0;G.runEnd=runEndTime();G.phase='preview';updateHUD();
+  G.previewLeft--;G.why=null;G.rplan=G.plan.slice();G.ev=evalPlan(G.pond,G.rplan);G.runT=0;G.runEnd=runEndTime();G.phase='preview';updateHUD();
 }
 function release(force){
   if(G.phase!=='plan'||(G.locked&&!force))return;
   if(!G.plan.length){toast('Tap the water to place a pebble first.');return}
-  audioInit();G.rplan=G.plan.slice();G.ev=evalPlan(G.pond,G.rplan);G.runT=0;G.runEnd=runEndTime();
+  if(G.mode==='duel'&&!force){   // duel rule: a pebble must wake at least one flower (stops endless passing)
+    const rem=duelRem();if(!(G.cover[G.plan[0]]&rem)&&G.valid.some((v,n)=>v&&(G.cover[n]&rem))){
+      toast('In a duel each pebble must wake at least one flower. Glowing rings show what a spot reaches.');return}
+  }
+  audioInit();G.why=null;G.rplan=G.plan.slice();G.ev=evalPlan(G.pond,G.rplan);G.runT=0;G.runEnd=runEndTime();
   G.phase='run';G.hintNode=-1;G.dropped=[];G.sounded=[];G.bellN=0;setHint('');updateHUD();
 }
 function hint(){
@@ -913,8 +1003,8 @@ function finishRun(){
   if(G.mode==='duel'){duelAfter();return}
   const total=P.flowers.length,n=ev.bloomT.filter(isFinite).length;
   if(n===total){completePond();return}
-  G.fails++;G.phase='plan';G.runT=0;G.ev=null;
-  toast('Notice, and return. '+n+' of '+total+' flowers bloomed. Adjust your pebbles and try again.');
+  G.why=missReasons(P,G.rplan,ev);G.fails++;G.phase='plan';G.runT=0;G.ev=null;
+  toast('Notice, and return. '+n+' of '+total+' flowers bloomed. The notes show why.');
   if(G.mode==='tut')setHint(G.tutIdx===0?'Place a pebble near the flowers, then Release.':'Place two pebbles at about the same distance from the twin flower.');
   else if(G.fails===3)setHint('A hint is ready whenever you want it.');
   updateHUD();
@@ -1018,21 +1108,31 @@ function duelAfter(){
   if(d.moves>=16){d.winner=-1;G.phase='done';G.doneT=0;G.shown=false;G.rplan=[];updateHUD();return}
   toast(d.names[d.turn]+(d.names[d.turn]==='You'?' bloomed ':' bloomed ')+gained+(gained===1?' flower.':' flowers.'));
   d.turn^=1;G.locked=d.ai&&d.turn===1;updateHUD();
-  if(G.locked)setTimeout(aiMove,1200);
+  if(G.locked){const me=G;setTimeout(()=>{if(G===me)aiMove()},1200)}
+}
+function duelRem(){let rem=0;G.bl.forEach((b,i)=>{if(!b)rem|=1<<i});return rem}
+// The Heron: always takes a winning drop, usually avoids handing you one, and sometimes looks further ahead.
+// It is deliberately imperfect (see HERON) so a thoughtful player can beat it; tuned by simulation.
+const HERON={deep:0.2,slip:0.15};
+function heronChoose(cover,valid,rem,rnd){
+  const groups={};for(let n=0;n<NN;n++){if(!valid[n])continue;const g=cover[n]&rem;if(g)(groups[g]=groups[g]||[]).push(n)}
+  const keys=Object.keys(groups).map(Number);if(!keys.length)return -1;
+  const masks=[];for(let n=0;n<NN;n++)if(valid[n]&&cover[n]&&masks.indexOf(cover[n])<0)masks.push(cover[n]);
+  const pickFrom=ks=>{const g=ks[(rnd()*ks.length)|0],ns=groups[g];return ns[(rnd()*ns.length)|0]};
+  const fin=keys.filter(g=>g===rem);if(fin.length)return pickFrom(fin);
+  if(rnd()<HERON.deep){   // exact game-tree search over remaining-flower sets (tiny: at most 2^flowers states)
+    const memo=new Map(),win=m=>{if(memo.has(m))return memo.get(m);let w=false;for(const c of masks){const g=c&m;if(g&&(g===m||!win(m&~g))){w=true;break}}memo.set(m,w);return w};
+    const good=keys.filter(g=>!win(rem&~g));if(good.length)return pickFrom(good);
+  }
+  const safe=keys.filter(g=>{const left=rem&~g;return !masks.some(m=>(m&left)===left)});
+  return pickFrom(safe.length&&rnd()>=HERON.slip?safe:keys);
 }
 function aiMove(){
   if(!G||G.mode!=='duel'||!G.duel||!G.duel.ai||G.duel.turn!==1||G.phase!=='plan')return;
-  let rem=0;G.bl.forEach((b,i)=>{if(!b)rem|=1<<i});
-  const nodes=[];for(let n=0;n<NN;n++)if(G.valid[n])nodes.push(n);
-  const cands=[];nodes.forEach(n=>{const g=G.cover[n]&rem;if(g)cands.push({n,left:rem&~g})});
-  let pick=cands.find(c=>c.left===0);
-  if(!pick&&cands.length){
-    const safe=cands.filter(c=>!nodes.some(v=>(G.cover[v]&c.left)===c.left));   // do not leave a one-drop finish for the opponent
-    const pool=safe.length?safe:cands;pick=pool[(Math.random()*pool.length)|0];
-  }
-  const n=pick?pick.n:nodes[(Math.random()*nodes.length)|0];
+  const me=G;let n=heronChoose(G.cover,G.valid,duelRem(),Math.random);
+  if(n<0){const vs=[];G.valid.forEach((v,i)=>{if(v)vs.push(i)});n=vs[(Math.random()*vs.length)|0]}
   G.plan=[n];G.times=[G.elapsed];G.started=true;updateHUD();
-  setTimeout(()=>{if(G&&G.mode==='duel'&&G.phase==='plan')release(true)},700);
+  setTimeout(()=>{if(G===me&&G.phase==='plan')release(true)},700);
 }
 
 // ---------- menus ----------
@@ -1049,7 +1149,7 @@ function buildStoryList(){
   const L=$('storyList');L.innerHTML='';
   STORY_PONDS.forEach((p,i)=>{
     const b=document.createElement('button');b.className='pitem';b.disabled=i>SV.done;
-    const bst=SV.best[p.id];
+    const bst=SV.best[pkey(p)];
     b.innerHTML='<span class="no">'+(i+1)+'</span><span><b>'+p.name+'</b><small>'+(i>SV.done?'Locked until chapter '+i+' is done':CHAPTERS[i].t+(bst?' \u00B7 best '+bst.drops+' of min '+p.min+' \u00B7 '+fmtT(bst.time):' \u00B7 minimum '+p.min+(p.min===1?' pebble':' pebbles')))+'</small></span>';
     b.onclick=()=>{audioInit();startStory(i)};L.appendChild(b);
   });
@@ -1123,7 +1223,7 @@ $('cTut').onclick=startTutorial;$('cIntro').onclick=()=>{ip=0;fillIntro();show('
 // results buttons
 $('rNext').onclick=()=>{
   if(G.mode==='story'){if(G.idx<6)startStory(G.idx+1);else{G=null;show('mode');refreshMode()}}
-  else if(G.mode==='free')startFree();else if(G.mode==='duel')startDuel(G.duel.ai);
+  else if(G.mode==='free')startFree();else if(G.mode==='duel')startDuel(G.duel.ai,true);
   else{G=null;show('mode');refreshMode()}
 };
 $('rRetry').onclick=()=>{
@@ -1151,7 +1251,7 @@ function update(dt){
       if(G.runT>=G.runEnd)finishRun();
     }else if(G.phase==='preview'){
       if(G.runT>=G.runEnd){
-        const n=G.ev.bloomT.filter(isFinite).length;G.phase='plan';G.ev=null;G.runT=0;
+        const n=G.ev.bloomT.filter(isFinite).length;G.why=missReasons(P,G.rplan,G.ev);G.phase='plan';G.ev=null;G.runT=0;
         toast('This plan would bloom '+n+' of '+P.flowers.length+' flowers.');updateHUD();
       }
     }else{G.doneT+=dt;if(G.doneT>2.6&&!G.shown)afterComplete()}
@@ -1174,7 +1274,7 @@ window.addEventListener('resize',resize);
   RM=SV.rm!==null?!!SV.rm:(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
   applyRM();applySound();buildKul();resize();show('title');requestAnimationFrame(frame);
   // test hook (harmless): lets automated checks read the solver result
-  window.__ripple={solve,evalPlan,STORY_PONDS,genPond,LEVELS};
+  window.__ripple={solve,evalPlan,STORY_PONDS,genPond,LEVELS,missReasons,heronChoose};
 })();
 </script>
 </body>
