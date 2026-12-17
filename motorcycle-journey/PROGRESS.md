@@ -31,3 +31,28 @@ To resume in a new session: say "continue the motorcycle journey". Read PRD.md a
 - M3 hooks: `world.lake` (y, side) for the Lucerne bench scene. `getSceneryParts` / `scenePut` / `flushScenery` can place instanced props. `atmo` / `skyUniforms` / `stars` can be used for moments (e.g. the dawn balloons or the campfire sky). `landscapeAt(s).kitW` gives M4 the ambience weights.
 - Known gaps: no collision with scenery (the bike passes through trees within the 20 m barrier). No wires between poles. A multi-material GLB mesh uses its first material only. Skinned GLBs are skipped as scenery. Scenery near chunk seams on tight bends can float briefly when the neighbouring chunk is unloaded (it's behind the player and fogged). The ridge backdrop follows the camera, so it has no parallax. Shoreline colour also tints low ground on the far side. Untested in a browser (syntax-checked only).
 
+
+### 2026-12-17 — Split into modules
+- The single `index.html` is now native ES modules with no build step. `index.html` (76 lines) holds the markup, HUD DOM, importmap (three@0.160.0), `<link href="css/style.css">` and `<script type="module" src="js/main.js">`. The cut was mechanical: the code is verbatim, plus import/export lines. There is one small code change: the lake `waterMaterial` is now built lazily by `getWaterMaterial()` on first `buildWater`, so scenery.js never needs scene.js's sky uniforms at load time. No tuning, visual or behaviour changes.
+- **The game must be served over http(s)** (GitHub Pages, or `python3 -m http.server` in this folder). Browsers block external module scripts from `file://`. GLB loading already needed http.
+- Files (the old SECTION markers are kept inside them):
+  - `css/style.css`: all CSS.
+  - `js/config.js`: LEGS, KITS, LANDSCAPES, TIME_OF_DAY, DIALOGUE, TUNING, MODEL_CONFIG, STOP_PROPS, SAVE_KEY, LEG_STORY_START / TOTAL_STORY_KM, and `resolveLandscapes()`, which runs at load (moved here from UTIL).
+  - `js/util.js`: clamp/lerp/smoothstep/approach/damp/wrapAngle, RNG (mulberry32, hash2i), noise (valueNoise2, fbm2, ridged2), hexToLinear, formatKm, withTimeout, CROP/SNOW/SHORE colours, and `$` (DOM lookup, moved from HUD).
+  - `js/state.js`: the shared mutable state, `world`, `game` and `PLAYABLE_STATES` (moved from GAME FLOW).
+  - `js/scene.js`: SCENE + SKY. Renderer, scene, camera, hemi/sun lights, resize, `applyTimeOfDay`, `updateSunFollow`, sky dome shader (`skyUniforms`, `fogUniforms`, `SKY_GLSL`), stars, ridge rings (`rebuildRidges`), `atmo`, `updateAtmosphere`.
+  - `js/models.js`: GLB loading and normalising, `getModel` / `getTemplate`, `preloadModels`, every generated fallback model, `SCENERY_LOD1`.
+  - `js/road.js`: road curve build, `makeSample`, lane helpers, road meshes.
+  - `js/terrain.js`: `landscapeAt` / `blendLand`, `evalTerrain` / `terrainHeight`, leg materials, chunk build, update and dispose.
+  - `js/scenery.js`: per-chunk instanced scenery, `getSceneryParts`, lake setup and water.
+  - `js/bike.js`: player, input, physics, crash, units (`createUnit`, `syncUnit`), headlight.
+  - `js/rider.js`: lead rider (Sadhguru) pacing, steering and parking.
+  - `js/camera.js`: chase camera.
+  - `js/hud.js`: HUD DOM, journey ticks, centre message, subtitles, prompt.
+  - `js/stops.js`: stop props and stop moment.
+  - `js/photo.js`: stub. `js/audio.js`: stub `audio` object. `js/save.js`: localStorage progress.
+  - `js/main.js`: GAME FLOW (screens, fades, legs, sea card, stops, pause, keyboard/blur input wiring, buttons) + MAIN LOOP (`frame`, `init`). It exports `onLeadParked` for rider.js.
+- Shared state rules: ES imports are read-only bindings. Share state by mutating fields of exported objects (`world.*`, `game.*`, `player.*`, `lead.*`, `atmo.*`, `hud.*`). Never reassign an imported name. Today the only top-level `let`s are `TOTAL_STORY_KM` (config), `headlight` (bike), `lastFrame` (main) and `waterMaterial` (scenery), and each is assigned only inside its own module. Each file ends with one `export { ... }` list.
+- Load order rule: the modules import each other in cycles (e.g. scene ↔ bike, rider → main). That is safe only because top-level (load-time) code uses nothing from other modules except config/util data and hoisted functions that don't touch other modules' consts at call time. Put new setup that needs other modules (scene, player, uniforms, DOM built elsewhere) inside a function called from `init()` in main.js, or build it lazily on first use, as `getWaterMaterial` does.
+- Where M3 goes: stop scenes and moments in `stops.js` (STOP_PROPS / DIALOGUE stay in config.js). Photo capture, album and PNG download in `photo.js` (render with `renderer`/`scene`/`camera` from scene.js). Sea-crossing cards and ending credits in `main.js` (flow) + `hud.js` (DOM). If photo or stops grow past ~600 lines, add new files (e.g. `js/album.js`, `js/moments/*.js`).
+- Where M4 goes: the Web Audio engine, wind and ambience in `audio.js` (keep the `audio` object's API; ambience weights from `landscapeAt(player.s).kitW`). Title, pause and control-guide menus: state and flow in `main.js`, DOM helpers in `hud.js`, markup in `index.html`, styles in `css/style.css`.
