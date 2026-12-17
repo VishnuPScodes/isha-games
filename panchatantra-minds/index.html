@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Panchatantra Minds</title>
+<style>
+/* Panchatantra Minds - painted manuscript look: parchment, madder red, indigo, turmeric */
+:root{--ink:#3a2414;--parch:#f3e4bd;--parch2:#e9d29b;--red:#a63a28;--indigo:#27467a;--gold:#c98f17;--green:#2f6f45;--brown:#8a5a2b;--fs:19px}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:radial-gradient(ellipse at top,#4a2e1b,#1f120a 80%);color:var(--ink);font-family:Georgia,'Palatino Linotype',Palatino,serif;font-size:var(--fs);line-height:1.5;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#hud{display:none;max-width:900px;margin:0 auto;padding:10px 14px;color:#f3e4bd;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+#hud b{font-size:1.05rem;letter-spacing:.04em}
+#hud .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{background:rgba(243,228,189,.14);border:1px solid rgba(243,228,189,.35);border-radius:99px;padding:3px 12px;font-size:.85rem;color:#f3e4bd}
+.ib{background:rgba(243,228,189,.14);border:1px solid rgba(243,228,189,.35);color:#f3e4bd;border-radius:99px;min-width:44px;min-height:40px;font-size:1rem;cursor:pointer;font-family:inherit}
+#screen{max-width:900px;margin:0 auto;padding:6px 12px 40px}
+.page{background:linear-gradient(135deg,#f6e9c6,#ecd7a2);border:6px double var(--brown);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.5),inset 0 0 60px rgba(150,100,30,.25);padding:20px 22px;position:relative}
+.page:before,.page:after{content:"✦";position:absolute;color:var(--red);font-size:20px;top:4px}
+.page:before{left:10px}.page:after{right:10px}
+.center{text-align:center}
+h1,h2,h3{font-family:Georgia,serif;margin:.2em 0 .3em;color:var(--red);line-height:1.2}
+h1{font-size:2.3rem;letter-spacing:.02em}
+h2{font-size:1.6rem}
+.chap{font-variant:small-caps;letter-spacing:.12em;color:var(--brown);font-size:.95rem}
+p{margin:.5em 0}
+.small{font-size:.85rem;opacity:.8}
+.btn{font-family:inherit;font-size:1rem;background:var(--indigo);color:#fff;border:2px solid #17294a;border-radius:99px;padding:11px 24px;min-height:48px;cursor:pointer;margin:5px;box-shadow:0 3px 0 #17294a;transition:transform .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #17294a}
+.btn.alt{background:var(--gold);color:var(--ink);border-color:#7a5208;box-shadow:0 3px 0 #7a5208}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--brown);box-shadow:none}
+.btn.sm{padding:6px 14px;min-height:40px;font-size:.9rem}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn.pulse{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(201,143,23,.7),0 3px 0 #7a5208}50%{box-shadow:0 0 0 10px rgba(201,143,23,0),0 3px 0 #7a5208}}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:10px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0}
+.modecard{background:#fff8e3;border:3px solid var(--brown);border-radius:14px;padding:14px;text-align:left;cursor:pointer;font-family:inherit;font-size:1rem;color:var(--ink);transition:transform .2s}
+.modecard:hover{transform:translateY(-3px)}
+.modecard b{display:block;font-size:1.15rem;color:var(--red)}
+.scene{width:100%;height:auto;display:block;border-radius:10px;border:3px solid var(--brown);background:#fff}
+.scene-wrap{margin:8px 0}
+.teller{display:flex;gap:12px;align-items:flex-start;background:rgba(255,248,227,.7);border-left:5px solid var(--gold);padding:10px 14px;border-radius:8px;margin:10px 0}
+.teller svg{flex:0 0 76px;width:76px;height:76px}
+.teller p{margin:0}
+.pbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.note{min-height:2.7em;padding:8px 12px;border-radius:10px;margin:8px 0;background:rgba(255,248,227,.8);border:2px dashed var(--brown)}
+.note.hint{border-color:var(--gold);background:#fff0c4}
+.note.soft{border-color:var(--indigo)}
+.note.good{border-color:var(--green);background:#e6f2dc}
+.dots{display:flex;gap:6px;justify-content:center}
+.dots i{width:12px;height:12px;border-radius:50%;border:2px solid var(--brown);display:block}
+.dots i.on{background:var(--gold)}.dots i.cur{background:var(--indigo);border-color:var(--indigo)}
+.narr{font-size:1.1rem;font-weight:bold;margin:8px 0}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{font-family:inherit;font-size:1rem;text-align:left;background:#fff8e3;color:var(--ink);border:3px solid var(--brown);border-radius:14px;padding:12px 14px;min-height:56px;cursor:pointer;transition:transform .2s,opacity .4s}
+.card:hover{transform:translateY(-2px)}
+.card.bad{opacity:.4;border-style:dashed;cursor:default}
+.card.bad:before{content:"✕ ";color:var(--red);font-weight:bold}
+.card.good{border-color:var(--green);background:#e6f2dc}
+.card.good:before{content:"✓ ";color:var(--green);font-weight:bold}
+.card.gone{opacity:.15;pointer-events:none}
+.fb{margin-top:10px}
+.pat{height:8px;background:rgba(0,0,0,.12);border-radius:8px;overflow:hidden;margin:6px 0}
+.pat i{display:block;height:100%;background:var(--indigo);width:100%}
+.prog{height:14px;border:2px solid var(--brown);border-radius:9px;background:#fff8e3;margin:8px 0;position:relative}
+.prog i{display:block;height:100%;background:var(--green);width:0;border-radius:7px}
+.prog span{position:absolute;right:-4px;top:-14px;font-size:20px}
+.meter{height:16px;border:2px solid var(--brown);border-radius:9px;background:linear-gradient(90deg,#f1c0a0 0,#fff8e3 20%,#fff8e3 80%,#f1c0a0 100%);position:relative;margin:6px 0}
+.meter i{position:absolute;top:-4px;width:20px;height:20px;border-radius:50%;background:var(--indigo);border:2px solid #fff;margin-left:-10px;left:50%}
+.taunt{min-height:92px}
+.bubble{background:#fff;border:3px solid var(--red);border-radius:16px;padding:8px 12px;margin:6px 0;animation:pop .4s}
+@keyframes pop{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
+.tctl{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.tctl .btn{flex:1 1 130px;margin:3px;user-select:none;-webkit-user-select:none;touch-action:none}
+.board{display:grid;gap:4px;max-width:440px;margin:10px auto;aspect-ratio:1}
+.cell{position:relative;border:2px solid var(--brown);border-radius:8px;background:#fff8e3;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
+.cell svg.ar{width:62%;height:62%;transition:transform .35s}
+.cell.rock{background:#9bb784;cursor:default}
+.cell.hl{box-shadow:0 0 0 4px var(--gold);animation:pulse 1.4s infinite}
+.cell.trail{background:#fff0c4}
+.cell svg.tk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cell small{position:absolute;left:3px;top:1px;font-size:.6rem}
+.wob{animation:wob .4s}
+@keyframes wob{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+svg .node{cursor:pointer}
+svg .adj{animation:ring 1.4s infinite}
+@keyframes ring{0%,100%{stroke-width:3}50%{stroke-width:7}}
+.opts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:10px 0}
+.q{font-size:1.25rem;background:#fff8e3;border:3px solid var(--brown);border-radius:14px;padding:14px 16px}
+.race{background:rgba(255,248,227,.7);border-radius:10px;padding:6px 10px;margin:6px 0;font-size:.9rem}
+.track{height:12px;background:rgba(0,0,0,.12);border-radius:8px;position:relative;margin:6px 0}
+.track i{position:absolute;top:-3px;width:18px;height:18px;border-radius:50%;margin-left:-9px;border:2px solid #fff}
+.stars{font-size:1.4rem;color:var(--gold);letter-spacing:2px}
+.stars .off{color:#c9b995}
+.big{font-size:2.2rem}
+.table{width:100%;border-collapse:collapse;margin:8px 0}
+.table td,.table th{padding:6px 8px;border-bottom:1px solid rgba(138,90,43,.4);text-align:left}
+.badge{display:inline-block;background:var(--indigo);color:#fff;border-radius:99px;padding:3px 14px;font-size:.95rem}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
+.modal.on{display:flex}
+.modal .page{max-width:420px;width:100%;max-height:92vh;overflow:auto}
+.tog{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(138,90,43,.3)}
+.tog button{min-width:76px}
+.breath{position:fixed;inset:0;background:rgba(28,16,8,.93);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f3e4bd;text-align:center}
+.orb{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#f3d98f,#c98f17);transition:transform 1.8s ease-in-out;transform:scale(.6)}
+.orb.in{transform:scale(1.6)}
+.sq{display:inline-block;width:44px;height:44px;border-radius:50%;border:3px solid var(--brown);background:#fff8e3;font-family:inherit;font-size:1.1rem;cursor:pointer;margin:3px}
+body.reduce *{animation:none!important;transition:none!important}
+@media (max-width:520px){:root{--fs:17px}.page{padding:14px 12px}h1{font-size:1.8rem}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="hud" role="banner">
+  <b>📜 Panchatantra Minds</b>
+  <div class="r"><span class="pill" id="hKul"></span><span class="pill" id="hStars"></span>
+  <button class="ib" data-act="menu" title="Menu" aria-label="Menu">🏠</button>
+  <button class="ib" data-act="settings" title="Settings" aria-label="Settings">⚙</button></div>
+</div>
+<main id="screen"></main>
+<div class="modal" id="modal"><div class="page" id="modalBody"></div></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   PANCHATANTRA MINDS
+   Retold public-domain Panchatantra tales as kind, clever puzzles.
+   ===================================================================== */
+const SLUG='panchatantra-minds';
+const LINK='https://isha-games.vercel.app/panchatantra-minds/';
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(arr,r=Math.random){const a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const utcDate=()=>new Date().toISOString().slice(0,10);
+const dayNum=()=>Math.floor(Date.now()/864e5);
+
+/* ---------- save data (localStorage, always wrapped) ---------- */
+function defaults(){return{kul:null,stars:{},hard:{},ghost:{},daily:{},hist:[],settle:[],sound:true,reduce:false,intro:false,tut:false,level:1,streak:0,lastDay:null,finale:false}}
+let save=(function(){try{return Object.assign(defaults(),JSON.parse(localStorage.getItem(SLUG+':save'))||{})}catch(e){return defaults()}})();
+function persist(){try{localStorage.setItem(SLUG+':save',JSON.stringify(save))}catch(e){}}
+const KULS={nandi:{n:'Nandi',e:'🐂',d:'Patient and steady'},garuda:{n:'Garuda',e:'🦅',d:'Sharp-eyed and swift'},naga:{n:'Naga',e:'🐍',d:'Quiet and deep'},gaja:{n:'Gaja',e:'🐘',d:'Wise and strong'}};
+function totalStars(){let t=0;for(const k in save.stars)t+=save.stars[k];for(const k in save.hard)t+=save.hard[k];for(const k in save.daily)t+=save.daily[k].stars||0;return t}
+function kulBadge(){return save.kul?`<span class="badge">${KULS[save.kul].e} Kul ${KULS[save.kul].n} · ★ ${totalStars()}</span>`:''}
+function hud(){const h=$('#hud');h.style.display='flex';$('#hKul').textContent=save.kul?KULS[save.kul].e+' '+KULS[save.kul].n:'';$('#hStars').textContent='★ '+totalStars()}
+function touchDay(){ // streak counter
+  const t=utcDate();if(save.lastDay===t)return;
+  const y=new Date(Date.now()-864e5).toISOString().slice(0,10);
+  save.streak=save.lastDay===y?save.streak+1:1;save.lastDay=t;persist()}
+
+/* ---------- gentle sound: everything synthesised with Web Audio ---------- */
+const Snd={ctx:null,master:null,
+  init(){if(this.ctx)return;try{const C=window.AudioContext||window.webkitAudioContext;this.ctx=new C();this.master=this.ctx.createGain();this.master.gain.value=save.sound?0.5:0;this.master.connect(this.ctx.destination);this.drone()}catch(e){this.ctx=null}},
+  resume(){if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume()},
+  drone(){const c=this.ctx,g=c.createGain();g.gain.value=0.05;g.connect(this.master);
+    [110,164.8,220].forEach((f,i)=>{const o=c.createOscillator();o.type='sine';o.frequency.value=f;const l=c.createGain();l.gain.value=0.7/(i+1);o.connect(l);l.connect(g);o.start()});
+    const lfo=c.createOscillator(),lg=c.createGain();lfo.frequency.value=0.08;lg.gain.value=0.02;lfo.connect(lg);lg.connect(g.gain);lfo.start()},
+  set(v){if(this.master)this.master.gain.value=v?0.5:0},
+  tone(f,t0,d,v,type){if(!this.ctx||!save.sound)return;const c=this.ctx,o=c.createOscillator(),g=c.createGain(),t=c.currentTime+t0;
+    o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+0.04);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+d+0.05)},
+  tap(){this.tone(520,0,0.15,0.05)},
+  soft(){this.tone(196,0,0.7,0.08);this.tone(247,0.08,0.6,0.04)},   /* a kind, low "notice" tone */
+  bell(){[523,659,784].forEach((f,i)=>this.tone(f,i*0.12,1.4,0.07))},
+  flute(){[392,440,523,587,523].forEach((f,i)=>this.tone(f,i*0.22,0.7,0.05))}
+};
+document.addEventListener('pointerdown',()=>{Snd.init();Snd.resume()});
+document.addEventListener('keydown',()=>{Snd.init();Snd.resume()});
+
+/* =====================================================================
+   FOLK-ART SPRITES (SVG strings). Each draws around its origin.
+   ===================================================================== */
+const INK='#3a2414';
+const T=(x,y,s=1,f=1)=>`transform="translate(${x} ${y}) scale(${s*f} ${s})"`;
+const A={
+monkey:(x,y,s=1,f=1)=>`<g ${T(x,y,s,f)}><path d="M-16 8c-28 6-36-16-20-26" fill="none" stroke="#7a4a20" stroke-width="6" stroke-linecap="round"/><ellipse rx="18" ry="16" fill="#9a5b2a" stroke="${INK}" stroke-width="2"/><ellipse cx="3" cy="4" rx="9" ry="9" fill="#e9bf8a"/><circle cx="6" cy="-22" r="13" fill="#9a5b2a" stroke="${INK}" stroke-width="2"/><circle cx="-7" cy="-24" r="5" fill="#e9bf8a" stroke="${INK}"/><circle cx="19" cy="-24" r="5" fill="#e9bf8a" stroke="${INK}"/><ellipse cx="8" cy="-19" rx="8" ry="7" fill="#e9bf8a"/><circle cx="4" cy="-23" r="1.8" fill="${INK}"/><circle cx="12" cy="-23" r="1.8" fill="${INK}"/><path d="M4 -16q4 3 8 0" fill="none" stroke="${INK}" stroke-width="1.5"/><circle cx="-8" cy="4" r="2" fill="#d9a22b"/><circle cx="-12" cy="-4" r="2" fill="#d9a22b"/></g>`,
+croc:(x,y,s=1,f=1)=>`<g ${T(x,y,s,f)}><path d="M-62 -6c-22 0-30-14-32-20 18 2 32 8 34 16z" fill="#3f7a4a" stroke="${INK}" stroke-width="2"/><rect x="-62" y="-16" width="102" height="28" rx="14" fill="#3f7a4a" stroke="${INK}" stroke-width="2"/><rect x="30" y="-8" width="44" height="16" rx="8" fill="#4e8e58" stroke="${INK}" stroke-width="2"/><path d="M-50 -16l6-8 6 8 6-8 6 8 6-8 6 8 6-8 6 8 6-8 6 8" fill="none" stroke="#2a5634" stroke-width="3"/><circle cx="30" cy="-10" r="4" fill="#fff" stroke="${INK}"/><circle cx="31" cy="-10" r="1.8" fill="${INK}"/><path d="M42 3l3 5 3-5 3 5 3-5 3 5 3-5 3 5" fill="#fff" stroke="${INK}" stroke-width=".8"/><path d="M-40 4c10 6 20 6 30 0M-10 4c10 6 20 6 30 0" fill="none" stroke="#f0d58a" stroke-width="2"/></g>`,
+tree:(x,y,s=1,fruit=1)=>`<g ${T(x,y,s)}><path d="M-9 0l4-62h10l4 62z" fill="#7a4a20" stroke="${INK}" stroke-width="2"/><circle cx="0" cy="-78" r="32" fill="#4a8a4f" stroke="${INK}" stroke-width="2"/><circle cx="-26" cy="-62" r="22" fill="#3f7a4a" stroke="${INK}" stroke-width="2"/><circle cx="26" cy="-62" r="22" fill="#3f7a4a" stroke="${INK}" stroke-width="2"/>${fruit?'<circle cx="-12" cy="-80" r="4" fill="#7b3f78"/><circle cx="14" cy="-70" r="4" fill="#7b3f78"/><circle cx="-30" cy="-60" r="4" fill="#7b3f78"/><circle cx="28" cy="-58" r="4" fill="#7b3f78"/><circle cx="2" cy="-96" r="4" fill="#7b3f78"/>':''}</g>`,
+rabbit:(x,y,s=1,f=1)=>`<g ${T(x,y,s,f)}><ellipse rx="18" ry="15" fill="#f0e6d6" stroke="${INK}" stroke-width="2"/><circle cx="-18" cy="2" r="6" fill="#fff" stroke="${INK}"/><ellipse cx="14" cy="-26" rx="5" ry="16" fill="#f0e6d6" stroke="${INK}" stroke-width="2" transform="rotate(-8 14 -26)"/><ellipse cx="5" cy="-27" rx="5" ry="16" fill="#f0e6d6" stroke="${INK}" stroke-width="2" transform="rotate(-18 5 -27)"/><ellipse cx="14" cy="-26" rx="2" ry="11" fill="#e8a0a0" transform="rotate(-8 14 -26)"/><circle cx="14" cy="-8" r="12" fill="#f0e6d6" stroke="${INK}" stroke-width="2"/><circle cx="19" cy="-10" r="2" fill="${INK}"/><circle cx="25" cy="-6" r="2.4" fill="#d96a6a"/><path d="M-8 14v6M8 14v6" stroke="${INK}" stroke-width="4" stroke-linecap="round"/></g>`,
+lion:(x,y,s=1,f=1)=>{let m='';for(let k=0;k<12;k++){const a=k/12*6.283;m+=`<circle cx="${(Math.cos(a)*24).toFixed(1)}" cy="${(Math.sin(a)*24-14).toFixed(1)}" r="10" fill="#c98f17" stroke="${INK}" stroke-width="1.5"/>`}
+ return `<g ${T(x,y,s,f)}><path d="M-26 10c-18 2-24-12-18-22" fill="none" stroke="#b97a10" stroke-width="5" stroke-linecap="round"/><circle cx="-44" cy="-12" r="5" fill="#8a5a2b"/><ellipse cx="-6" cy="8" rx="30" ry="18" fill="#e6b252" stroke="${INK}" stroke-width="2"/><path d="M-26 22v14M-8 24v12M12 22v14" stroke="#e6b252" stroke-width="8" stroke-linecap="round"/>${m}<circle cx="0" cy="-14" r="19" fill="#e6b252" stroke="${INK}" stroke-width="2"/><circle cx="-7" cy="-17" r="2.2" fill="${INK}"/><circle cx="7" cy="-17" r="2.2" fill="${INK}"/><path d="M-4 -10h8l-4 5z" fill="#a63a28"/><path d="M-7 -4q7 5 14 0" fill="none" stroke="${INK}" stroke-width="1.6"/></g>`},
+well:(x,y,s=1,ref=0)=>`<g ${T(x,y,s)}><rect x="-34" y="-30" width="68" height="34" rx="6" fill="#b9a58a" stroke="${INK}" stroke-width="2"/><path d="M-34 -16h68M-12 -30v14M12 -16v20M-22 -16v20" stroke="#8f7a60" stroke-width="2"/><ellipse cy="-30" rx="34" ry="9" fill="#2f5d7a" stroke="${INK}" stroke-width="2"/>${ref?'<circle cx="0" cy="-31" r="6" fill="#e6b252"/><circle cx="-2" cy="-32" r="1" fill="#000"/><circle cx="2" cy="-32" r="1" fill="#000"/>':''}<path d="M-34 -30v-26M34 -30v-26M-40 -56h80l-40-18z" fill="#a63a28" stroke="${INK}" stroke-width="2"/></g>`,
+tortoise:(x,y,s=1,f=1)=>`<g ${T(x,y,s,f)}><path d="M-24 0a24 20 0 0 1 48 0z" fill="#6b8e3d" stroke="${INK}" stroke-width="2"/><path d="M-14 -2l6-12h16l6 12M-8 -14l-6 12M8 -14l6 12M0 -18v16" fill="none" stroke="#3d5a1f" stroke-width="1.6"/><circle cx="30" cy="-4" r="7" fill="#9bb25a" stroke="${INK}" stroke-width="2"/><circle cx="33" cy="-6" r="1.5" fill="${INK}"/><path d="M-14 0v7M14 0v7" stroke="#9bb25a" stroke-width="6" stroke-linecap="round"/></g>`,
+goose:(x,y,s=1,f=1)=>`<g ${T(x,y,s,f)}><path d="M-26 0c-10-6-18-2-22 2 8 0 14 2 22 4z" fill="#f4f0e8" stroke="${INK}" stroke-width="2"/><ellipse rx="26" ry="14" fill="#fbf8f0" stroke="${INK}" stroke-width="2"/><path d="M14 -4c10-6 10-22 14-26" fill="none" stroke="#fbf8f0" stroke-width="8" stroke-linecap="round"/><circle cx="29" cy="-30" r="7" fill="#fbf8f0" stroke="${INK}" stroke-width="2"/><path d="M34 -31l12 3-12 4z" fill="#e0861b" stroke="${INK}" stroke-width="1.5"/><circle cx="29" cy="-32" r="1.6" fill="${INK}"/><path d="M-12 -2c8-12 22-8 26 2-10 4-18 4-26-2z" fill="#e6dccb" stroke="${INK}" stroke-width="1.5"/></g>`,
+crow:(x,y,s=1,f=1)=>`<g ${T(x,y,s,f)}><path d="M-14 2l-18 8 2-14z" fill="#2b2b3a" stroke="${INK}"/><ellipse rx="16" ry="11" fill="#2b2b3a" stroke="${INK}" stroke-width="1.5"/><circle cx="13" cy="-9" r="8" fill="#2b2b3a" stroke="${INK}" stroke-width="1.5"/><path d="M19 -10l11 3-11 3z" fill="#d9a22b" stroke="${INK}"/><circle cx="14" cy="-11" r="1.6" fill="#fff"/><path d="M-4 -2c6-6 12-2 14 3-6 2-10 2-14-3z" fill="#3d3d52"/><path d="M-4 11v6M4 11v6" stroke="#d9a22b" stroke-width="2"/></g>`,
+snake:(x,y,s=1,f=1)=>`<g ${T(x,y,s,f)}><path d="M-30 6c10-16 20 16 30 0s20-16 28-2" fill="none" stroke="#7a3f8a" stroke-width="8" stroke-linecap="round"/><path d="M-30 6c10-16 20 16 30 0s20-16 28-2" fill="none" stroke="#e0a526" stroke-width="2" stroke-dasharray="3 7"/><circle cx="30" cy="-3" r="7" fill="#7a3f8a" stroke="${INK}"/><circle cx="32" cy="-5" r="1.5" fill="#fff"/><path d="M37 -2l6-1M37 -2l6 2" stroke="#a63a28" stroke-width="1.4"/></g>`,
+mouse:(x,y,s=1,f=1)=>`<g ${T(x,y,s,f)}><path d="M-12 4c-10 2-14-6-8-10" fill="none" stroke="#c99aa0" stroke-width="2"/><ellipse rx="12" ry="8" fill="#a8a29a" stroke="${INK}" stroke-width="1.5"/><circle cx="10" cy="-3" r="7" fill="#a8a29a" stroke="${INK}" stroke-width="1.5"/><circle cx="6" cy="-10" r="4" fill="#e8a0a0" stroke="${INK}"/><circle cx="14" cy="-10" r="4" fill="#e8a0a0" stroke="${INK}"/><circle cx="12" cy="-4" r="1.3" fill="${INK}"/><circle cx="17" cy="-1" r="1.6" fill="#d96a6a"/></g>`,
+elephant:(x,y,s=1,f=1)=>`<g ${T(x,y,s,f)}><ellipse rx="34" ry="24" fill="#8d8a99" stroke="${INK}" stroke-width="2"/><path d="M-22 14v22h12V18M10 18v18h12V10" fill="#8d8a99" stroke="${INK}" stroke-width="2"/><circle cx="34" cy="-14" r="18" fill="#9a97a6" stroke="${INK}" stroke-width="2"/><path d="M44 -6c14 4 16 20 8 30" fill="none" stroke="#9a97a6" stroke-width="9" stroke-linecap="round"/><ellipse cx="22" cy="-12" rx="11" ry="15" fill="#b5b2c0" stroke="${INK}" stroke-width="2"/><circle cx="40" cy="-18" r="2" fill="${INK}"/><path d="M42 -2l10 6" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M-8 -20h20M-4 -14h12" stroke="#c98f17" stroke-width="3" stroke-dasharray="2 4"/><path d="M-34 -4c-10 4-8 14-4 18" fill="none" stroke="#8d8a99" stroke-width="3"/></g>`,
+person:(x,y,s=1,c='#a63a28',f=1)=>`<g ${T(x,y,s,f)}><path d="M-14 30l4-34h20l4 34z" fill="${c}" stroke="${INK}" stroke-width="2"/><circle cy="-12" r="10" fill="#c98c5a" stroke="${INK}" stroke-width="2"/><path d="M-11 -16q11-14 22 0z" fill="#e0a526" stroke="${INK}" stroke-width="1.5"/><circle cx="-3" cy="-11" r="1.2" fill="${INK}"/><circle cx="4" cy="-11" r="1.2" fill="${INK}"/></g>`,
+guard:(x,y,s=1,f=1)=>`<g ${T(x,y,s,f)}><path d="M16 30V-26" stroke="#7a4a20" stroke-width="3"/><path d="M-12 30l3-32h18l3 32z" fill="#27467a" stroke="${INK}" stroke-width="2"/><circle cy="-12" r="9" fill="#c98c5a" stroke="${INK}" stroke-width="2"/><path d="M-11 -14q11-14 22 0z" fill="#a63a28" stroke="${INK}" stroke-width="1.5"/></g>`,
+pot:(x,y,s=1)=>`<g ${T(x,y,s)}><path d="M0 -40V-24" stroke="#7a4a20" stroke-width="2"/><path d="M-14 -22h28l4 6c6 8 4 22-4 26h-28c-8-4-10-18-4-26z" fill="#b5622f" stroke="${INK}" stroke-width="2"/><path d="M-16 -8h32M-14 2h28" stroke="#f3e4bd" stroke-width="2" stroke-dasharray="3 3"/><ellipse cy="-22" rx="14" ry="4" fill="#fff8e3" stroke="${INK}"/></g>`,
+necklace:(x,y,s=1)=>`<g ${T(x,y,s)}><path d="M-16 -6q16 28 32 0" fill="none" stroke="#d9a22b" stroke-width="3"/><circle cx="-12" cy="3" r="3" fill="#a63a28"/><circle cx="-5" cy="9" r="3" fill="#2f6f45"/><circle cx="4" cy="10" r="4" fill="#27467a"/><circle cx="12" cy="4" r="3" fill="#a63a28"/><circle cy="14" r="5" fill="#fff" stroke="#d9a22b" stroke-width="2"/></g>`,
+bones:(x,y,s=1)=>`<g ${T(x,y,s)} stroke="${INK}" stroke-width="1.5"><rect x="-30" y="-6" width="60" height="9" rx="4" fill="#f3ecd8"/><path d="M-22 3v-10M-10 3v-12M2 3v-12M14 3v-10" stroke="#e5dcc4" stroke-width="5" stroke-linecap="round"/><circle cx="-38" cy="-6" r="9" fill="#f3ecd8"/><path d="M-30 14l18-4M24 12l14-4" stroke="#f3ecd8" stroke-width="6" stroke-linecap="round"/></g>`,
+grandma:(x,y,s=1)=>`<g ${T(x,y,s)}><path d="M-34 44q0-38 34-38t34 38z" fill="#27467a" stroke="${INK}" stroke-width="2"/><path d="M-14 8q14 18 28 0" fill="#e0a526" stroke="${INK}"/><circle cy="-14" r="20" fill="#c98c5a" stroke="${INK}" stroke-width="2"/><path d="M-21 -16q0-26 21-26t21 26q-6-14-21-14t-21 14z" fill="#efe9e0" stroke="${INK}"/><circle cy="-44" r="9" fill="#efe9e0" stroke="${INK}"/><circle cy="-26" r="2.2" fill="#a63a28"/><circle cx="-7" cy="-14" r="5" fill="none" stroke="${INK}" stroke-width="1.2"/><circle cx="7" cy="-14" r="5" fill="none" stroke="${INK}" stroke-width="1.2"/><circle cx="-7" cy="-14" r="1.4" fill="${INK}"/><circle cx="7" cy="-14" r="1.4" fill="${INK}"/><path d="M-6 -3q6 5 12 0" fill="none" stroke="${INK}" stroke-width="1.6"/></g>`,
+bush:(x,y,s=1)=>`<g ${T(x,y,s)}><circle cx="-12" cy="0" r="14" fill="#3f7a4a" stroke="${INK}" stroke-width="2"/><circle cx="10" cy="-2" r="16" fill="#4a8a4f" stroke="${INK}" stroke-width="2"/><circle cx="0" cy="-10" r="12" fill="#5a9a5a" stroke="${INK}" stroke-width="2"/></g>`,
+hut:(x,y,s=1)=>`<g ${T(x,y,s)}><rect x="-26" y="-30" width="52" height="30" fill="#e0b070" stroke="${INK}" stroke-width="2"/><path d="M-34 -30l34-26 34 26z" fill="#a63a28" stroke="${INK}" stroke-width="2"/><rect x="-7" y="-20" width="14" height="20" fill="#7a4a20" stroke="${INK}"/></g>`
+};
+/* Scene backgrounds: all share a folk-art frame */
+function bg(kind){
+  const sky={river:'#cfe8e0',forest:'#d6ecc6',sky:'#a8d2e6',room:'#e9c88a',pond:'#c6e2ea'}[kind]||'#cfe8e0';
+  let s=`<rect width="400" height="200" fill="${sky}"/>`;
+  if(kind!=='room')s+=`<circle cx="52" cy="38" r="20" fill="#f3c04a" stroke="#c98f17" stroke-width="2"/><path d="M0 120q60-50 120-10t140-14 140 24v80H0z" fill="#9dbf86" opacity=".8"/>`;
+  if(kind==='river')s+=`<rect y="112" width="400" height="88" fill="#4f8fa8"/><path d="M10 130q15-8 30 0t30 0M180 150q15-8 30 0t30 0M90 175q15-8 30 0t30 0M290 128q15-8 30 0" fill="none" stroke="#a9d3e0" stroke-width="2"/><path d="M310 200V132q40-8 90 0v68z" fill="#7aa85e" stroke="#3a2414" stroke-width="2"/>`;
+  if(kind==='forest')s+=`<rect y="140" width="400" height="60" fill="#6b9a55"/><path d="M0 142h400" stroke="#3a2414" stroke-width="2"/><path d="M20 170q10-6 20 0M150 185q10-6 20 0M330 175q10-6 20 0" stroke="#4a7a3a" stroke-width="2" fill="none"/>`;
+  if(kind==='sky')s=`<rect width="400" height="200" fill="#a8d2e6"/><circle cx="350" cy="36" r="20" fill="#f3c04a" stroke="#c98f17" stroke-width="2"/><g fill="#fff" opacity=".9"><ellipse cx="80" cy="34" rx="34" ry="11"/><ellipse cx="110" cy="26" rx="24" ry="10"/><ellipse cx="230" cy="60" rx="38" ry="11"/><ellipse cx="260" cy="52" rx="22" ry="9"/></g><path d="M0 200v-26q60-30 120-8t140-4 140 14v24z" fill="#7aa85e"/>`;
+  if(kind==='room')s+=`<rect y="140" width="400" height="60" fill="#8a5a2b"/><rect x="290" y="30" width="70" height="60" fill="#a8d2e6" stroke="#3a2414" stroke-width="3"/><path d="M325 30v60M290 60h70" stroke="#3a2414" stroke-width="3"/><path d="M0 140h400" stroke="#3a2414" stroke-width="2"/>`;
+  return s}
+const SC=(inner,alt)=>`<svg viewBox="0 0 400 200" class="scene" role="img" aria-label="${alt||'Painted illustration'}">${inner}<rect x="3" y="3" width="394" height="194" fill="none" stroke="#8a5a2b" stroke-width="4" rx="8"/><rect x="9" y="9" width="382" height="182" fill="none" stroke="#c98f17" stroke-width="1.2" stroke-dasharray="2 5" rx="6"/></svg>`;
+const grandmaMini=`<svg viewBox="-40 -60 80 120" aria-hidden="true">${A.grandma(0,0,.9)}</svg>`;
+
+/* =====================================================================
+   RIDDLE POOL (36 original lateral/logic riddles inspired by the tales)
+   [question, [4 options], index of correct option, difficulty 1-3]
+   ===================================================================== */
+const RIDDLES=[
+["A tortoise hangs from a stick between two geese. What must he keep closed to stay in the sky?",["His eyes","His shell","His mouth","His feet"],2,1],
+["The Brahmin dreamed of hens, goats and horses. What did he really own while he dreamed?",["A herd of horses","A pot of flour","A flock of hens","A golden cart"],1,1],
+["A proud lion sees a rival in a well who copies his every move. Who is the rival?",["A hidden hunter","His brother","His own reflection","A talking fish"],2,1],
+["Three scholars awaken a lion made of bones. Where is their wise friend?",["Up a tree","In the front row","Inside the lion","Asleep by the river"],0,1],
+["The monkey says his heart is back in the fig tree. What does the crocodile do?",["Dives deep","Swims back to the tree","Calls his wife","Takes a nap"],1,1],
+["Which tool do the mice use to free the elephants?",["Tiny sharp teeth","A strong spear","A big fire","A tall ladder"],0,1],
+["A crow drops a shiny necklace near a snake's hole. Who comes to pick it up?",["The king's guards","The fishermen","The elephants","The moon"],0,1],
+["I weigh nothing, yet a tortoise who lets me slip falls into the pond. What am I?",["A word","A leaf","A feather","A shadow"],0,2],
+["Two geese carry a tortoise 20 miles. They fly 10 miles every hour. How many hours do they fly?",["1","2","4","20"],1,1],
+["A monkey picks 7 figs and gives 3 to the crocodile. How many figs does he keep?",["3","4","7","10"],1,1],
+["Five mice gnaw one rope each. When every rope is cut, how many ropes are left uncut?",["5","1","0","10"],2,1],
+["Which of these never appears in the tale of the rabbit and the lion?",["A well","A lion","A rabbit","A crocodile"],3,1],
+["An elephant is tied by three ropes. Rope A lies on top of rope B, and rope B lies on top of rope C. Which rope can the mice gnaw first?",["Rope A","Rope B","Rope C","Any of them"],0,2],
+["The guards block the front door of the snake's hole. Which way does the snake slip out?",["The front way","The back way","Straight up to the moon","It cannot leave"],1,2],
+["Three crows sit on a branch. One flies away and one flies in. How many crows are on the branch?",["1","2","3","4"],2,2],
+["The monkey told the crocodile he had left something behind in the tree. What did he say it was?",["His heart","His tail","His shadow","His mango"],0,1],
+["The tortoise is silent on the first half of the flight and silent on the second half. How many times does he speak?",["Once","Twice","Never","Four times"],2,2],
+["A lion roars into a well and the well roars back. How many lions are really in the well?",["None","One","Two","Three"],0,2],
+["The Brahmin sold imaginary flour for imaginary coins and bought imaginary hens. How many real hens did he own?",["Ten","Two","One","None"],3,1],
+["A pound of mouse whiskers and a pound of elephant ropes. Which is heavier?",["The whiskers","The ropes","They weigh the same","Neither weighs anything"],2,2],
+["The wise friend did not know how to build a lion, but he knew something more useful. What?",["When to leave","How to roar","Where bones are hidden","How to cook"],0,2],
+["A crocodile swims four laps out and four laps back with the monkey riding on his back. How many laps does the monkey swim himself?",["8","4","2","0"],3,2],
+["The tortoise bites the stick with his mouth. Which of these can he NOT do at the same time?",["Look at the view","Speak","Breathe","Think"],1,2],
+["A necklace glitters on the ground. Which sense helps the crow find it first?",["Taste","Sight","Hearing","Touch"],1,1],
+["A monkey on the highest branch can see farther than a crocodile in the water. Why?",["Height","Speed","Smell","Colour"],0,1],
+["Three jars of flour are labelled 'wheat', 'rice' and 'both', but every label is wrong. You may peek into one jar to learn them all. Which do you open?",["The one labelled 'wheat'","The one labelled 'rice'","The one labelled 'both'","Any of them"],2,3],
+["Each goose can carry 5 kg. The tortoise weighs 8 kg and the stick 1 kg. Can two geese lift them?",["Yes, 9 kg is under 10 kg","No, 9 kg is too heavy","Only downhill","Only the stick can fly"],0,3],
+["Four mice gnaw four ropes, one rope each, all at the same time. Each rope takes one minute. How long until all ropes are cut?",["4 minutes","2 minutes","1 minute","15 seconds"],2,2],
+["A crow carries a necklace 3 miles east, then 3 miles west. How far is she from the pool where she started?",["6 miles","3 miles","0 miles","9 miles"],2,2],
+["The wise friend is wise not because he knows more, but because he knows what?",["When not to act on what he knows","How to read faster","How to roar louder","How to eat more"],0,3],
+["It takes a tortoise 3 minutes to hush each taunt. There are 4 taunts. How many minutes does he spend hushing?",["7","12","3","4"],1,1],
+["I have a face that never lies, yet I only show what stands in front of me. You find me in wells, ponds and polished plates. What am I?",["A reflection","A wish","A dream","An echo"],0,2],
+["I am not a path, but I decide where the lion walks. Turn me and he goes another way. What am I?",["A signpost arrow","A drum","A mango","A pot"],0,2],
+["I grow bigger with every story the Brahmin tells himself, yet I break with a single kick. What am I?",["His imagined fortune","The river","The pond","A peg"],0,3],
+["In the dream, hens became goats, goats became cows, and cows became horses. What stayed the same all along?",["The Brahmin's wish for more","The number of animals","The weather","The price of flour"],0,3],
+["Seven mice gnaw ropes, but the elephants walk free after only six are cut. What is the likely reason?",["The seventh rope was not holding anyone","The mice cheated","The ropes grew back","An elephant was really a mouse"],0,3]
+];
+/* =====================================================================
+   SCENES for choice-style tales
+   ===================================================================== */
+const sc1=si=>SC(bg('river')+A.tree(352,150,1.1)+(si<2?A.croc(190,128)+A.monkey(180,95,.8):si===2?A.croc(285,134)+A.monkey(282,100,.8):A.croc(190,150,1,-1)+A.monkey(340,68,.8,-1)),'The monkey rides on the crocodile in the river');
+const sc6=si=>{let th='';const icons=['','🪙','🐔','🐐','🏠'];for(let k=1;k<=Math.min(si,4);k++)th+=`<text x="${20+k*34}" y="48" font-size="26">${icons[k]}</text>`;
+  return SC(bg('room')+`<path d="M20 130h250v14H20z" fill="#a63a28" stroke="#3a2414" stroke-width="2"/>`+A.pot(180,62,1.2)+`<ellipse cx="90" cy="124" rx="46" ry="14" fill="#27467a" stroke="#3a2414" stroke-width="2"/><circle cx="52" cy="116" r="12" fill="#c98c5a" stroke="#3a2414" stroke-width="2"/><path d="M42 112q10-12 22 0z" fill="#fff" stroke="#3a2414"/><path d="M50 118q4 2 8 0" stroke="#3a2414" fill="none"/>`+(si>=5?`<circle cx="190" cy="108" r="18" fill="#fff" opacity=".85"/><circle cx="170" cy="118" r="10" fill="#fff" opacity=".85"/><circle cx="210" cy="116" r="12" fill="#fff" opacity=".85"/>`:'')+th,'The Brahmin lies under the hanging pot of flour')};
+const sc7=si=>{const lionUp=si>=3;
+  return SC(bg('forest')+A.tree(330,150,1.2,0)+(si>=1?A.person(330,92,.5,'#2f6f45'):'')+(lionUp?A.lion(190,150,1.1)+'<text x="250" y="132" font-size="18">💤</text>':A.bones(190,160,1.2))+A.person(60,135,.9,'#a63a28')+A.person(100,135,.9,'#c98f17')+A.person(140,135,.9,'#6b3f9a',-1)+(si>=3?'':''),'Scholars and bones, the wise friend in a tree')};
+/* =====================================================================
+   TALE DATA
+   ===================================================================== */
+const crowJug=si=>SC(bg('sky')+`<path d="M170 190q-30-10-20-50 4-14 10-24v-14h40v14q6 10 10 24 10 40-20 50z" fill="#b5622f" stroke="#3a2414" stroke-width="3"/><path d="M150 176q40 8 60 0" fill="none" stroke="#2f5d7a" stroke-width="6"/>${si>=1?'<circle cx="178" cy="172" r="5" fill="#8d8a99"/><circle cx="192" cy="168" r="5" fill="#8d8a99"/>':''}`+A.crow(260,104,1.3,-1),'A crow beside a jug');
+
+const CFG_TUT={scene:crowJug,steps:[{q:'A thirsty crow finds a jug with only a little water, far below her beak. What is the clever, kind way to drink?',ok:'Drop pebbles in, one by one, so the water rises',bad:['Smash the jug in a temper','Wait forever for rain','Give up and fly away'],wrong:'That would not bring the water up.',res:'Plink, plink! The water rises and the crow drinks happily. You found the clever way!',hints:['Think: how can she make the water come UP to her?','Something small and heavy would help.']}]};
+
+const CFG1={scene:sc1,steps:[
+{q:'Mid-river, the crocodile blurts out his plan: his wife wants the monkey\'s heart! The monkey\'s own heart thumps. What does he do first?',ok:'Take a slow breath and stay calm',bad:['Scream and thrash about','Beg for mercy in tears','Leap into the deep water'],hard:['Bite the crocodile\'s tail','Tell a very long joke'],wrong:'Fear closes the clever part of the mind. Find calm first.',res:'Calm settles over the monkey like a cool breeze. Now his mind can work.',hints:['Panic never solved a puzzle. What helps a mind think clearly?','The first move is not a word or a jump - it is a breath.']},
+{q:'Calm now, the monkey thinks fast. What can he say so the crocodile turns around?',ok:'"Dear friend, why didn\'t you say so? I left my heart hanging in the fig tree. Take me back and I\'ll fetch it!"',bad:['"I have no heart at all!"','"I refuse to go anywhere with you!"','"Swim faster, the shore is near!"'],hard:['"My heart is at the bottom of the river."','"Let me ask the fish what to do."'],wrong:'That does not give the crocodile a reason to turn back.',res:'The foolish crocodile believes him and swims for the bank.',hints:['The crocodile wants the heart. Where could the heart be... other than the monkey\'s chest?','Say your heart is somewhere the crocodile can take you.']},
+{q:'The crocodile paddles close to the fig tree. Now what?',ok:'Spring up into the branches and call down kindly but firmly: "Hearts live in chests, friend. And friends do not lie."',bad:['Stay on his back to be polite','Say nothing and wait for him to ask again'],hard:['Ask the crocodile to wait for a hundred years','Climb back down for one more ride'],wrong:'Safe on the shore is the moment to leap!',res:'Up in the leafy tree, the monkey is safe. The crocodile sinks away, quiet and ashamed.',hints:['Do not waste the chance - get off his back!','Leap to the branches, then speak the truth.']}
+]};
+const CFG6={scene:sc6,steps:[
+{q:'The Brahmin gazes at the pot. "If famine comes, flour will be dear!" he dreams. What does he dream of doing?',ok:'Selling the flour for a few silver coins',bad:['Buying a golden palace at once','Planting the flour to grow a forest'],hard:['Turning the flour into a sailing ship','Teaching the flour to talk'],wrong:'Even in a dream, each step grows out of the one before it.',res:'In the dream, the flour sells for a few silver coins. Clink!',hints:['Each dream link must follow from the one before. What can flour become?','Flour can be sold. For what?']},
+{q:'A few coins in hand. What is the next small step in the chain?',ok:'Buy a couple of hens',bad:['Buy a royal elephant','Hire a hundred servants'],hard:['Buy a mountain','Buy a rainbow'],wrong:'Too big a leap for a few coins! Look for the small next step.',res:'The hens cluck and lay eggs. The eggs hatch into a flock.',hints:['A few coins can only buy small things.','Something that makes more of itself would be wise.']},
+{q:'The flock grows. What follows in the chain?',ok:'Sell some hens and buy goats, then cows, then horses',bad:['Trade the whole flock for a fleet of ships','Eat all the hens at once'],hard:['Let the hens fly to the moon','Keep the hens and buy nothing, forever'],wrong:'That step breaks the chain of trading up.',res:'Goats become cows, cows become horses. In the dream he is rich!',hints:['The dream keeps trading small animals for bigger ones.','Goats, cows, horses...']},
+{q:'Rich in the dream, what does the Brahmin imagine next?',ok:'Building a fine house and marrying, and having a little son',bad:['Giving up and going back to sleep','Flying to the moon'],hard:['Becoming a crocodile','Turning the horses into figs'],wrong:'The dream is following a path of wealth, home and family.',res:'In the dream his son runs to him, but will not come to supper when called!',hints:['What do people dream of after riches?','A home and a family.']},
+{q:'Now step out of the dream. Which of these is actually true as he lies there?',ok:'He owns one pot of flour, hanging on a peg',bad:['He owns a stable of horses','He has a fine house and a young son'],hard:['He owns a herd of goats','He owns a hundred coins'],wrong:'Count what you truly have, not what you only imagine.',res:'Only the pot of flour is real. Everything else is a dream built on it.',hints:['What was there before the dream began?','Look up at the peg above his bed.']},
+{q:'In the dream he waves his stick at the naughty son. In the room, what happens?',ok:'The stick swings, the pot cracks, and flour spills in a soft white cloud',bad:['The horses gallop in through the door','The son appears and laughs'],hard:['The goats eat the flour','The peg turns into a snake'],wrong:'Back in the real room, only real things happen.',res:'Poof! A cloud of flour. The Brahmin wakes, flour in his hair, and laughs at himself.',hints:['His stick is real; what hangs above him is real.','Only one of these choices could really be in the room.']}
+]};
+const CFG7={scene:sc7,steps:[
+{q:'Four friends find old lion bones. Three are scholars who know how to bring life back to bones. The fourth is wise but not so bookish. What do the scholars have, and what is missing?',ok:'They have knowledge of how, but lack wisdom about whether',bad:['They lack the skill to do it','They lack a good place to work'],hard:['They lack enough time','They lack more bones'],wrong:'Look at the difference between knowing HOW and knowing WHETHER.',res:'Exactly. Knowing how is not the same as knowing whether you should.',hints:['It is not about skill - they have plenty.','Knowledge versus wisdom.']},
+{q:'The scholars boast and want to show off. What does the wise friend say?',ok:'"Please stop. If this lion wakes, none of us is safe."',bad:['"Go on, what could go wrong?"','Say nothing and look away'],hard:['"I will hold the bones for you."','"Make it a bigger lion!"'],wrong:'A true friend speaks up kindly before trouble starts.',res:'He warns them kindly, but they laugh and carry on.',hints:['What should a good friend do first?','Warn them.']},
+{q:'They will not listen. They begin their craft. What does the wise friend do for himself and for his own safety?',ok:'Climb a tall tree nearby, calling a last warning as he goes',bad:['Stand right in front to see better','Run off alone without a word'],hard:['Hide inside the bones','Hold the scholars\' arms'],wrong:'He cannot stop them, but he can stay safe and keep calling.',res:'Up the tree he goes, calling down one last time.',hints:['He cannot force them. Where can he be safe and still keep an eye?','Up high, where a lion cannot easily reach.']},
+{q:'The lion yawns awake. From the tree, what does the wise friend do?',ok:'Stay still and quiet until the lion wanders off',bad:['Shout and jump down to help','Throw fruit at the lion'],hard:['Wave and call out the lion\'s name','Race the lion to the river'],wrong:'Being calm and quiet is the safest way.',res:'The lion shakes his mane, looks around sleepily, and wanders back into the forest. The scholars scurry away, safe but very surprised.',hints:['Quiet is a kind of wisdom.','Make no fuss and wait.']}
+]};
+
+const TALES=[
+{name:'The Monkey and the Crocodile',ic:'🐒',
+ intro:'Long ago a monkey lived in a fig tree beside a wide river. Each day he shared sweet figs with a crocodile, and they became friends. But the crocodile\'s wife wanted something foolish: the monkey\'s heart! So the crocodile invited the monkey for a ride, and in the middle of the river, he blurted out the plan. The monkey is on his back. Help him find the clever, kind way back to the tree.',
+ end:'Back in his tree, the monkey wiped his brow. The crocodile never tricked anyone again, and the figs tasted sweeter than ever.',
+ moral:'A calm mind and a quick, kind wit are the best way out of danger.',
+ frame:'A strip of the faded page glows turquoise, river colours returning to the manuscript.',
+ cover:()=>sc1(0),endArt:()=>sc1(3),mount:(el,ctx)=>choiceMount(el,ctx,CFG1)},
+{name:'The Clever Rabbit and the Lion',ic:'🐰',
+ intro:'A proud lion roared at every creature in the forest until everyone was afraid. A small rabbit stepped forward and said she would guide him to a rival, a lion far greater than he, who lived in a deep well. Now you must lead the lion along the forest paths, turning the signposts so that he reaches the well.',
+ end:'The lion peered into the well and saw a lion glaring back. He roared; the echo roared back. Startled, he shook his mane and wandered away into the forest, never to bully anyone again.',
+ moral:'A clear mind finds a gentle path where strength finds only trouble.',
+ frame:'The forest on the page turns green and gold, and a little rabbit appears in the margin.',
+ cover:()=>SC(bg('forest')+A.well(300,155,1.3)+A.lion(100,150,1.2)+A.rabbit(190,152,1,1),'A lion, a rabbit and a well'),
+ endArt:()=>SC(bg('forest')+A.well(250,155,1.5,1)+A.lion(110,150,1.2,-1)+A.rabbit(330,152,1,-1),'The lion sees his reflection'),
+ mount:(el,ctx)=>rabbitMount(el,ctx)},
+{name:'The Talkative Tortoise',ic:'🐢',
+ intro:'When the pond began to dry, two geese offered to carry their friend the tortoise to a new home. He would bite a stick while they held its ends and flew. "Whatever happens," they said, "do not open your mouth!" Keep the stick balanced against the wind, and help the tortoise stay silent through every taunt.',
+ end:'The tortoise kept his lips shut all the way to the new pond. People below gasped at the flying tortoise, and he smiled the whole journey, saying not a word.',
+ moral:'Sometimes the wisest thing to say is nothing at all.',
+ frame:'A blue wind curls across the manuscript, and two white geese appear in the margin.',
+ cover:()=>SC(bg('sky')+`<path d="M130 70h140" stroke="#7a4a20" stroke-width="5" stroke-linecap="round"/>`+A.goose(120,68,.9)+A.goose(280,68,.9,-1)+`<path d="M200 70v22" stroke="#7a4a20" stroke-width="2"/>`+A.tortoise(200,104,.9),'Geese carry a tortoise'),
+ endArt:()=>SC(bg('sky')+A.hut(300,160,1)+A.tortoise(170,160,1.2)+A.goose(110,90,.9)+A.goose(250,80,.9,-1),'The tortoise arrives'),
+ mount:(el,ctx)=>tortoiseMount(el,ctx)},
+{name:'The Crows and the Necklace',ic:'🐦‍⬛',
+ intro:'A pair of crows nested in an old banyan tree, but a snake in the hollow troubled them. A crow found a plan: carry a shiny necklace from the royal pool, and drop it by the snake\'s hole, where the king\'s guards will follow it and chase the snake away. Plan the flight: the guards can only follow along roads.',
+ end:'The guards followed the glittering necklace to the old banyan. Seeing the snake, they gently drove it away to far hills. The crows kept their nest and lived in peace.',
+ moral:'A thoughtful plan solves what force never could.',
+ frame:'A banyan tree grows in the manuscript, its leaves painted in deep green.',
+ cover:()=>SC(bg('forest')+A.tree(280,160,1.3,0)+A.snake(280,100,.8)+A.crow(130,80,1.1)+A.necklace(100,110,1.3),'Crows and the necklace'),
+ endArt:()=>SC(bg('forest')+A.tree(280,160,1.3,0)+A.guard(150,140,.9)+A.guard(190,140,.9)+A.crow(250,50,1)+A.crow(310,52,1,-1)+A.necklace(215,162,1),'Guards find the necklace'),
+ mount:(el,ctx)=>crowMount(el,ctx)},
+{name:'The Mice Who Freed the Elephants',ic:'🐘',
+ intro:'A herd of elephants once got tangled in a heap of old hunting ropes. A mouse king had once been spared by the elephant king, and now it was his turn to help. He called his mice. But the ropes lay in layers, and a mouse cannot gnaw a rope with another on top of it! Which rope goes first?',
+ end:'Rope by rope, the mice gnawed. Soon the elephants were free. They trumpeted their thanks and promised never to trample the mice\'s fields.',
+ moral:'Even the smallest friend can undo the biggest knot, one patient bite at a time.',
+ frame:'Gold threads untangle at the page edge, and a small herd marches into the margin.',
+ cover:()=>SC(bg('forest')+A.elephant(110,138,1.1)+A.elephant(240,140,1.1,-1)+A.mouse(180,176,1)+A.mouse(310,176,1,-1),'Mice and elephants'),
+ endArt:()=>SC(bg('forest')+A.elephant(110,138,1.1)+A.elephant(240,140,1.1,-1)+A.mouse(180,172,1)+'<text x="170" y="40" font-size="28">🎶</text>',"Elephants free"),
+ mount:(el,ctx)=>miceMount(el,ctx)},
+{name:'The Brahmin\'s Dream',ic:'🏺',
+ intro:'A poor Brahmin was given a pot of flour and hung it from a peg above his bed. Lying down to rest, he looked at it and began to dream: what if he sold it? What would come next? Follow the chain of his dream, one sensible step at a time, and then find what is truly real.',
+ end:'The Brahmin wiped flour from his hair and laughed. He had counted horses and a house, but all he truly owned was one pot of flour, and now not even that!',
+ moral:'Do not count your chickens before they hatch; plan with what is in your hands.',
+ frame:'A line of white flour dust sparkles on the manuscript, and the page smells faintly of bread.',
+ cover:()=>sc6(0),endArt:()=>sc6(5),mount:(el,ctx)=>choiceMount(el,ctx,CFG6)},
+{name:'The Lion Makers',ic:'🦁',
+ intro:'Four friends travelled together. Three were scholars who knew a rare art: bringing bones back to life. The fourth had little learning but a great deal of common sense. When they found old lion bones in the forest, the scholars grew excited. Guide the wise friend\'s choices.',
+ end:'The lion shook his mane, yawned, and wandered off into the forest. The scholars hurried away, shaken, and the wise friend climbed down. "Next time," they admitted, "we will listen."',
+ moral:'Knowledge without wisdom is a lamp carried by someone who cannot see.',
+ frame:'The last page shines. The old manuscript is whole again, every colour restored.',
+ cover:()=>sc7(0),endArt:()=>sc7(3),mount:(el,ctx)=>choiceMount(el,ctx,CFG7)}
+];
+
+/* =====================================================================
+   FRAMEWORK: views, flow, hints, stars
+   ===================================================================== */
+let cleanup=null,ticker=null;
+function stopPz(){if(cleanup){try{cleanup()}catch(e){}cleanup=null}if(ticker){clearInterval(ticker);ticker=null}}
+function view(h){stopPz();const s=$('#screen');s.innerHTML=h;window.scrollTo(0,0);hud()}
+const acts={};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&acts[b.dataset.act]){Snd.tap();acts[b.dataset.act](b.dataset,b)}});
+function modal(h){$('#modalBody').innerHTML=h;$('#modal').classList.add('on')}
+function closeModal(){$('#modal').classList.remove('on')}
+acts.close=closeModal;
+function applySettings(){document.body.classList.toggle('reduce',!!save.reduce);Snd.set(save.sound)}
+acts.settings=()=>{modal(`<h2>Settings</h2>
+ <div class="tog"><span>Sound (soft drone, bells)</span><button class="btn sm ${save.sound?'':'ghost'}" data-act="tglSound">${save.sound?'On':'Off'}</button></div>
+ <div class="tog"><span>Reduce motion</span><button class="btn sm ${save.reduce?'':'ghost'}" data-act="tglReduce">${save.reduce?'On':'Off'}</button></div>
+ <div class="tog"><span>Kul</span><span>${save.kul?KULS[save.kul].e+' '+KULS[save.kul].n:'-'} <button class="btn sm ghost" data-act="changeKul">Change</button></span></div>
+ <p class="small">Colours were chosen to be colour-blind friendly; right and wrong are always also shown with a tick or cross and words.</p>
+ <div class="row"><button class="btn" data-act="close">Done</button><button class="btn ghost sm" data-act="tutorial">Replay tutorial</button></div>`)};
+acts.tglSound=()=>{save.sound=!save.sound;persist();applySettings();acts.settings()};
+acts.tglReduce=()=>{save.reduce=!save.reduce;persist();applySettings();acts.settings()};
+acts.changeKul=()=>{closeModal();kulPick()};
+acts.tutorial=()=>{closeModal();tutorial()};
+acts.menu=()=>{closeModal();if(!save.kul||!save.intro||!save.tut){return acts.play()}menu()};
+
+/* ---------- title, kul picker, intro, tutorial ---------- */
+function title(){
+  view(`<div class="page center"><div class="chap">An interactive manuscript</div><h1>Panchatantra Minds</h1>
+  ${SC(bg('forest')+A.grandma(70,128,1.3)+A.monkey(170,150,.8)+A.rabbit(220,156,.8)+A.tortoise(270,164,.8)+A.crow(330,120,.8,-1),'The storyteller and animal friends')}
+  <p>Seven old tales, retold. In each, find the clever, <b>kind</b> way out.</p>
+  <div class="row"><button class="btn" data-act="play">Begin</button><button class="btn ghost" data-act="progress">Progress</button><button class="btn ghost" data-act="settings">Settings</button></div>
+  <p class="small">Solo-first. Everything plays alone; pass-and-play is an optional extra.</p></div>`);$('#hud').style.display='none'}
+acts.play=()=>{if(!save.kul)kulPick();else if(!save.intro)intro(0);else if(!save.tut)tutorial();else menu()};
+function kulPick(){view(`<div class="page center"><h2>Choose your Kul</h2><p>Every star you win is added to your Kul's glory.</p>
+  <div class="grid2">${Object.keys(KULS).map(k=>`<button class="modecard" data-act="pickKul" data-k="${k}"><b>${KULS[k].e} ${KULS[k].n}</b>${KULS[k].d}</button>`).join('')}</div></div>`)}
+acts.pickKul=d=>{save.kul=d.k;persist();acts.play()};
+const INTRO=[
+ ['Grandmother Kaveri unrolls an old manuscript. "Seven tales," she says, "but time has faded the pages. The endings have lost their colours."',()=>SC(bg('room')+A.grandma(110,128,1.5)+`<rect x="200" y="90" width="150" height="50" rx="6" fill="#efe0b0" stroke="#3a2414" stroke-width="3"/><path d="M215 105h120M215 118h90" stroke="#bda878" stroke-width="3"/>`)],
+ ['"In every tale, someone is in trouble. And in every tale, the best way out is clever and kind, never cruel. That is the secret of the Panchatantra."',()=>SC(bg('forest')+A.monkey(110,128,1)+A.croc(250,150,.9)+'<text x="180" y="50" font-size="30">💡</text>')],
+ ['"Solve each puzzle with as few hints as you can. Each page you restore, I will tell you the moral. Will you help me bring the colours back?"',()=>SC(bg('room')+A.grandma(110,128,1.5)+A.rabbit(250,150,1.3)+'<text x="300" y="60" font-size="28">✨</text>')]];
+function intro(i){view(`<div class="page center"><div class="chap">Prologue ${i+1} / 3</div>${INTRO[i][1]()}<p style="font-size:1.15rem">${INTRO[i][0]}</p><div class="row"><button class="btn" data-act="introNext" data-i="${i}">${i<2?'Next':'Let us begin'}</button></div></div>`)}
+acts.introNext=d=>{const i=+d.i;if(i<2)intro(i+1);else{save.intro=true;persist();tutorial()}};
+function tutorial(){
+  const ctx=mkCtx(-1,false);ctx.tut=true;
+  puzzleFrame(ctx,'Learn by doing (20 seconds)');
+  ctx.note('Tap the card with the clever, kind idea. The 💡 lamp gives a hint (hints cost stars). Try it!','hint');
+  cleanup=choiceMount(ctx.el,ctx,CFG_TUT);
+  const t=setTimeout(()=>{if(!ctx.done){const b=document.createElement('button');b.className='btn ghost';b.textContent='Skip tutorial';b.onclick=()=>{save.tut=true;persist();menu()};$('#note').appendChild(b)}},20000);
+  const old=cleanup;cleanup=()=>{clearTimeout(t);old&&old()};
+  ctx.win=()=>{ctx.done=true;save.tut=true;persist();Snd.bell();$('#pz').innerHTML+='<div class="center"><h3>You are ready!</h3><button class="btn" data-act="menu">To the manuscript</button></div>'}}
+acts.skipTut=()=>{save.tut=true;persist();menu()};
+
+/* ---------- main menu ---------- */
+function menu(){
+  const t=utcDate(),dd=save.daily[t];
+  view(`<div class="page"><h2>The Manuscript</h2>
+  <p>${kulBadge()} <span class="pill" style="color:#3a2414;border-color:#8a5a2b">🔥 Streak ${save.streak||0}</span></p>
+  <div class="grid2">
+   <button class="modecard" data-act="story"><b>📜 Story</b>Seven chapters. ${Object.keys(save.stars).length}/7 restored.</button>
+   <button class="modecard" data-act="daily"><b>🌅 Daily Riddle</b>${dd?`Done today: ${dd.score} pts. Replay vs your ghost.`:'A new riddle, the same for everyone today.'}</button>
+   <button class="modecard" data-act="ppSetup"><b>👥 Pass and Play</b>Optional. Take turns, the storyteller keeps score.</button>
+   <button class="modecard" data-act="practice"><b>🪔 Free Practice</b>Replay tales, harder variants, riddle runs.</button>
+  </div>
+  <div class="row"><button class="btn ghost" data-act="progress">Skill and progress</button><button class="btn ghost" data-act="settings">Settings</button></div></div>`)}
+
+/* ---------- story / practice lists ---------- */
+function unlocked(i){return i===0||(save.stars[i-1]||0)>0}
+function chapterRows(src){return TALES.map((t,i)=>{const s=save.stars[i]||0,h=save.hard[i]||0,u=unlocked(i);
+  return `<tr><td>${t.ic}</td><td><b>${i+1}. ${t.name}</b><br><span class="stars">${starStr(s)}</span> ${s===3?`<span class="small">Harder: <span class="stars">${starStr(h)}</span></span>`:''}</td><td>${u?`<button class="btn sm" data-act="tale" data-i="${i}" data-src="${src}">${s?'Replay':'Play'}</button>${s===3?`<button class="btn sm alt" data-act="tale" data-i="${i}" data-hard="1" data-src="${src}">Harder</button>`:''}`:'<span class="small">🔒 finish the previous tale</span>'}</td></tr>`}).join('')}
+function starStr(n){return '★'.repeat(n)+'<span class="off">'+'★'.repeat(3-n)+'</span>'}
+acts.story=()=>{let nxt=TALES.findIndex((t,i)=>!(save.stars[i]>0));
+  view(`<div class="page"><h2>Story: the Seven Pages</h2><p>Restore the manuscript tale by tale. Three stars on a tale unlocks its harder variant.</p><table class="table">${chapterRows('story')}</table><div class="row">${nxt>=0?`<button class="btn" data-act="tale" data-i="${nxt}" data-src="story">Continue: chapter ${nxt+1}</button>`:`<button class="btn alt" data-act="finale">See the restored manuscript</button>`}<button class="btn ghost" data-act="menu">Back</button></div></div>`)};
+acts.practice=()=>{view(`<div class="page"><h2>Free Practice</h2><table class="table">${chapterRows('practice')}</table>
+  <div class="row"><button class="btn alt" data-act="runRiddles">Riddle run (5 riddles vs your ghost)</button><button class="btn ghost" data-act="menu">Back</button></div></div>`)};
+acts.tale=d=>chapterPage(+d.i,d.hard==='1',d.src||'story');
+
+/* ---------- chapter page, breathing, puzzle frame ---------- */
+let lastCtx=null;
+function chapterPage(i,hard,src){
+  const t=TALES[i];
+  view(`<div class="page"><div class="chap">Chapter ${i+1}${hard?' · Harder variant':''}</div><h2>${t.ic} ${t.name}</h2>
+  <div class="scene-wrap">${t.cover()}</div>
+  <div class="teller">${grandmaMini}<p>${t.intro}</p></div>
+  ${hard?'<p class="small">Harder: more decoy choices and tighter timing.</p>':''}
+  <div class="row"><button class="btn" data-act="begin" data-i="${i}" data-hard="${hard?1:0}" data-src="${src}">Begin</button><button class="btn ghost" data-act="begin" data-breath="1" data-i="${i}" data-hard="${hard?1:0}" data-src="${src}">Begin with 3 breaths</button></div></div>`)}
+acts.begin=d=>{const go=()=>startTale(+d.i,d.hard==='1',d.src);if(d.breath)breathe(go);else go()};
+function breathe(done){
+  const o=document.createElement('div');o.className='breath';o.innerHTML='<div class="orb" id="orb"></div><p id="bt" style="font-size:1.3rem;margin-top:30px">Breathe in...</p><button class="btn ghost" style="color:#f3e4bd;border-color:#f3e4bd" id="bskip">Skip</button>';document.body.appendChild(o);
+  let n=0,alive=true;const orb=$('#orb',o),bt=$('#bt',o);
+  const fin=()=>{if(!alive)return;alive=false;o.remove();done()};$('#bskip',o).onclick=fin;
+  function cyc(){if(!alive)return;if(n>=3){bt.textContent='Settled.';setTimeout(fin,700);return}n++;
+    bt.textContent=`Breath ${n} of 3: in...`;orb.classList.add('in');
+    setTimeout(()=>{if(!alive)return;bt.textContent=`Breath ${n} of 3: and out...`;orb.classList.remove('in');setTimeout(cyc,2000)},2000)}
+  cyc()}
+function mkCtx(i,hard){const c={i,hard,hints:0,mistakes:0,done:false,t0:Date.now(),onHint:null,src:'story'};
+  c.thr=save.level<=0?1:2; /* adaptive: hints offered sooner after mistakes, and sooner still if recent play was hard */
+  c.note=(m,k)=>{const n=$('#note');if(n){n.className='note '+(k||'');n.innerHTML=m}};
+  c.mistake=m=>{c.mistakes++;Snd.soft();c.note('Notice, and return. '+(m||''),'soft');
+    if(c.mistakes>=c.thr&&c.hints<3){const b=$('#hintBtn');if(b)b.classList.add('pulse');c.note('Notice, and return. '+(m||'')+' <br><b>Would a hint help? The storyteller is happy to give one.</b>','soft')}
+    liveStars(c)};
+  return c}
+function calcStars(c){let s=c.hints===0?3:c.hints===1?2:1;if(c.mistakes>=6)s=Math.max(1,s-1);return s}
+function liveStars(c){const e=$('#live');if(e)e.innerHTML=starStr(calcStars(c));const h=$('#hl');if(h)h.textContent=3-c.hints;const b=$('#hintBtn');if(b&&c.hints>=3)b.disabled=true}
+function puzzleFrame(ctx,title){
+  view(`<div class="page"><div class="pbar"><b>${title}</b><span class="stars" id="live"></span><button class="btn alt sm" id="hintBtn" data-act="hint">💡 Hint (<span id="hl">3</span> left)</button></div><div id="note" class="note"></div><div id="pz"></div></div>`);
+  ctx.el=$('#pz');lastCtx=ctx;liveStars(ctx)}
+acts.hint=()=>{const c=lastCtx;if(!c||c.done)return;
+  if(c.hints>=3){c.note('No hints left. You can do this!','soft');return}
+  c.hints++;$('#hintBtn').classList.remove('pulse');const txt=c.onHint?c.onHint(c.hints):'Think kindly and carefully.';c.note('💡 '+txt,'hint');liveStars(c)};
+function startTale(i,hard,src){
+  const ctx=mkCtx(i,hard);ctx.src=src;
+  puzzleFrame(ctx,`Chapter ${i+1}${hard?' · Harder':''}`);
+  ctx.win=()=>{if(ctx.done)return;ctx.done=true;Snd.bell();setTimeout(()=>taleResult(ctx),400)};
+  ctx.note('Take your time. There is no rush, and no wrong that cannot be gently put right.','');
+  cleanup=TALES[i].mount(ctx.el,ctx)}
+
+/* ---------- tale result ---------- */
+function taleResult(ctx){
+  const i=ctx.i,t=TALES[i],st=calcStars(ctx);
+  if(ctx.hard){save.hard[i]=Math.max(save.hard[i]||0,st)}else{save.stars[i]=Math.max(save.stars[i]||0,st)}
+  if(st===3)save.level=Math.min(4,save.level+1);else if(st===1)save.level=Math.max(0,save.level-1); /* staircase */
+  save.hist.push({d:utcDate(),l:save.level,s:st,k:'t'+(i+1)});if(save.hist.length>200)save.hist.shift();
+  touchDay();persist();hud();
+  const sq=[0,1,2].map(k=>k<ctx.hints?'🟨':'🟩').join('');
+  const share=`📜 Panchatantra Minds · Ch.${i+1} ${t.name}${ctx.hard?' (harder)':''}\n${'⭐'.repeat(st)}${'⬜'.repeat(3-st)}  Hints ${sq}\n${KULS[save.kul].e} Kul ${KULS[save.kul].n} · ★ ${totalStars()}\n${LINK}`;
+  window._share=share;
+  const next=ctx.src==='story'&&!ctx.hard&&i<6?`<button class="btn" data-act="tale" data-i="${i+1}" data-src="story">Next chapter ▶</button>`:'';
+  const fin=ctx.src==='story'&&i===6&&!ctx.hard?`<button class="btn alt" data-act="finale">See the restored manuscript</button>`:'';
+  view(`<div class="page center"><div class="chap">Chapter ${i+1} restored</div><h2>${t.name}</h2><div class="stars big">${starStr(st)}</div>
+  <p class="small">${ctx.hints} hint${ctx.hints===1?'':'s'} · ${ctx.mistakes} gentle retr${ctx.mistakes===1?'y':'ies'} · ${Math.round((Date.now()-ctx.t0)/1000)}s</p>
+  <div class="scene-wrap">${t.endArt()}</div>
+  <div class="teller">${grandmaMini}<p>${t.end}</p></div>
+  <h3>Moral</h3><p style="font-size:1.2rem"><i>"${t.moral}"</i></p>
+  <p class="small">${t.frame}</p>
+  ${st===3&&!ctx.hard?'<p><b>Harder variant unlocked!</b></p>':''}
+  <p>${kulBadge()}</p>
+  <div class="row">${next}${fin}<button class="btn alt" data-act="share">Share result</button><button class="btn ghost" data-act="${ctx.src==='story'?'story':'practice'}">Chapters</button><button class="btn ghost" data-act="tale" data-i="${i}" data-hard="${ctx.hard?1:0}" data-src="${ctx.src}">Replay</button></div>
+  ${settleWidget()}</div>`);Snd.flute()}
+acts.share=()=>{const s=window._share||LINK;const done=()=>{const b=document.querySelector('[data-act=share]');if(b)b.textContent='Copied!'};
+  try{navigator.clipboard.writeText(s).then(done,()=>fb(s))}catch(e){fb(s)}
+  function fb(s){const ta=document.createElement('textarea');ta.value=s;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){prompt('Copy your result:',s)}ta.remove()}};
+acts.finale=()=>{save.finale=true;persist();view(`<div class="page center"><h1>The Manuscript is Whole</h1>${SC(bg('room')+A.grandma(100,128,1.5)+A.monkey(220,140,.8)+A.rabbit(262,148,.7)+A.tortoise(300,160,.7)+A.elephant(340,120,.5)+'<text x="160" y="40" font-size="30">✨📜✨</text>')}
+ <div class="teller">${grandmaMini}<p>"Every page is bright again," says Grandmother Kaveri. "You found the clever, kind way out seven times. Tomorrow, a new riddle will come, and perhaps one day you will tell these tales to someone else."</p></div>
+ <p>${kulBadge()}</p><div class="row"><button class="btn" data-act="menu">To the menu</button><button class="btn alt" data-act="daily">Try the Daily Riddle</button></div></div>`)};
+
+/* ---------- settle rating + progress graphs ---------- */
+function settleWidget(){return `<div id="settle" style="margin-top:14px;border-top:1px dashed #8a5a2b;padding-top:10px"><p><b>How settled do you feel? (1-5)</b></p><div>${[1,2,3,4,5].map(n=>`<button class="sq" data-act="settle" data-v="${n}">${n}</button>`).join('')}</div><p class="small">1 = restless, 5 = very settled</p></div>`}
+acts.settle=d=>{save.settle.push({d:utcDate(),v:+d.v});if(save.settle.length>100)save.settle.shift();persist();
+  $('#settle').innerHTML=`<p>Thank you. Notice, and return.</p>${lineChart(save.settle.slice(-12).map(x=>x.v),1,5,'Settled (last sessions)')}`};
+function lineChart(vals,mn,mx,label){
+  if(vals.length<2)return `<p class="small">${label}: play a few more sessions to see a trend.</p>`;
+  const W=300,H=110,p=20,pts=vals.map((v,i)=>[p+i*(W-2*p)/(vals.length-1),H-p-(v-mn)/(mx-mn)*(H-2*p)]);
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:380px;background:#fff8e3;border:2px solid #8a5a2b;border-radius:10px" role="img" aria-label="${label}"><path d="M${p} ${H-p}H${W-p}M${p} ${p}V${H-p}" stroke="#8a5a2b" fill="none"/><polyline points="${pts.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#27467a" stroke-width="3"/>${pts.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="#c98f17" stroke="#3a2414"/>`).join('')}<text x="${p}" y="12" font-size="10" fill="#3a2414">${label}</text></svg>`}
+acts.progress=()=>{
+  const byDay={};save.hist.forEach(h=>{(byDay[h.d]=byDay[h.d]||[]).push(h.l)});
+  const days=Object.keys(byDay).sort().slice(-14),vals=days.map(d=>byDay[d].reduce((a,b)=>a+b,0)/byDay[d].length);
+  view(`<div class="page"><h2>Skill and progress</h2><p>${kulBadge()} <span class="pill" style="color:#3a2414;border-color:#8a5a2b">🔥 Streak ${save.streak||0}</span></p>
+  <p>Your challenge level adapts: it rises after calm, hint-free solves and eases after struggles, so you stay in a comfortable "just right" zone. It exercises planning, logical reasoning and patience.</p>
+  ${lineChart(vals,0,4,'Challenge level by day')}
+  ${lineChart(save.settle.slice(-12).map(x=>x.v),1,5,'How settled you felt')}
+  <table class="table">${TALES.map((t,i)=>`<tr><td>${t.ic} ${t.name}</td><td class="stars">${starStr(save.stars[i]||0)}</td></tr>`).join('')}</table>
+  <p class="small">Total ★ ${totalStars()} for Kul ${save.kul?KULS[save.kul].n:'-'}. Data is saved only in this browser.</p>
+  <div class="row"><button class="btn" data-act="${save.kul&&save.tut?'menu':'play'}">Back</button></div></div>`)};
+
+/* =====================================================================
+   PUZZLE ENGINE 1: choice cards (tales 1, 6, 7 and tutorial)
+   ===================================================================== */
+function choiceMount(el,ctx,cfg){
+  let si=0,tim=null,pat=0,sh=0,locked=false;const n=cfg.steps.length;
+  function render(){
+    const st=cfg.steps[si];locked=false;sh=0;
+    let cards=[{t:st.ok,ok:1}].concat(st.bad.map(t=>({t,ok:0})));
+    if(ctx.hard&&st.hard)cards=cards.concat(st.hard.map(t=>({t,ok:0})));
+    cards=shuffle(cards);
+    el.innerHTML=`<div class="scene-wrap">${cfg.scene(si)}</div><div class="dots">${cfg.steps.map((s,k)=>`<i class="${k<si?'on':k===si?'cur':''}"></i>`).join('')}</div>
+     <p class="narr">${st.q}</p>${ctx.hard?'<div class="pat" title="Patience"><i id="patb"></i></div>':''}
+     <div class="cards">${cards.map((c,k)=>`<button class="card" data-k="${k}">${esc(c.t)}</button>`).join('')}</div><div class="fb" id="fb"></div>`;
+    const btns=[...el.querySelectorAll('.card')];
+    btns.forEach((b,k)=>b.onclick=()=>{
+      if(locked||b.classList.contains('bad')||b.classList.contains('gone'))return;
+      if(cards[k].ok){locked=true;clearInterval(tim);b.classList.add('good');btns.forEach(x=>{if(x!==b)x.classList.add('gone')});Snd.bell();
+        const last=si===n-1;
+        $('#fb').innerHTML=`<div class="note good">${st.res}</div><div class="row"><button class="btn" id="cont">${last?'Finish the tale':'Continue'}</button></div>`;
+        $('#cont').onclick=()=>{if(last)ctx.win();else{si++;render()}};}
+      else{b.classList.add('bad');ctx.mistake(st.wrong)}});
+    ctx.onHint=h=>{sh++;const bad=btns.filter((b,k)=>!cards[k].ok&&!b.classList.contains('bad'));
+      if(sh>=2){shuffle(bad).slice(0,sh>=3?bad.length:Math.ceil(bad.length/2)).forEach(b=>b.classList.add('gone'))}
+      return st.hints[Math.min(sh-1,st.hints.length-1)]+(sh>=2?' (Some wrong choices fade away.)':'')};
+    if(ctx.hard){pat=100;clearInterval(tim);tim=setInterval(()=>{if(locked)return;pat-=100/(16*10);const b=$('#patb');if(b)b.style.width=Math.max(0,pat)+'%';
+      if(pat<=0){pat=100;ctx.mistake('Time slips by like the river. Take a breath and choose.')}},100)}
+  }
+  render();return()=>clearInterval(tim)}
+
+/* =====================================================================
+   PUZZLE 2: The Rabbit and the Lion (path / timing)
+   Turn the signposts so the walking lion reaches the well.
+   ===================================================================== */
+const GRID_E=['S.#..','..#..','#...#','.#.#.','....W'];
+const GRID_H=['S..#..','##.#.#','......','.####.','...#..','##...W'];
+function rabbitMount(el,ctx){
+  const G=(ctx.hard?GRID_H:GRID_E).map(r=>r.split('')),N=G.length,DR=[-1,0,1,0],DC=[0,1,0,-1];
+  const dir=G.map((r,y)=>r.map((c,x)=>(y*3+x*5+1)%4));
+  let start,well;G.forEach((r,y)=>r.forEach((c,x)=>{if(c==='S')start=[y,x];if(c==='W')well=[y,x]}));
+  /* BFS for the solution route (used by hints) */
+  const prev={},q=[start],key=(y,x)=>y*N+x;prev[key(...start)]=null;
+  while(q.length){const [y,x]=q.shift();for(let d=0;d<4;d++){const ny=y+DR[d],nx=x+DC[d];if(ny<0||nx<0||ny>=N||nx>=N||G[ny][nx]==='#'||key(ny,nx) in prev)continue;prev[key(ny,nx)]=[y,x,d];q.push([ny,nx])}}
+  const path=[];{let c=well;while(prev[key(...c)]){const p=prev[key(...c)];path.unshift({y:p[0],x:p[1],d:p[2]});c=[p[0],p[1]]}}
+  const trail=new Set(path.map(p=>key(p.y,p.x)).concat([key(...well)]));
+  let lion=start.slice(),walking=false,visits={},hl=null,showTrail=false,speed=ctx.hard?850:Math.round(1500-60*save.level),won=false;
+  el.innerHTML=`<p class="narr">The rabbit skips ahead: "This way, Your Majesty!" Tap a square to turn its signpost. Press Go and the lion follows the arrows to the well.</p>
+   <div class="board" id="board" style="grid-template-columns:repeat(${N},1fr)"></div>
+   <div class="row"><button class="btn" id="go">Go, lion!</button><button class="btn ghost" id="rst">Back to start</button></div><div id="end"></div>`;
+  const arrow=d=>`<svg class="ar" viewBox="0 0 24 24" style="transform:rotate(${d*90}deg)"><path d="M12 3l8 10h-5v8H9v-8H4z" fill="#27467a" stroke="#fff" stroke-width="1"/></svg>`;
+  const mini=s=>`<svg class="tk" viewBox="-45 -45 90 90">${s}</svg>`;
+  function paint(){const b=$('#board');b.innerHTML='';
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){const c=G[y][x],btn=document.createElement('button');btn.className='cell'+(c==='#'?' rock':'')+(hl&&hl[0]===y&&hl[1]===x?' hl':'')+(showTrail&&trail.has(key(y,x))?' trail':'');btn.setAttribute('aria-label',c==='#'?'bush':c==='W'?'well':'signpost');
+      if(c==='#')btn.innerHTML=mini(A.bush(0,8,1.4));else if(c==='W')btn.innerHTML=mini(A.well(0,26,.85));else btn.innerHTML=arrow(dir[y][x])+(c==='S'?'<small>start</small>':'');
+      if(lion[0]===y&&lion[1]===x)btn.innerHTML+=mini(A.lion(0,8,.9));
+      if(c!=='#'&&c!=='W')btn.onclick=()=>{dir[y][x]=(dir[y][x]+1)%4;if(hl&&hl[0]===y&&hl[1]===x)hl=null;paint()};
+      b.appendChild(btn)}}
+  function reset(msg){walking=false;lion=start.slice();visits={};$('#go').textContent='Go, lion!';paint();if(msg)ctx.mistake(msg)}
+  function step(){if(!walking||won)return;const [y,x]=lion,d=dir[y][x],ny=y+DR[d],nx=x+DC[d];
+    if(ny<0||nx<0||ny>=N||nx>=N||G[ny][nx]==='#')return reset('The lion sniffed a thorny bush, shrugged, and ambled back to the start.');
+    const k=key(ny,nx);visits[k]=(visits[k]||0)+1;if(visits[k]>=3)return reset('The lion was walking in circles and got dizzy. Back to the start.');
+    lion=[ny,nx];paint();
+    if(G[ny][nx]==='W'){won=true;walking=false;Snd.flute();
+      $('#end').innerHTML=`<div class="scene-wrap">${TALES[1].endArt()}</div><div class="note good">The lion peers into the well and sees a rival lion glaring back! He roars, and the echo roars too. Startled, he shakes his mane and wanders off into the forest.</div>`;ctx.note('The well worked its magic.','good');setTimeout(()=>ctx.win(),3600)}}
+  $('#go').onclick=()=>{if(won)return;walking=!walking;$('#go').textContent=walking?'Pause':'Go, lion!'};
+  $('#rst').onclick=()=>reset();
+  ticker=setInterval(step,speed);
+  ctx.onHint=h=>{
+    const wrong=path.find(p=>dir[p.y][p.x]!==p.d);
+    if(h===1){if(!wrong)return 'Your signposts all point the right way. Press Go!';hl=[wrong.y,wrong.x];paint();return 'One signpost on the way is pointing wrong. Look at the glowing square.'}
+    if(h===2){if(!wrong)return 'Press Go!';dir[wrong.y][wrong.x]=wrong.d;hl=[wrong.y,wrong.x];paint();return 'The rabbit nudged that signpost the right way for you.'}
+    showTrail=true;paint();return 'The pale squares show the whole route to the well. Point each signpost along it.'};
+  paint();return()=>{won=true}}
+
+/* =====================================================================
+   PUZZLE 3: The Talkative Tortoise (balance + silence timing)
+   ===================================================================== */
+const TAUNTS=['"Look at that silly tortoise dangling from a stick!"','"Hey, tortoise! Whose clever idea was this? Tell us!"','"Ha! Whoever heard of a flying tortoise?"','"Say something, tortoise! We promise to cheer!"','"He must be too shy to speak!"','"Please tell us your secret, little tortoise!"'];
+function tortoiseMount(el,ctx){
+  const hard=ctx.hard,scale=hard?1.05:0.7+0.08*save.level,dur=hard?40:30,marks=hard?[.12,.28,.44,.6,.76,.9]:[.2,.45,.7,.88],need=hard?4:3,lim=hard?3.4:4.8;
+  el.innerHTML=`<div class="scene-wrap"><svg viewBox="0 0 400 200" class="scene" id="tsv"><rect width="400" height="200" fill="#a8d2e6"/><circle cx="350" cy="36" r="20" fill="#f3c04a" stroke="#c98f17" stroke-width="2"/><g id="clouds" fill="#fff" opacity=".9"><ellipse cx="80" cy="34" rx="34" ry="11"/><ellipse cx="230" cy="60" rx="38" ry="11"/><ellipse cx="380" cy="30" rx="30" ry="10"/></g><path d="M0 200v-26q60-30 120-8t140-4 140 14v24z" fill="#7aa85e"/><g id="vil">${A.hut(0,170,.8)}</g><ellipse id="pond" cx="200" cy="190" rx="80" ry="10" fill="#4f8fa8" opacity="0"/><g id="rig"><path d="M130 70h140" stroke="#7a4a20" stroke-width="5" stroke-linecap="round"/>${A.goose(116,70,.8)}${A.goose(284,70,.8,-1)}<path d="M200 70v24" stroke="#7a4a20" stroke-width="2"/><g id="tt">${A.tortoise(200,106,.85)}</g></g><rect x="3" y="3" width="394" height="194" fill="none" stroke="#8a5a2b" stroke-width="4" rx="8"/></svg></div>
+  <div class="prog"><i id="tp"></i><span>🛖</span></div>
+  <div class="meter" aria-label="balance"><i id="tm"></i></div>
+  <div class="taunt" id="taunt"></div>
+  <div class="tctl"><button class="btn alt" id="tl">◀ Lean left</button><button class="btn" id="th">🤐 Stay silent</button><button class="btn alt" id="tr">Lean right ▶</button></div>
+  <p class="small">Keys: A or Left arrow, D or Right arrow to balance; Space to stay silent. Keep the dot near the middle, and hush every taunt.</p>`;
+  let tilt=0,vel=0,p=0,tm=0,danger=0,held={l:0,r:0},taunt=null,ti=0,paused=false,assist=0,dead=false,last=performance.now(),msgT=0;
+  const rig=$('#rig'),tt=$('#tt'),pond=$('#pond');
+  const bind=(id,k)=>{const b=$('#'+id);const dn=e=>{e.preventDefault();held[k]=1;vel+=(k==='r'?1:-1)*0.5};const up=()=>{held[k]=0};b.addEventListener('pointerdown',dn);['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,up))};
+  bind('tl','l');bind('tr','r');
+  const hush=()=>{if(taunt&&!paused){taunt.taps++;Snd.tap();if(taunt.taps>=need){taunt=null;ti++;ctx.note('He pressed his lips together. Silence! Keep going.','good');$('#taunt').innerHTML=''}else drawTaunt()}};
+  $('#th').addEventListener('pointerdown',e=>{e.preventDefault();hush()});
+  const kd=e=>{const k=e.key;if(k==='ArrowLeft'||k==='a'||k==='A'){held.l=1}else if(k==='ArrowRight'||k==='d'||k==='D'){held.r=1}else if(k===' '||k==='Enter'){e.preventDefault();if(!e.repeat)hush()}};
+  const ku=e=>{const k=e.key;if(k==='ArrowLeft'||k==='a'||k==='A')held.l=0;if(k==='ArrowRight'||k==='d'||k==='D')held.r=0};
+  document.addEventListener('keydown',kd);document.addEventListener('keyup',ku);
+  function drawTaunt(){if(!taunt)return;$('#taunt').innerHTML=`<div class="bubble">🗣 ${taunt.text}<br><b>Tap "Stay silent" ${need} times (${'●'.repeat(taunt.taps)}${'○'.repeat(need-taunt.taps)})</b><div class="pat"><i style="width:${Math.max(0,100-taunt.t/lim*100)}%;background:#a63a28"></i></div></div>`}
+  function fall(why){paused=true;taunt=null;$('#taunt').innerHTML='';Snd.soft();
+    ctx.mistake(why==='talk'?'He opened his mouth to answer... and drifted gently down, down into the soft pond. Splash! He is fine, only giggling. Try again.':'The stick wobbled, and the geese gently lowered him into the soft pond. Splash! He is fine. Try again.');
+    pond.setAttribute('opacity','1');tt.setAttribute('transform','translate(0 70)');
+    setTimeout(()=>{if(dead)return;tilt=0;vel=0;p=0;ti=0;danger=0;pond.setAttribute('opacity','0');tt.setAttribute('transform','');paused=false;last=performance.now()},2300)}
+  function frame(now){if(dead)return;const dt=Math.min(.05,(now-last)/1000);last=now;
+    if(!paused){tm+=dt;
+      const wind=Math.sin(tm*.8)*.55*scale+Math.sin(tm*1.9+1)*.3*scale+(hard?Math.sin(tm*3.1)*.25:0);
+      vel+=(wind*.9+tilt*.35*scale+(held.r-held.l)*1.9)*dt;
+      if(assist>0){assist-=dt;vel+=-tilt*3*dt;vel*=.95}
+      vel*=Math.pow(.4,dt);tilt=clamp(tilt+vel*dt,-1.2,1.2);
+      if(Math.abs(tilt)>.85)danger+=dt;else danger=Math.max(0,danger-dt*1.5);
+      if(danger>1.4)fall('balance');
+      if(!paused){p+=dt/dur;
+        if(!taunt&&ti<marks.length&&p>=marks[ti]){taunt={text:TAUNTS[ti%TAUNTS.length],taps:0,t:0};drawTaunt()}
+        if(taunt){taunt.t+=dt;if(taunt.t>lim)fall('talk');else if(Math.floor(taunt.t*8)!==taunt.k){taunt.k=Math.floor(taunt.t*8);drawTaunt()}}
+        if(p>=1&&!paused&&!dead){paused=true;dead=true;Snd.flute();$('#taunt').innerHTML=`<div class="scene-wrap">${TALES[2].endArt()}</div><div class="note good">He kept his lips shut all the way to the new pond. Everyone below cheered the flying tortoise!</div>`;setTimeout(()=>ctx.win(),3200);}}}
+    rig.setAttribute('transform',`rotate(${(tilt*14).toFixed(2)} 200 70)`);
+    $('#tm').style.left=(50+clamp(tilt,-1,1)*48)+'%';$('#tm').style.background=Math.abs(tilt)>.85?'#c98f17':'#27467a';
+    $('#tp').style.width=Math.min(100,p*100)+'%';$('#clouds').setAttribute('transform',`translate(${-(tm*8)%400} 0)`);$('#vil').setAttribute('transform',`translate(${470-p*270} 0)`);
+    if(!dead)requestAnimationFrame(frame)}
+  requestAnimationFrame(frame);
+  ctx.onHint=h=>{if(h===1)return 'When the dot drifts right, lean left; when it drifts left, lean right. Small, early nudges work best.';
+    if(h===2)return 'When a speech bubble appears, tap Stay silent (or press Space) three times quickly, before its red bar runs out.';
+    assist=10;return 'The geese steady the stick for ten seconds. Use the time to hush the taunts!'};
+  return()=>{dead=true;document.removeEventListener('keydown',kd);document.removeEventListener('keyup',ku)}}
+
+/* =====================================================================
+   PUZZLE 4: The Crows and the Necklace (route planning on a map)
+   Guards follow only along roads (solid). Dashed routes cross cliffs or water.
+   ===================================================================== */
+const MAP_E={start:'pool',goal:'tree',nodes:{pool:[50,200,'Royal pool'],market:[140,232,'Market'],garden:[120,140,'Garden'],gate:[50,95,'City gate'],temple:[225,175,'Temple'],mill:[225,80,'Mill'],cliff:[310,150,'Cliff top'],tree:[345,55,'Old banyan']},
+ edges:[['pool','market','r'],['pool','garden','r'],['garden','gate','r'],['garden','temple','r'],['market','temple','r'],['temple','mill','r'],['mill','tree','r'],['garden','mill','s'],['market','cliff','s'],['cliff','tree','s'],['temple','cliff','r']]};
+const MAP_H={start:'pool',goal:'tree',nodes:{pool:[40,200,'Royal pool'],market:[120,232,'Market'],garden:[105,150,'Garden'],gate:[40,100,'City gate'],temple:[205,190,'Temple'],bazaar:[200,120,'Bazaar'],mill:[150,55,'Mill'],river:[290,170,'Riverside'],bridge:[290,95,'Bridge'],orchard:[345,205,'Orchard'],tree:[350,40,'Old banyan']},
+ edges:[['pool','market','r'],['pool','garden','r'],['garden','gate','r'],['garden','bazaar','r'],['market','temple','r'],['temple','bazaar','r'],['temple','orchard','r'],['bazaar','bridge','r'],['bridge','tree','r'],['gate','mill','r'],['garden','mill','s'],['orchard','tree','s'],['river','bridge','s'],['temple','river','r'],['mill','bazaar','s']]};
+function crowMount(el,ctx){
+  const M=ctx.hard?MAP_H:MAP_E;let at=M.start,prevN=null,nextHl=null,pathHl=null;
+  const nb=id=>M.edges.filter(e=>e[0]===id||e[1]===id).map(e=>({id:e[0]===id?e[1]:e[0],t:e[2]}));
+  function roadPath(from){const pr={[from]:null},q=[from];while(q.length){const c=q.shift();for(const n of nb(c))if(n.t==='r'&&!(n.id in pr)){pr[n.id]=c;q.push(n.id)}}if(!(M.goal in pr))return null;const out=[M.goal];while(pr[out[0]])out.unshift(pr[out[0]]);return out}
+  el.innerHTML=`<p class="narr">The crow holds the queen's necklace. Choose where to fly, one place at a time. The guards will follow the glittering necklace, but only along roads.</p>
+   <svg viewBox="0 0 400 260" class="scene" id="map"></svg>
+   <p class="small"><b>━━</b> road: the guards can follow &nbsp; <b>┅┅</b> over cliff or water: the guards cannot follow</p>
+   <div class="row"><button class="btn alt" id="drop">Drop the necklace here</button></div>`;
+  function draw(){
+    const N=M.nodes;let s='<rect width="400" height="260" fill="#d6ecc6"/><path d="M0 120q70-30 140 0t140-10 120 20v-20H0z" fill="#9dbf86" opacity=".5"/><rect x="0" y="0" width="400" height="260" fill="none" stroke="#8a5a2b" stroke-width="4"/>';
+    M.edges.forEach(e=>{const a=N[e[0]],b=N[e[1]];s+=e[2]==='r'?`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#7a4a20" stroke-width="6" stroke-linecap="round"/>`:`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#27467a" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round"/>`});
+    const adj=nb(at).map(n=>n.id);
+    for(const id in N){const [x,y,l]=N[id],isA=adj.includes(id),isG=id===M.goal,hlp=(nextHl===id)||(pathHl&&pathHl.includes(id));
+      s+=`<g class="node" data-id="${id}"><circle cx="${x}" cy="${y}" r="17" fill="${isG?'#e6d0f0':'#fff8e3'}" stroke="${hlp?'#c98f17':isA?'#27467a':'#8a5a2b'}" stroke-width="${hlp?6:3}" class="${isA?'adj':''}"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="12">${id===M.goal?'🕳':id==='pool'?'💧':isA?'●':''}</text><text x="${x}" y="${y+31}" text-anchor="middle" font-size="10" fill="#3a2414" stroke="#f3e4bd" stroke-width="2.5" paint-order="stroke">${l}</text></g>`}
+    const g=prevN||at,ga=N[g],ca=N[at];
+    s+=A.guard(ga[0]-18,ga[1]-8,.5)+A.guard(ga[0]-6,ga[1]-12,.5)+A.crow(ca[0]+4,ca[1]-24,.7)+A.necklace(ca[0]+4,ca[1]-6,.6);
+    if(at===M.goal)s+=A.snake(N[M.goal][0]-28,N[M.goal][1]-30,.4);
+    $('#map').innerHTML=s;
+    $('#map').querySelectorAll('.node').forEach(g=>g.addEventListener('click',()=>go(g.dataset.id)))}
+  function go(id){if(id===at)return;const n=nb(at).find(x=>x.id===id);if(!n){ctx.note('The crow can only fly to a place joined to this one by a line.','soft');return}
+    nextHl=null;pathHl=null;
+    if(n.t==='s'){ctx.mistake('Over the cliff and water, the guards lost sight of the necklace. The crow circles back to the pool to try a safer way.');at=M.start;prevN=null;draw();return}
+    prevN=at;at=id;Snd.tap();draw();ctx.note(`The crow lands at the ${M.nodes[id][2]}. The guards follow along the road.`,'')}
+  $('#drop').onclick=()=>{if(at===M.goal){Snd.flute();ctx.note('The necklace falls glittering by the hollow. The guards come, see the snake, and gently drive it away to far hills.','good');$('#drop').disabled=true;draw();setTimeout(()=>ctx.win(),3400)}
+    else{ctx.mistake('The guards found the necklace here and carried it back to the queen. The snake is still at home. Plan a route to the old banyan.');at=M.start;prevN=null;nextHl=null;pathHl=null;draw()}};
+  ctx.onHint=h=>{const p=roadPath(at);if(!p)return 'Go back to the pool and try the roads.';
+    if(h===1)return 'The guards only follow roads (solid lines). Look for a road route to the old banyan with the hollow.';
+    if(h===2){nextHl=p[1]||null;draw();return 'The glowing place is the next safe stop on a road route.'}
+    pathHl=p;draw();return 'The glowing places show a full road route to the banyan.'};
+  draw();return()=>{}}
+
+/* =====================================================================
+   PUZZLE 5: The Mice and the Elephants (layered ropes: sequencing)
+   A rope with another rope lying across it cannot be gnawed yet.
+   ===================================================================== */
+const ROPES_E=[[20,50,280,150],[20,150,280,50],[150,10,150,190],[30,100,270,100],[70,20,230,180]];
+const ROPES_H=[[20,40,280,160],[20,160,280,40],[150,10,150,190],[20,100,280,100],[60,15,240,185],[240,15,60,185],[100,10,200,190],[200,10,100,190]];
+function segX(a,b){const [x1,y1,x2,y2]=a,[x3,y3,x4,y4]=b,d=(x2-x1)*(y4-y3)-(y2-y1)*(x4-x3);if(!d)return false;const t=((x3-x1)*(y4-y3)-(y3-y1)*(x4-x3))/d,u=((x3-x1)*(y2-y1)-(y3-y1)*(x2-x1))/d;return t>0&&t<1&&u>0&&u<1}
+function miceMount(el,ctx){
+  const ropes=shuffle(ctx.hard?ROPES_H:ROPES_E).map(r=>({s:r,gone:false,busy:false}));
+  const blocked=i=>ropes.some((r,j)=>j>i&&!r.gone&&segX(ropes[i].s,r.s));
+  let busy=false,order=false,hlRope=-1;
+  el.innerHTML=`<p class="narr">The ropes lie in layers. Tap a rope for the mice to gnaw. But a rope with another rope across the top cannot be reached yet!</p><div class="scene-wrap"><svg viewBox="0 0 300 200" class="scene" id="rsv"></svg></div><div id="end"></div>`;
+  function draw(){if(!$('#rsv'))return;let s=`<rect width="300" height="200" fill="#d6ecc6"/><rect y="150" width="300" height="50" fill="#6b9a55"/>${A.elephant(95,110,.95)}${A.elephant(205,112,.95,-1)}`;
+    ropes.forEach((r,i)=>{if(r.gone)return;const [x1,y1,x2,y2]=r.s,mx=(x1+x2)/2,my=(y1+y2)/2;
+      s+=`<g id="rp${i}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${hlRope===i?'#c98f17':'#5a3a18'}" stroke-width="${hlRope===i?14:10}" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d9b36a" stroke-width="6" stroke-linecap="round" stroke-dasharray="6 4"/><circle cx="${x1}" cy="${y1}" r="5" fill="#7a4a20"/><circle cx="${x2}" cy="${y2}" r="5" fill="#7a4a20"/>${r.busy?A.mouse(mx,my-6,.9):''}${order?`<circle cx="${mx}" cy="${my}" r="9" fill="#fff8e3" stroke="#3a2414"/><text x="${mx}" y="${my+4}" text-anchor="middle" font-size="11">${ropes.length-i}</text>`:''}<line class="hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="26" stroke-linecap="round" style="cursor:pointer" data-i="${i}"/></g>`});
+    s+='<rect x="2" y="2" width="296" height="196" fill="none" stroke="#8a5a2b" stroke-width="4" rx="6"/>';$('#rsv').innerHTML=s;
+    $('#rsv').querySelectorAll('.hit').forEach(h=>h.addEventListener('click',()=>tap(+h.dataset.i)))}
+  function tap(i){if(busy||ropes[i].gone)return;
+    if(blocked(i)){const g=$('#rp'+i);if(g){g.classList.add('wob')}ctx.mistake('Another rope lies across this one! Look for a rope with nothing on top of it.');return}
+    busy=true;ropes[i].busy=true;hlRope=-1;draw();Snd.tap();
+    setTimeout(()=>{ropes[i].busy=false;ropes[i].gone=true;busy=false;draw();Snd.bell();
+      if(!$('#end'))return;if(ropes.every(r=>r.gone)){$('#end').innerHTML=`<div class="note good">Snip! The last rope falls away. The elephants trumpet softly and walk free, bowing their great heads to the little mice.</div>`;setTimeout(()=>ctx.win(),3200)}
+      else ctx.note('Snap! One rope gnawed through. Which is free now?','good')},900)}
+  ctx.onHint=h=>{if(h===1)return 'Look where the ropes cross. Whichever rope lies on top has nothing over it, so it can be gnawed first.';
+    if(h===2){const free=ropes.map((r,i)=>i).filter(i=>!ropes[i].gone&&!blocked(i));hlRope=free[0];draw();return 'The glowing rope has nothing on top of it. Try that one.'}
+    order=true;draw();return 'The numbers show a safe order: gnaw 1 first, then 2, and so on.'};
+  draw();return()=>{busy=true}}
+
+/* =====================================================================
+   RIDDLE ENGINE: daily riddle, riddle run, pass-and-play
+   Score = 1000 - time*15 - hints*200 - wrong*150 (min 100), per riddle.
+   Solo modes race a ghost of the player's own best run.
+   ===================================================================== */
+function dailyRiddle(){const n=RIDDLES.length,idx=(dayNum()*7+3)%n,seed=dayNum()*2654435761;return{r:RIDDLES[idx],seed}}
+acts.daily=()=>{const {r,seed}=dailyRiddle();riddleSession({title:'Daily Riddle',kind:'daily',ghostKey:'daily',turns:[{p:0,r:{q:r[0],o:r[1],a:r[2],seed}}]})};
+acts.runRiddles=()=>{const tgt=clamp(1+Math.floor(save.level/2),1,3);
+  const pick=RIDDLES.map((r,i)=>({r,i,w:Math.abs(r[3]-tgt)+Math.random()*1.5})).sort((a,b)=>a.w-b.w).slice(0,5);
+  riddleSession({title:'Riddle Run',kind:'run',ghostKey:'run',turns:shuffle(pick).map(x=>({p:0,r:{q:x.r[0],o:x.r[1],a:x.r[2],seed:Math.floor(Math.random()*1e9)}}))})};
+function ghostLine(g){return g?`Ghost (your best): ${g.t.toFixed(1)}s, ${g.h} hint${g.h===1?'':'s'}, ${g.s} pts`:'No ghost yet: set your first best!'}
+function riddleSession(cfg){
+  const R={cfg,i:0,res:[],tot:{score:0,t:0,h:0,w:0}};
+  const ghost=cfg.ghostKey?save.ghost[cfg.ghostKey]:null;
+  function turn(){
+    const tr=cfg.turns[R.i],r=tr.r,rnd=rng(r.seed),order=shuffle([0,1,2,3],rnd),corr=order.indexOf(r.a);
+    const cur={t0:performance.now(),h:0,w:0,rem:new Set(),done:false};
+    const who=cfg.players?`<p class="chap">Turn: <b>${esc(cfg.players[tr.p])}</b></p>`:'';
+    view(`<div class="page"><div class="pbar"><b>${cfg.title} ${R.i+1}/${cfg.turns.length}</b><span class="pill" style="color:#3a2414;border-color:#8a5a2b">⏱ <span id="clk">0.0</span>s</span><button class="btn alt sm" id="hintBtn">💡 Hint (<span id="hl">3</span> left)</button></div>${who}
+     ${cfg.ghostKey?`<div class="race"><div id="gtxt">${ghostLine(ghost)}</div>${ghost?'<div class="track"><i id="gm" style="background:#8d8a99;left:0"></i><i id="mm" style="background:#27467a;left:0"></i></div>':''}</div>`:''}
+     <div id="note" class="note"></div><div class="q">${esc(r.q)}</div><div class="opts" id="opts">${order.map((oi,k)=>`<button class="card" data-k="${k}"><b>${'ABCD'[k]}.</b> ${esc(r.o[oi])}</button>`).join('')}</div><div id="rfb"></div></div>`);
+    const btns=[...document.querySelectorAll('#opts .card')],note=(m,k)=>{const n=$('#note');n.className='note '+(k||'');n.innerHTML=m};
+    note('Read slowly. Take your time to notice the clue.','');
+    ticker=setInterval(()=>{if(cur.done)return;const s=(performance.now()-cur.t0)/1000;$('#clk').textContent=s.toFixed(1);
+      if(ghost&&$('#gm')){const base=R.tot.t;$('#gm').style.left=Math.min(100,(R.tot.t+s)/(ghost.t||1)*100)+'%';$('#mm').style.left=(R.i/cfg.turns.length*100)+'%'}},100);
+    btns.forEach((b,k)=>b.onclick=()=>{if(cur.done||b.classList.contains('bad')||b.classList.contains('gone'))return;
+      if(k===corr){cur.done=true;clearInterval(ticker);const t=(performance.now()-cur.t0)/1000,sc=Math.max(100,Math.round(1000-t*15-cur.h*200-cur.w*150)),st=1+(cur.w===0?1:0)+(cur.h===0?1:0);
+        R.res.push({p:tr.p,t,h:cur.h,w:cur.w,sc,st});R.tot.score+=sc;R.tot.t+=t;R.tot.h+=cur.h;R.tot.w+=cur.w;Snd.bell();b.classList.add('good');btns.forEach(x=>{if(x!==b)x.classList.add('gone')});
+        const last=R.i===cfg.turns.length-1;
+        $('#rfb').innerHTML=`<div class="note good">Well noticed! ${t.toFixed(1)}s · ${cur.h} hint${cur.h===1?'':'s'} · ${cur.w} slip${cur.w===1?'':'s'} · <b>${sc} pts</b></div><div class="row"><button class="btn" id="nx">${last?'See the result':cfg.players?'Pass the book ▶':'Next riddle ▶'}</button></div>`;
+        $('#nx').onclick=()=>{if(last)finish();else{R.i++;if(cfg.players)passScreen();else turn()}}}
+      else{b.classList.add('bad');cur.w++;Snd.soft();note('Notice, and return. Not quite. Try another answer.','soft');if(cur.w>=2&&cur.h<3)$('#hintBtn').classList.add('pulse')}});
+    $('#hintBtn').onclick=()=>{if(cur.done)return;if(cur.h>=3){note('No hints left. You can do this!','soft');return}
+      cur.h++;$('#hintBtn').classList.remove('pulse');$('#hl').textContent=3-cur.h;
+      if(cur.h<=2){const wr=btns.filter((b,k)=>k!==corr&&!b.classList.contains('gone')&&!b.classList.contains('bad'));if(wr.length)shuffle(wr)[0].classList.add('gone');note('💡 One wrong answer fades away.','hint')}
+      else note(`💡 The answer begins with "${esc(r.o[r.a].replace(/^(The|A|An)\s/i,'').charAt(0).toUpperCase())}".`,'hint');
+      if(cur.h>=3)$('#hintBtn').disabled=true}}
+  function passScreen(){const tr=cfg.turns[R.i];view(`<div class="page center"><h2>Pass the book</h2>${SC(bg('room')+A.grandma(200,128,1.5),'Storyteller')}<p style="font-size:1.3rem">Next to solve: <b>${esc(cfg.players[tr.p])}</b></p><p class="small">The storyteller keeps the score.</p><div class="row"><button class="btn" id="rdy">I am ready</button></div></div>`);$('#rdy').onclick=turn}
+  function finish(){
+    touchDay();
+    if(cfg.players)return ppResult(R);
+    const avgSt=Math.round(R.res.reduce((a,b)=>a+b.st,0)/R.res.length);
+    let beat='';
+    if(cfg.ghostKey){const g=save.ghost[cfg.ghostKey];
+      if(!g||R.tot.score>g.s){save.ghost[cfg.ghostKey]={t:R.tot.t,h:R.tot.h,s:R.tot.score};beat=g?`<p><b>You beat your ghost!</b> ${R.tot.score} vs ${g.s} pts.</p>`:'<p><b>Your first ghost is set.</b> Next time, race it!</p>'}
+      else beat=`<p>Your ghost still leads: ${g.s} pts (${g.t.toFixed(1)}s, ${g.h} hints). You scored ${R.tot.score}.</p>`}
+    if(cfg.kind==='daily'){const d=utcDate();if(!save.daily[d])save.daily[d]={score:R.tot.score,t:R.tot.t,h:R.tot.h,stars:avgSt};else beat+='<p class="small">Stars count once per day; this replay was practice.</p>'}
+    save.level=avgSt>=3?Math.min(4,save.level+1):avgSt<=1?Math.max(0,save.level-1):save.level;
+    save.hist.push({d:utcDate(),l:save.level,s:avgSt,k:cfg.kind});if(save.hist.length>200)save.hist.shift();persist();hud();
+    const sq=[0,1,2].map(k=>k<Math.min(3,R.tot.h)?'🟨':'🟩').join('');
+    window._share=`🌅 Panchatantra Minds · ${cfg.kind==='daily'?'Daily Riddle '+utcDate():'Riddle Run'}\n${'⭐'.repeat(avgSt)}${'⬜'.repeat(3-avgSt)} ${R.tot.score} pts · ${R.tot.t.toFixed(1)}s\nHints ${sq} · ${KULS[save.kul].e} Kul ${KULS[save.kul].n}\n${LINK}`;
+    view(`<div class="page center"><h2>${cfg.title} complete</h2><div class="stars big">${starStr(avgSt)}</div><p style="font-size:1.4rem"><b>${R.tot.score} pts</b></p><p>${R.tot.t.toFixed(1)}s · ${R.tot.h} hint${R.tot.h===1?'':'s'} · ${R.tot.w} slip${R.tot.w===1?'':'s'}</p>${beat}<p>${kulBadge()}</p>
+     <div class="teller">${grandmaMini}<p>"A clever mind notices. A kind one returns. Well done."</p></div>
+     <div class="row"><button class="btn alt" data-act="share">Share result</button><button class="btn" data-act="${cfg.kind==='daily'?'daily':'runRiddles'}">Race your ghost again</button><button class="btn ghost" data-act="menu">Menu</button></div>${settleWidget()}</div>`)}
+  if(cfg.players)passScreen();else turn()}
+/* ---------- pass and play (optional extra) ---------- */
+acts.ppSetup=()=>{view(`<div class="page"><h2>Pass and Play</h2><p>An optional extra: friends take turns on the same device. Each player solves 3 riddles; the storyteller keeps score.</p>
+  <p>Players: ${[2,3,4].map(n=>`<button class="btn sm ghost" data-act="ppN" data-n="${n}">${n}</button>`).join('')}</p><div id="pnames"></div></div>`);ppNames(2)};
+acts.ppN=d=>ppNames(+d.n);
+function ppNames(n){$('#pnames').innerHTML=Array.from({length:n},(_,i)=>`<p><input id="pn${i}" maxlength="14" value="Player ${i+1}" style="font:inherit;padding:8px;border:2px solid #8a5a2b;border-radius:10px;width:100%;max-width:300px;background:#fff8e3"></p>`).join('')+`<div class="row"><button class="btn" data-act="ppGo" data-n="${n}">Start</button><button class="btn ghost" data-act="menu">Back</button></div>`}
+acts.ppGo=d=>{const n=+d.n,names=Array.from({length:n},(_,i)=>($('#pn'+i).value||'Player '+(i+1)).trim().slice(0,14)||'Player '+(i+1));
+  const per=3,pool=shuffle(RIDDLES.map((r,i)=>r)).slice(0,n*per),turns=[];
+  for(let k=0;k<per;k++)for(let p=0;p<n;p++){const r=pool[k*n+p];turns.push({p,r:{q:r[0],o:r[1],a:r[2],seed:Math.floor(Math.random()*1e9)}})}
+  riddleSession({title:'Pass and Play',kind:'pp',players:names,turns})};
+function ppResult(R){
+  const names=R.cfg.players,sc=names.map((n,i)=>({n,s:R.res.filter(r=>r.p===i).reduce((a,b)=>a+b.sc,0),h:R.res.filter(r=>r.p===i).reduce((a,b)=>a+b.h,0),t:R.res.filter(r=>r.p===i).reduce((a,b)=>a+b.t,0)})).sort((a,b)=>b.s-a.s);
+  const tie=sc.length>1&&sc[0].s===sc[1].s;
+  view(`<div class="page center"><h2>The storyteller's scoreboard</h2>${SC(bg('room')+A.grandma(200,128,1.5),'Storyteller')}
+   <table class="table">${sc.map((x,i)=>`<tr><td>${i===0&&!tie?'🏆':i+1}</td><td><b>${esc(x.n)}</b></td><td>${x.s} pts</td><td class="small">${x.t.toFixed(1)}s · ${x.h} hints</td></tr>`).join('')}</table>
+   <div class="teller">${grandmaMini}<p>${tie?'"A tie! Two clever minds, and both kind."':`"${esc(sc[0].n)} notices the most today, but every one of you did well."`}</p></div>
+   <div class="row"><button class="btn" data-act="ppSetup">Play again</button><button class="btn ghost" data-act="menu">Menu</button></div></div>`)}
+
+/* ---------- boot ---------- */
+applySettings();
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+title();
+</script>
+</body>
+</html>

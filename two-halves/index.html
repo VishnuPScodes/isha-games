@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b1030">
+<title>Two Halves · Moon and Sun</title>
+<style>
+  :root{--ink:#f1f0fa;--soft:#bfc3dc;--gold:#ffcf6e;--silver:#dbe6ff;--panel:rgba(14,18,44,.84);--line:rgba(219,230,255,.3)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1030;color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  h1,h2,h3,.serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:500;letter-spacing:.02em}
+  .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;z-index:5;pointer-events:none}
+  .screen.on{display:flex}
+  .panel{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:24px 24px 20px;
+    max-width:470px;width:100%;text-align:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    box-shadow:0 20px 60px rgba(0,0,0,.45);animation:rise .7s cubic-bezier(.2,.8,.2,1);max-height:calc(100vh - 32px);overflow:auto}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  body.rm .panel{animation:none}
+  h1{font-size:46px;margin:4px 0 2px;background:linear-gradient(90deg,#dbe6ff,#ffcf6e);-webkit-background-clip:text;background-clip:text;color:transparent}
+  h2{font-size:26px;margin:2px 0 10px;color:var(--gold)}
+  p{line-height:1.5;color:var(--soft);margin:8px 0;font-size:16px}
+  .sub{font-size:16px}
+  .tiny{font-size:13px;color:#9aa0c4}
+  button{font:inherit;cursor:pointer;border:none;color:inherit}
+  button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .btn{display:inline-block;background:linear-gradient(90deg,#dbe6ff,#ffd98a);color:#1a1d3a;font-weight:700;padding:12px 26px;
+    border-radius:999px;font-size:17px;margin:6px 4px;box-shadow:0 6px 18px rgba(255,207,110,.25);transition:transform .15s,box-shadow .15s}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(255,207,110,.4)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none;font-weight:500}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+  .kul{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:14px 8px;transition:background .2s,border-color .2s}
+  .kul:hover,.kul.sel{background:rgba(255,207,110,.14);border-color:var(--gold)}
+  .kul b{display:block;font-size:30px;margin-bottom:4px}
+  .kul span{font-size:13px;color:var(--soft)}
+  .mode{display:block;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;
+    padding:13px 16px;margin:9px 0;transition:background .2s,border-color .2s}
+  .mode:hover{background:rgba(255,207,110,.12);border-color:var(--gold)}
+  .mode b{font-family:Georgia,serif;font-weight:500;font-size:19px;color:var(--gold)}
+  .mode small{display:block;color:var(--soft);font-size:14px;margin-top:3px}
+  .chips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+  .chip{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px}
+  .chip.sel{background:rgba(255,207,110,.25);border-color:var(--gold)}
+  .chip.lock{opacity:.4;pointer-events:none}
+  #toggles{position:fixed;top:12px;right:12px;z-index:9;display:flex;gap:8px}
+  #toggles button,#endBtn{background:rgba(14,18,44,.65);border:1px solid var(--line);border-radius:999px;
+    padding:8px 13px;font-size:14px;backdrop-filter:blur(6px)}
+  #toggles button.off{opacity:.55;text-decoration:line-through}
+  #endBtn{position:fixed;top:12px;left:12px;z-index:9;display:none}
+  #hint{position:fixed;left:50%;transform:translateX(-50%);bottom:5vh;width:min(560px,92vw);text-align:center;z-index:4;pointer-events:none;
+    font-family:Georgia,serif;font-size:19px;color:#fff;text-shadow:0 2px 12px #000,0 0 3px #000;transition:opacity .6s;opacity:0;line-height:1.35}
+  #hint.on{opacity:1}
+  #settle{position:fixed;inset:0;z-index:6;display:none;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:12vh;pointer-events:none}
+  #settle.on{display:flex}
+  #settle .big{font-family:Georgia,serif;font-size:34px;color:#fff;text-shadow:0 2px 14px #000}
+  #settle .sm{font-size:15px;color:var(--soft);margin:6px 0 14px}
+  #settle button{pointer-events:auto}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+  .stat{background:rgba(255,255,255,.05);border-radius:12px;padding:10px 4px}
+  .stat b{display:block;font-family:Georgia,serif;font-size:24px;color:var(--gold);font-weight:500}
+  .stat span{font-size:12px;color:var(--soft);text-transform:uppercase;letter-spacing:.08em}
+  canvas.gr{width:100%;height:120px;display:block;border-radius:12px;background:rgba(0,0,0,.28);margin:6px 0}
+  canvas.sc{width:100%;aspect-ratio:16/9;display:block;border-radius:14px;margin:0 0 12px;background:#111}
+  .badge{display:inline-flex;align-items:center;gap:6px;background:rgba(255,207,110,.12);border:1px solid var(--line);border-radius:999px;padding:5px 13px;font-size:14px}
+  .story{font-family:Georgia,serif;font-size:18px;line-height:1.55;color:var(--ink)}
+  .dots{display:flex;gap:6px;justify-content:center;margin:10px 0}
+  .dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25)}
+  .dots i.on{background:var(--gold)}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(14,18,44,.94);border:1px solid var(--line);
+    padding:9px 18px;border-radius:999px;z-index:20;font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none}
+  #toast.on{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="toggles">
+  <button id="sndBtn" aria-label="Toggle sound">Sound</button>
+  <button id="rmBtn" aria-label="Toggle reduced motion">Motion</button>
+</div>
+<button id="endBtn">End round</button>
+<div id="hint"></div>
+<div id="settle"><div class="big" id="settleBig">Breathe in</div><div class="sm" id="settleSm">Breath 1 of 3</div><button class="btn ghost" id="settleSkip">Skip</button></div>
+<div id="toast"></div>
+
+<!-- Title -->
+<section class="screen on" id="sTitle"><div class="panel">
+  <div class="badge">Moon &nbsp;|&nbsp; Sun</div>
+  <h1>Two Halves</h1>
+  <p class="sub">The Moon and the Sun have never met. Guide both at once: one hand steers, the other keeps the rhythm.</p>
+  <p class="tiny">A calm dual-task game that exercises divided attention and hand coordination. Not a medical tool.</p>
+  <button class="btn" id="beginBtn">Begin</button>
+  <button class="btn ghost" id="progBtn">My progress</button>
+</div></section>
+
+<!-- Kul -->
+<section class="screen" id="sKul"><div class="panel">
+  <h2>Choose your Kul</h2>
+  <p class="sub">Your Kul is shown on your results and shared scores.</p>
+  <div class="grid" id="kulGrid"></div>
+</div></section>
+
+<!-- Story intro -->
+<section class="screen" id="sIntro"><div class="panel">
+  <canvas class="sc" id="introCv" width="640" height="360"></canvas>
+  <p class="story" id="introTxt"></p>
+  <div class="dots" id="introDots"></div>
+  <button class="btn" id="introNext">Next</button>
+</div></section>
+
+<!-- Modes -->
+<section class="screen" id="sModes"><div class="panel">
+  <h2>Choose a path</h2>
+  <button class="mode" id="mStory"><b id="mStoryT">Story</b><small id="mStoryS">Seven chapters. Solo, two hands.</small></button>
+  <div class="chips" id="chChips"></div>
+  <button class="mode" id="mDaily"><b>Daily course</b><small id="mDailyS">Same course for everyone today. Race your ghost.</small></button>
+  <button class="mode" id="mFree"><b>Free practice</b><small>Pick a kind of play and take your time.</small></button>
+  <button class="mode" id="mCoop"><b>Co-op (optional)</b><small>Two players, one keyboard: P1 is the Moon (A / D), P2 is the Sun (arrows or J / L).</small></button>
+  <div class="chips">
+    <button class="chip" id="chSettle">Settling breaths: on</button>
+    <button class="chip" id="tutAgain">Replay tutorial</button>
+    <button class="chip" id="kulAgain">Change Kul</button>
+    <button class="chip" id="progBtn2">Progress</button>
+  </div>
+</div></section>
+
+<!-- Free practice -->
+<section class="screen" id="sFree"><div class="panel">
+  <h2>Free practice</h2>
+  <p class="sub">Choose what to play. The pace adapts to you.</p>
+  <div class="chips" id="freeChips"></div>
+  <p class="tiny" id="freeDesc"></p>
+  <button class="btn" id="freeGo">Start</button>
+  <button class="btn ghost" id="freeBack">Back</button>
+</div></section>
+
+<!-- Chapter story -->
+<section class="screen" id="sStory"><div class="panel">
+  <canvas class="sc" id="storyCv" width="640" height="360"></canvas>
+  <div class="tiny" id="storyNo"></div>
+  <h2 id="storyT"></h2>
+  <p class="story" id="storyTxt"></p>
+  <button class="btn" id="storyNext">Continue</button>
+</div></section>
+
+<!-- Results -->
+<section class="screen" id="sRes"><div class="panel">
+  <div class="badge" id="resBadge"></div>
+  <h2 id="resT">Round complete</h2>
+  <p id="resSub" class="sub"></p>
+  <div class="stats">
+    <div class="stat"><b id="rScore">0</b><span>Harmony score</span></div>
+    <div class="stat"><b id="rDawn">0</b><span>Dawns</span></div>
+    <div class="stat"><b id="rPace">0</b><span>Pace</span></div>
+    <div class="stat"><b id="rL">0%</b><span id="rLl">Left half</span></div>
+    <div class="stat"><b id="rR">0%</b><span id="rRl">Right half</span></div>
+    <div class="stat"><b id="rBest">0</b><span>Best</span></div>
+  </div>
+  <p id="resExtra" class="tiny"></p>
+  <p class="sub" id="settleQ">How settled do you feel? (1 = restless, 5 = very settled)</p>
+  <div class="chips" id="settleChips"></div>
+  <canvas class="gr" id="resGraph"></canvas>
+  <p class="tiny" id="resTrend"></p>
+  <button class="btn" id="shareBtn">Share</button>
+  <button class="btn" id="againBtn">Play again</button>
+  <button class="btn ghost" id="modesBtn">Paths</button>
+</div></section>
+
+<!-- Progress -->
+<section class="screen" id="sProg"><div class="panel">
+  <h2>My progress</h2>
+  <div class="stats">
+    <div class="stat"><b id="pSess">0</b><span>Rounds</span></div>
+    <div class="stat"><b id="pStreak">0</b><span>Daily streak</span></div>
+    <div class="stat"><b id="pCh">0/7</b><span>Chapters</span></div>
+  </div>
+  <p class="tiny">Gold line: the pace you settled at. Silver line: how settled you felt afterwards.</p>
+  <canvas class="gr" id="progGraph" style="height:150px"></canvas>
+  <p class="tiny" id="progTxt"></p>
+  <button class="btn" id="progBack">Back</button>
+</div></section>
+
+<script>
+'use strict';
+/* ==========================================================================
+   TWO HALVES — steer the Moon with one hand, keep the Sun's rhythm with the other
+   ========================================================================== */
+const $ = id => document.getElementById(id);
+const cv = $('c'), cx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, U = 1;               // U = unit scale for sprite sizes
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  U = Math.max(.6, Math.min(1.25, Math.min(H, W * 1.15) / 700));
+}
+addEventListener('resize', resize); resize();
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t * t * (3 - 2 * t);
+const TAU = Math.PI * 2;
+function hex(c){ return [parseInt(c.slice(1,3),16), parseInt(c.slice(3,5),16), parseInt(c.slice(5,7),16)]; }
+function mixC(a, b, t){ const x = hex(a), y = hex(b); return 'rgb(' + x.map((v,i) => Math.round(lerp(v, y[i], t))).join(',') + ')'; }
+
+/* ---------- persistence ---------- */
+const KEY = 'two-halves:v1';
+const rmPref = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e){ return false; } })();
+const DEF = {kul:null, intro:false, tut:false, chapter:0, best:{}, streak:0, lastDaily:null, hist:[], sound:true, rm:rmPref, settleFirst:true, skill:1};
+let S = (() => { try { return Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch(e){ return Object.assign({}, DEF); } })();
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function lsGet(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+document.body.classList.toggle('rm', S.rm);
+
+const KULS = [
+  {id:'Nandi', icon:'\u{1F402}', d:'Steady strength'},
+  {id:'Garuda', icon:'\u{1F985}', d:'Keen sight'},
+  {id:'Naga', icon:'\u{1F40D}', d:'Quiet flow'},
+  {id:'Gaja', icon:'\u{1F418}', d:'Gentle memory'}];
+const kulObj = () => KULS.find(k => k.id === S.kul) || KULS[0];
+
+/* ---------- seeded random (daily course) ---------- */
+function hashStr(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function mulberry(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const todayStr = () => new Date().toISOString().slice(0, 10);   // UTC: the same day for everyone
+const dayNum = s => Math.floor(Date.parse(s + 'T00:00:00Z') / 86400000);
+
+/* ==========================================================================
+   AUDIO — all synthesised: soft drones, bells, flute-like tones, wind
+   ========================================================================== */
+let AC = null, master = null, windG = null;
+function audioInit(){
+  if (AC){ if (AC.state === 'suspended') AC.resume(); return; }
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ AC = null; return; }
+  master = AC.createGain(); master.gain.value = S.sound ? .8 : 0; master.connect(AC.destination);
+  // two slow pads: a cool one (left) and a warm one (right)
+  [[110, -.6], [165.5, .6], [220.7, 0]].forEach(([f, pan], i) => {
+    const o = AC.createOscillator(), g = AC.createGain(), l = AC.createOscillator(), lg = AC.createGain();
+    o.type = 'sine'; o.frequency.value = f; g.gain.value = i === 2 ? .012 : .025;
+    l.frequency.value = .07 + i * .03; lg.gain.value = .01; l.connect(lg); lg.connect(g.gain);
+    o.connect(pn(g, pan)); o.start(); l.start();
+  });
+  // wind: filtered noise, level follows the breath
+  const nb = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = nb.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const ns = AC.createBufferSource(); ns.buffer = nb; ns.loop = true;
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = .6;
+  windG = AC.createGain(); windG.gain.value = 0; ns.connect(bp); bp.connect(windG); windG.connect(master); ns.start();
+}
+function pn(node, pan){ // route through a stereo panner when available
+  if (AC.createStereoPanner){ const p = AC.createStereoPanner(); p.pan.value = pan; node.connect(p); p.connect(master); return node; }
+  node.connect(master); return node;
+}
+function tone(f, dur, vol, pan, type, att){
+  if (!AC || !S.sound) return;
+  const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+  o.type = type || 'sine'; o.frequency.value = f; att = att || .012;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); pn(g, pan || 0); o.start(t); o.stop(t + dur + .05);
+}
+const PENT = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+let noteI = 0;
+function sndCatch(){ tone(PENT[noteI++ % PENT.length], 1.1, .07, -.6); tone(PENT[(noteI) % PENT.length] * 2, .6, .02, -.6); }          // moon bell
+function sndBloom(q){ const f = [392, 440, 523.25, 587.33, 659.25][Math.floor(Math.random() * 5)]; tone(f, .9, .07, .6, 'sine', .05); tone(f * 2, .7, .018, .6, 'sine', .06); if (q > 1) tone(f * 1.5, .9, .03, .6, 'sine', .08); } // flute-ish
+function sndTick(pan){ tone(196, .2, .05, pan, 'sine', .004); }
+function sndSoft(){ tone(220, .9, .05, 0, 'sine', .06); }                      // gentle "notice"
+function sndPair(){ tone(784, .9, .03, 0); tone(988, .9, .025, 0); }
+function sndDawn(){ [262, 330, 392, 523].forEach((f, i) => setTimeout(() => tone(f, 3, .06, (i - 1.5) * .3, 'sine', .4), i * 160)); }
+function sndWhoosh(pan){ if (!AC || !S.sound) return; windG.gain.cancelScheduledValues(AC.currentTime); windG.gain.setTargetAtTime(.04, AC.currentTime, .05); windG.gain.setTargetAtTime(0, AC.currentTime + .2, .3); }
+function setWind(v){ if (AC && windG) windG.gain.setTargetAtTime(v, AC.currentTime, .3); }
+function applySound(){ if (master) master.gain.setTargetAtTime(S.sound ? .8 : 0, AC.currentTime, .05); $('sndBtn').classList.toggle('off', !S.sound); $('sndBtn').textContent = S.sound ? 'Sound' : 'Sound off'; }
+function applyRM(){ document.body.classList.toggle('rm', S.rm); $('rmBtn').classList.toggle('off', S.rm); $('rmBtn').textContent = S.rm ? 'Calm motion' : 'Motion'; }
+$('sndBtn').onclick = () => { audioInit(); S.sound = !S.sound; save(); applySound(); };
+$('rmBtn').onclick = () => { S.rm = !S.rm; save(); applyRM(); };
+applySound(); applyRM();
+
+let toastTO = 0;
+function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastTO); toastTO = setTimeout(() => t.classList.remove('on'), 2200); }
+let hintTO = 0;
+function setHint(txt, ms){ const h = $('hint'); clearTimeout(hintTO); if (!txt){ h.classList.remove('on'); return; } h.textContent = txt; h.classList.add('on'); if (ms) hintTO = setTimeout(() => h.classList.remove('on'), ms); }
+
+/* ==========================================================================
+   CONTENT — segments, chapters, story
+   ========================================================================== */
+const TOUCH = (() => { try { return matchMedia('(pointer:coarse)').matches; } catch(e){ return false; } })();
+// L / R roles: steer (collect), beat (rhythm), breath (hold & release)
+const SEG = {
+  normal:{name:'Two tasks', L:'steer', R:'beat', free:'Two tasks: steer the Moon, keep the Sun\'s beat.',
+    hint: () => TOUCH ? 'Left thumb: slide to steer the Moon. Right thumb: tap on the beat.' : 'Left hand: A / D steers the Moon. Right hand: tap \u2190 \u2192 (or J L) on the beat.'},
+  swap:{name:'Hands trade places', L:'beat', R:'steer', free:'Swap: the left hand keeps rhythm, the right steers the Sun.',
+    hint: () => TOUCH ? 'Left thumb now taps the beat. Right thumb slides to steer the Sun.' : 'Now the left hand taps the beat (A / D). The right hand steers the Sun (\u2190 \u2192 or J L).'},
+  mirror:{name:'Mirror', L:'steer', R:'steer', mirrorR:true, free:'Mirror: both halves steer, the Sun moves like a reflection.',
+    hint: () => TOUCH ? 'Both thumbs steer. The Sun is a reflection: it moves the opposite way.' : 'Both hands steer. The Sun is a reflection: \u2192 moves it left.'},
+  breath:{name:'Breathe together', L:'breath', R:'breath', free:'Breath: both hands hold as the circle grows, and let go as it shrinks.',
+    hint: () => TOUCH ? 'Hold both thumbs as the circle grows. Let go as it shrinks.' : 'Hold a key with each hand as the circle grows (A and \u2192). Let go as it shrinks.'}
+};
+const SKY = [ // scene parameters for story art + menu backdrop, per chapter
+  {sunX:.75, moonX:.25, sunY:.3, moonY:.3},
+  {sunX:.75, moonX:.25, sunY:.28, moonY:.3, heat:1, sunS:1.7},
+  {sunX:.75, moonX:.25, sunY:.3, moonY:.28, cold:1, moonS:1.7},
+  {sunX:.28, moonX:.72, sunY:.3, moonY:.3},
+  {sunX:.68, moonX:.32, sunY:.32, moonY:.32, mirror:1},
+  {sunX:.62, moonX:.38, sunY:.58, moonY:.58},
+  {sunX:.54, moonX:.46, sunY:.6, moonY:.6, merge:1}];
+const CH = [
+  {t:'The Two Skies', mood:'', segs:[['normal',32],['normal',32],['normal',26]],
+   story:'The Moon gathered dew on her half of the world while the Sun kept slow time on his. Each did good work and neither looked across the line. Far below, a few flowers noticed them both.'},
+  {t:'Too Hot', mood:'hot', segs:[['normal',30],['normal',30],['normal',30]],
+   story:'Eager to help, the Sun burned a little brighter and the fields went dry. The Moon felt the heat even at the edge of night. "Slower," whispered the dew, and the Sun listened.'},
+  {t:'Too Cold', mood:'cold', segs:[['normal',28],['breath',24],['normal',28]],
+   story:'Then the Moon lingered too long and frost crept over the gardens. The Sun felt the chill through the dawn. They learned that doing more is not the same as doing well.'},
+  {t:'Turnabout', mood:'', segs:[['normal',24],['swap',30],['normal',24],['swap',24]],
+   story:'For one day they traded places. The Moon learned the Sun\'s patient rhythm and the Sun learned the Moon\'s quiet steering. Neither found it easy, and both found it kind.'},
+  {t:'Reflections', mood:'', segs:[['normal',20],['mirror',30],['swap',24],['mirror',26]],
+   story:'They discovered that each moved like the other\'s reflection. What the Moon did leftward, the Sun answered rightward. It felt strange, then funny, then beautiful.'},
+  {t:'The Quiet Hour', mood:'', segs:[['mirror',24],['breath',28],['swap',24],['breath',28]],
+   story:'At the quietest hour they stopped and breathed together. The tides, the leaves and the clouds slowed to match. In that stillness they heard each other\'s rhythm for the first time.'},
+  {t:'Twilight', mood:'', segs:[['normal',20],['mirror',24],['swap',24],['breath',26],['normal',22]],
+   story:'At last, on the horizon, the Sun and the Moon met at twilight. Gold touched silver and the sky held every colour at once. The world found its balance, and the flowers opened for both.'}];
+const INTRO = [
+  {sky:{sunX:.75, moonX:.25, sunY:.3, moonY:.3}, txt:'Long ago the Sun and the Moon took turns. One kept the day and one kept the night, and they never met.'},
+  {sky:{sunX:.75, moonX:.25, sunY:.28, moonY:.3, heat:.7, cold:.7, sunS:1.3, moonS:1.3}, txt:'One year the world slipped out of balance. The days grew too hot, and then the nights grew too cold.'},
+  {sky:{sunX:.6, moonX:.4, sunY:.45, moonY:.45, merge:.5}, txt:'To set it right, they must learn to move as one. That takes two hands, two skies and one slow rhythm.'}];
+const FINALE = 'Balance is not standing still. It is two rhythms learning to listen to each other.';
+const FREE = [
+  {id:'mixed', n:'Mixed', segs:[['normal',25],['swap',25],['mirror',25],['breath',25]]},
+  {id:'normal', n:'Two tasks', segs:[['normal',75]]},
+  {id:'swap', n:'Swap', segs:[['swap',75]]},
+  {id:'mirror', n:'Mirror', segs:[['mirror',75]]},
+  {id:'breath', n:'Breath', segs:[['breath',75]]}];
+
+/* ==========================================================================
+   SCENE ART — shared by backdrop, story panels and the game
+   ========================================================================== */
+const STARS = Array.from({length:70}, () => ({x:Math.random(), y:Math.random() * .7, p:Math.random() * TAU, s:Math.random() * 1.4 + .4}));
+function glow(c, x, y, r, col, a){
+  const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.globalAlpha = a == null ? 1 : a; c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalAlpha = 1;
+}
+function drawMoon(c, x, y, r, alpha){
+  c.save(); c.globalAlpha = alpha == null ? 1 : alpha;
+  glow(c, x, y, r * 3, 'rgba(190,210,255,.55)');
+  c.fillStyle = '#eef3ff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  c.fillStyle = 'rgba(150,165,205,.35)';
+  [[-.3,-.2,.22],[.25,.2,.28],[.2,-.4,.14],[-.35,.35,.12]].forEach(k => { c.beginPath(); c.arc(x + k[0] * r, y + k[1] * r, k[2] * r, 0, TAU); c.fill(); });
+  c.restore();
+}
+function drawSun(c, x, y, r, t, alpha, heat){
+  c.save(); c.globalAlpha = alpha == null ? 1 : alpha;
+  glow(c, x, y, r * 3.2, heat ? 'rgba(255,110,40,.6)' : 'rgba(255,190,60,.6)');
+  c.strokeStyle = heat ? '#ff7a2a' : '#ffa81c'; c.lineWidth = Math.max(2, r * .12); c.lineCap = 'round';
+  for (let i = 0; i < 12; i++){
+    const a = i / 12 * TAU + t * .15, r1 = r * 1.25, r2 = r * (i % 2 ? 1.5 : 1.7);
+    c.beginPath(); c.moveTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); c.lineTo(x + Math.cos(a) * r2, y + Math.sin(a) * r2); c.stroke();
+  }
+  const g = c.createRadialGradient(x - r * .3, y - r * .3, r * .1, x, y, r); g.addColorStop(0, '#fff3b0'); g.addColorStop(1, heat ? '#ff8a2a' : '#ffb61e');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+  c.restore();
+}
+/** Two skies split down the middle. o: {heat,cold,merge,noBodies,noLine,sunX..} */
+function drawScene(c, w, h, t, o){
+  o = o || {}; const m = w / 2, heat = o.heat || 0, cold = o.cold || 0, mg = o.merge || 0, rm = S.rm;
+  // night half
+  let g = c.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, mixC('#080c28', '#2c4a80', cold * .5)); g.addColorStop(1, mixC('#34457a', '#8fb8e0', cold * .6));
+  c.fillStyle = g; c.fillRect(0, 0, m, h);
+  // day half
+  g = c.createLinearGradient(m, 0, m, h);
+  g.addColorStop(0, mixC('#ffd37a', '#ff8d4a', heat)); g.addColorStop(1, mixC('#ffb766', '#ff6a3a', heat));
+  c.fillStyle = g; c.fillRect(m, 0, m, h);
+  // stars + haze
+  c.fillStyle = '#fff';
+  for (const s of STARS){ c.globalAlpha = (.35 + .35 * Math.sin(t * (rm ? .2 : 1) + s.p)) * (1 - mg * .7); c.beginPath(); c.arc(s.x * m, s.y * h, s.s * (w > 500 ? 1 : .7), 0, TAU); c.fill(); }
+  c.globalAlpha = 1;
+  if (cold){ c.fillStyle = 'rgba(235,245,255,.6)'; for (let i = 0; i < 26; i++){ const x = (i * 97 + t * (rm ? 0 : 12)) % m, y = ((i * 53) + t * (rm ? 0 : 22)) % h; c.beginPath(); c.arc(x, y, 1.8, 0, TAU); c.fill(); } }
+  if (heat){ c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 2; for (let k = 0; k < 6; k++){ c.beginPath(); for (let x = 0; x <= m; x += 10){ const y = h * (.55 + k * .06) + Math.sin(x * .05 + t * (rm ? 0 : 2) + k) * 4; x ? c.lineTo(m + x, y) : c.moveTo(m + x, y); } c.stroke(); } }
+  // dawn / dusk merge
+  if (mg > 0){
+    g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3b2a6b'); g.addColorStop(.55, '#e8749a'); g.addColorStop(1, '#ffd8a0');
+    c.globalAlpha = mg * .8; c.fillStyle = g; c.fillRect(0, 0, w, h); c.globalAlpha = 1;
+    glow(c, m, h * .62, h * .6, 'rgba(255,220,170,.7)', mg);
+  }
+  // bodies (story art)
+  if (!o.noBodies){
+    const R = h * .075;
+    if (o.mirror){ c.strokeStyle = 'rgba(255,255,255,.3)'; c.setLineDash([6, 8]); c.beginPath(); c.moveTo(m, 0); c.lineTo(m, h); c.stroke(); c.setLineDash([]); }
+    drawMoon(c, o.moonX * w, o.moonY * h, R * (o.moonS || 1));
+    drawSun(c, o.sunX * w, o.sunY * h, R * (o.sunS || 1), t, 1, heat);
+  }
+  // hills
+  const hill = (base, amp, f, a, b) => { c.fillStyle = a; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= m; x += 12) c.lineTo(x, base + Math.sin(x * f) * amp); c.lineTo(m, h); c.fill();
+    c.fillStyle = b; c.beginPath(); c.moveTo(m, h); for (let x = m; x <= w; x += 12) c.lineTo(x, base + Math.sin(x * f) * amp); c.lineTo(w, h); c.fill(); };
+  hill(h * .86, h * .012, .012, mixC('#1a2250', '#3a2c5a', mg), mixC('#d49446', '#7a4a6a', mg));
+  hill(h * .92, h * .01, .017, mixC('#101640', '#2a1f48', mg), mixC('#b8782f', '#5a3858', mg));
+  // horizon of balance
+  if (!o.noLine){
+    const lw = 2 + mg * 6; g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#dbe6ff'); g.addColorStop(1, '#ffd27a');
+    c.save(); c.shadowColor = 'rgba(255,230,180,.9)'; c.shadowBlur = 14 + mg * 20; c.fillStyle = g; c.fillRect(m - lw / 2, 0, lw, h); c.restore();
+  }
+}
+
+/* ==========================================================================
+   GAME ENGINE
+   ========================================================================== */
+let scene = 'menu', G = null, T = 0, last = 0;
+const keys = new Set(), ptrs = new Map();
+const LKEYS = new Set(['a','d','s','w','q','e','z','x']), RKEYS = new Set(['arrowleft','arrowright','arrowup','arrowdown','j','l','k','i']);
+const INH = 4, EXH = 5.5, CYC = INH + EXH;
+
+function mkSide(i){ return {i, x:.5, vx:0, tx:null, role:'steer', by:.78, bx:.5, items:[], dim:0, p:.7, beats:[], flowers:null, held:false, hv:0,
+  ok:0, tot:0, spawnT:1, nextBeat:0, pat:[], msg:null, msgCD:0, flash:0, stray:0};}
+function mkFlowers(){ return Array.from({length:9}, (_, i) => ({x:(i + .5) / 9, g:0, cur:0, h:22 + Math.random() * 18, hue:Math.random(), ph:Math.random() * TAU})); }
+
+/** Start a round. o: {mode, ch, segs, seed, mood, tut, stair, d} */
+function startGame(o){
+  const rng = mulberry(o.seed != null ? o.seed : (Math.random() * 1e9) | 0);
+  G = {mode:o.mode, ch:o.ch, segs:o.segs, mood:o.mood || '', tut:!!o.tut, stair:o.stair !== false, daily:o.mode === 'daily', rng,
+    segI:-1, segT:0, t:0, score:0, d:o.d != null ? o.d : S.skill, dSum:0, dN:0, succ:0, fail:0, meter:0, dawn:0, dawnCount:0, merge:0,
+    sides:[mkSide(0), mkSide(1)], last:[-9, -9], parts:[], banner:null, bannerT:0, grace:0, running:true, ghost:null, hist:[], hSec:-1, dsched:o.dsched || null};
+  G.sides.forEach(s => s.flowers = mkFlowers());
+  if (G.daily){ const gh = lsGet('two-halves:ghost:' + o.dateStr); G.ghost = gh && gh.arr ? gh : null; G.dateStr = o.dateStr; }
+  scene = 'game'; hideScreens(); $('endBtn').style.display = 'block'; document.body.classList.add('playing');
+  nextSeg();
+}
+function nextSeg(){
+  const g = G; g.segI++;
+  if (g.segI >= g.segs.length){ endGame(true); return; }
+  const type = g.segs[g.segI][0], def = SEG[type];
+  g.segT = 0; g.grace = g.segI === 0 ? 3 : 2.6;
+  if (g.dsched) g.d = g.dsched[Math.min(g.segI, g.dsched.length - 1)];
+  g.sides[0].role = def.L; g.sides[1].role = def.R; g.mirror = !!def.mirrorR; g.type = type;
+  g.sides.forEach((s, i) => { s.items = []; s.beats = []; s.pat = []; s.nextBeat = g.t + g.grace + .4; s.spawnT = g.grace + .3; s.dim = 0; });
+  g.banner = def.name; g.bannerT = 0;
+  if (!g.tut) setHint(def.hint(), 6500);
+}
+function bpm(){ return (44 + G.d * 2.4) * (G.mood === 'hot' ? 1.1 : 1); }
+function beatWin(){ return (G.tut ? .34 : .30 - .014 * G.d) * (G.dawn > 0 ? 1.4 : 1); }
+function fallSpd(){ return (.17 + .012 * G.d) * (G.mood === 'cold' ? .85 : 1); }
+const mult = () => G.dawn > 0 ? 2 : 1;
+
+/** Record a success / mistake for a side. Drives performance EMA, the staircase and harmony pairing. */
+function result(s, ok, pts){
+  const g = G;
+  s.p = clamp(s.p + ((ok ? 1 : 0) - s.p) * (ok ? .2 : .28), 0, 1);
+  s.tot++; if (ok) s.ok++;
+  if (g.stair){
+    if (ok){ g.succ++; if (g.succ >= 3) g.fail = 0; if (g.succ >= 7){ g.d = Math.min(12, g.d + 1); g.succ = 0; g.fail = 0; } }
+    else { g.succ = 0; g.fail++; if (g.fail >= 2){ g.d = Math.max(0, g.d - 1); g.fail = 0; } }
+  }
+  if (ok){
+    g.score += (pts || 10) * mult();
+    g.last[s.i] = g.t;
+    const o = g.sides[1 - s.i];
+    if (g.t - g.last[o.i] < .7 && !g.tut){ // both halves did well together
+      g.last[o.i] = -9; g.last[s.i] = -9; g.meter = Math.min(1, g.meter + .035); g.score += 5 * mult(); sndPair(); sparkle(W / 2, H * .5, 8, '#fff6d0');
+    }
+  }
+}
+function say(s, txt){ if (s.msgCD > 0) return; s.msg = {txt, t:0}; s.msgCD = 4; }
+function sparkle(x, y, n, col){ if (S.rm) return; for (let i = 0; i < n && G.parts.length < 90; i++){ const a = Math.random() * TAU, v = 30 + Math.random() * 70; G.parts.push({x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v - 20, l:1, c:col}); } }
+
+function sideTap(i){
+  if (!G || !G.running) return;
+  const s = G.sides[i]; if (s.role !== 'beat' || G.grace > 0 && G.segT < G.grace - .5) return;
+  const win = beatWin(); let best = null, bd = 9;
+  for (const b of s.beats) if (!b.done && !b.miss){ const d = Math.abs(b.t - G.t); if (d < bd){ bd = d; best = b; } }
+  if (best && bd <= win){
+    best.done = true; const q = bd <= win * .45 ? 2 : 1;
+    bloom(s, q); s.flash = 1; result(s, true, q === 2 ? 15 : 10); sndBloom(q);
+    sparkle(i * W / 2 + W / 4, H * .3, 6, i ? '#fff2a0' : '#dbe6ff');
+  } else if (!best || bd > win * 1.6){ // stray tap: gently noted, no punishment spiral
+    s.p = clamp(s.p - .04, 0, 1); if (G.t - s.stray > 1.5){ say(s, 'Listen for the ring.'); s.stray = G.t; }
+  }
+}
+function bloom(s, q){
+  const f = s.flowers.slice().sort((a, b) => a.g - b.g)[Math.floor(Math.random() * 3)]; f.g = q === 2 ? 1 : .8;
+}
+function wilt(s){
+  const f = s.flowers.slice().sort((a, b) => b.g - a.g)[0]; if (f) f.g = Math.max(0, f.g - .35);
+}
+function breathState(segT){
+  const u = segT - 1.6; if (u < 0) return {pre:true, inh:false, e:0, near:true};
+  const bt = u % CYC, inh = bt < INH;
+  const e = inh ? ease(bt / INH) : 1 - ease((bt - INH) / EXH);
+  return {pre:false, inh, e, near:Math.min(bt, Math.abs(bt - INH), CYC - bt) < .55, bt};
+}
+
+function update(dt){
+  const g = G; g.t += dt; g.segT += dt; g.bannerT += dt; if (g.grace > 0) g.grace -= dt;
+  if (g.segT >= g.segs[g.segI][1]){ nextSeg(); if (!g.running) return; }
+  g.dSum += g.d * dt; g.dN += dt;
+  // tutorial script
+  const tutPhase = g.tut ? (g.segT < 7 ? 0 : g.segT < 14 ? 1 : 2) : 2;
+  if (g.tut){
+    const h = [TOUCH ? 'Slide your left thumb to move the Moon. Catch the dewdrops.' : 'Left hand: press A and D to move the Moon. Catch the dewdrops.',
+      TOUCH ? 'Now the right thumb: tap when the ring meets the Sun.' : 'Now the right hand: tap \u2190 or \u2192 (or J / L) when the ring meets the Sun.',
+      'Both together. Take it slowly; there is no rush.'][tutPhase];
+    if ($('hint').textContent !== h) setHint(h);
+  }
+  // dawn (both halves merge)
+  if (g.dawn > 0){ g.dawn -= dt; g.meter = Math.max(0, g.dawn / 9); if (g.dawn <= 0){ g.meter = 0; g.dawn = 0; } }
+  else if (g.meter >= 1){ g.dawn = 9; g.dawnCount++; g.score += 250; sndDawn(); toast('Dawn: the two halves meet'); sparkle(W / 2, H * .5, 40, '#ffe6b0'); }
+  g.merge += ((g.dawn > 0 ? 1 : 0) - g.merge) * Math.min(1, dt * 1.2);
+
+  const L = g.sides[0], R = g.sides[1];
+  const keyDir = [(keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0),
+    ((keys.has('arrowright') || keys.has('l')) ? 1 : 0) - ((keys.has('arrowleft') || keys.has('j')) ? 1 : 0)];
+  if (g.mirror) keyDir[1] *= -1;
+  for (const s of g.sides){
+    const i = s.i, hw = W / 2;
+    s.msgCD -= dt; s.flash = Math.max(0, s.flash - dt * 2.5); s.dim = Math.max(0, s.dim - dt);
+    if (s.msg){ s.msg.t += dt; if (s.msg.t > 2.4) s.msg = null; }
+    // held (for breath) from keys + touches
+    const gk = i ? RKEYS : LKEYS; let held = false; keys.forEach(k => { if (gk.has(k)) held = true; });
+    let tp = null; ptrs.forEach(p => { if ((p.x < hw ? 0 : 1) === i){ held = true; tp = p; } });
+    s.held = held; s.hv += ((held ? 1 : 0) - s.hv) * Math.min(1, dt * 3.5);
+    // targets for body position
+    const steer = s.role === 'steer';
+    s.by += ((steer ? .78 : s.role === 'beat' ? .27 : .42) - s.by) * Math.min(1, dt * 2.6);
+    s.bx += ((steer ? s.x : .5) - s.bx) * Math.min(1, dt * 4);
+    if (steer){
+      if (tp){ let f = (tp.x - i * hw) / hw; if (i && g.mirror) f = 1 - f; s.tx = clamp(f, .06, .94); }
+      if (tp && s.tx != null){ const d = s.tx - s.x, st = 1.9 * dt; s.x += Math.abs(d) < st ? d : Math.sign(d) * st; s.vx = 0; }
+      else { s.tx = null; s.vx += (keyDir[i] * .95 - s.vx) * Math.min(1, dt * 9); s.x = clamp(s.x + s.vx * dt, .06, .94); }
+      updateSteer(s, dt);
+    } else if (s.role === 'beat') updateBeat(s, dt);
+    else updateBreath(s, dt);
+    for (const f of s.flowers){ f.cur += (f.g - f.cur) * Math.min(1, dt * 2.2); }
+  }
+  // harmony meter: fills when both halves are doing well together
+  if (g.dawn <= 0 && g.grace <= 0){
+    const mn = Math.min(L.p, R.p);
+    if (mn > .55) g.meter = Math.min(1, g.meter + dt * (g.type === 'breath' ? .035 : .022) * (.6 + mn * .8));
+    else if (mn < .35) g.meter = Math.max(0, g.meter - dt * .02);
+  }
+  // particles
+  for (const p of g.parts){ p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 40 * dt; p.l -= dt * 1.1; }
+  g.parts = g.parts.filter(p => p.l > 0);
+  // ghost history, once per second
+  const sec = Math.floor(g.t); while (g.hSec < sec){ g.hSec++; g.hist[g.hSec] = Math.floor(g.score); }
+  // wind follows breath
+  setWind(g.type === 'breath' ? .02 + .035 * breathState(g.segT).e : 0);
+}
+function updateSteer(s, dt){
+  const g = G, hw = W / 2, R0 = 26 * U;
+  const allowSpawn = g.grace <= 0 && (!g.tut || g.tut && (g.segT < 7 || g.segT >= 14));
+  s.spawnT -= dt;
+  if (allowSpawn && s.spawnT <= 0){
+    const cloudP = g.tut ? 0 : (.1 + .015 * g.d) * (g.mood === 'cold' ? 1.4 : 1) * (g.dawn > 0 ? 0 : 1) * (g.segT < 6 ? .3 : 1);
+    const isC = g.rng() < cloudP, x = .1 + g.rng() * .8;
+    s.items.push({k:isC ? 'cloud' : 'drop', x, y:-.05, ph:g.rng() * TAU, hit:false, r:isC ? 30 : 10});
+    s.spawnT = (1.6 - .07 * g.d) * (.75 + g.rng() * .5) * (g.dawn > 0 ? .7 : 1);
+  }
+  const v = fallSpd();
+  for (const it of s.items){
+    it.y += v * (it.k === 'cloud' ? .8 : 1) * dt;
+    if (it.k === 'cloud') it.x += Math.sin(g.t * .8 + it.ph) * .03 * dt;
+    const dx = (it.x - s.x) * hw, dy = (it.y - s.by) * H, rr = R0 + it.r * U * (it.k === 'cloud' ? .8 : 1);
+    if (!it.hit && dx * dx + dy * dy < rr * rr){
+      if (it.k === 'drop' && s.dim <= 0){ it.hit = true; it.gone = true; result(s, true, 10); sndCatch(); sparkle(s.i * hw + s.x * hw, s.by * H, 7, s.i ? '#ffe9a0' : '#bfe9ff'); }
+      else if (it.k === 'cloud'){ it.hit = true; s.dim = g.mood === 'cold' ? 2.4 : 1.7; result(s, false); sndWhoosh(); say(s, s.i ? 'The Sun dims. Notice, and return.' : 'The Moon dims. Notice, and return.'); }
+    }
+    if (it.y > 1.06 && !it.hit){ it.gone = true; if (it.k === 'drop' && s.dim <= 0){ result(s, false); say(s, 'Notice, and return.'); } }
+  }
+  s.items = s.items.filter(it => !it.gone);
+}
+function updateBeat(s, dt){
+  const g = G, win = beatWin(), lead = 2.3, per = 60 / bpm();
+  const on = !g.tut || g.segT >= 7;
+  while (on && g.grace <= 0 && s.nextBeat < g.t + lead){
+    s.beats.push({t:s.nextBeat, done:false, miss:false, tick:false});
+    if (!s.pat.length){ const P = g.d < 5 ? [[1,1,1,1]] : g.d < 9 ? [[1,1,1,1],[1,.5,.5,1,1]] : [[1,.5,.5,1],[.5,.5,1,1,1]]; s.pat = P[Math.floor(g.rng() * P.length)].slice(); }
+    s.nextBeat += per * s.pat.shift();
+  }
+  if (!on) s.nextBeat = g.t + 1;
+  for (const b of s.beats){
+    if (!b.tick && g.t >= b.t){ b.tick = true; sndTick(s.i ? .5 : -.5); }
+    if (!b.done && !b.miss && g.t > b.t + win){ b.miss = true; result(s, false); wilt(s); say(s, 'Notice, and return.'); }
+  }
+  s.beats = s.beats.filter(b => g.t < b.t + .8);
+}
+function updateBreath(s, dt){
+  const g = G, bs = breathState(g.segT);
+  if (bs.pre) return;
+  const match = bs.near || s.held === bs.inh;
+  s.p = clamp(s.p + ((match ? 1 : 0) - s.p) * Math.min(1, dt * 1.6), 0, 1);
+  s.ok += match ? dt / 1.2 : 0; s.tot += dt / 1.2;
+  if (match) g.score += dt * 5 * mult() / 2;
+  if (!match) say(s, 'Notice, and return.');
+}
+
+function endGame(done){
+  const g = G; g.running = false; scene = 'menu'; $('endBtn').style.display = 'none'; setHint(''); setWind(0);
+  document.body.classList.remove('playing');
+  if (g.tut){ S.tut = true; save(); toast('Well done. That is the whole idea.'); openModes(); return; }
+  finishRun(done);
+}
+
+/* ==========================================================================
+   DRAWING (game)
+   ========================================================================== */
+function drawFlowers(c, s, hw, t){
+  const gy = H * .92;
+  for (const f of s.flowers){
+    const x = f.x * hw, sway = S.rm ? 0 : Math.sin(t * .9 + f.ph) * 2, h = (f.h + 8) * U * (.55 + .45 * f.cur), hx = x + sway;
+    c.strokeStyle = s.i ? '#6a8a2a' : '#3f6a6a'; c.lineWidth = 2 * U; c.beginPath(); c.moveTo(x, gy + 6); c.quadraticCurveTo(x, gy - h * .5, hx, gy - h); c.stroke();
+    const r = (3 + 11 * f.cur) * U;
+    if (f.cur < .15){ c.fillStyle = s.i ? '#8aaa3a' : '#6a9a9a'; c.beginPath(); c.arc(hx, gy - h, 3 * U, 0, TAU); c.fill(); continue; }
+    c.fillStyle = s.i ? (f.hue < .5 ? '#ff6f91' : '#ffffff') : (f.hue < .5 ? '#c9d9ff' : '#ffffff');
+    for (let k = 0; k < 6; k++){ const a = k / 6 * TAU + f.ph; c.beginPath(); c.ellipse(hx + Math.cos(a) * r * .7, gy - h + Math.sin(a) * r * .7, r * .55, r * .3, a, 0, TAU); c.fill(); }
+    c.fillStyle = s.i ? '#e8890c' : '#ffe27a'; c.beginPath(); c.arc(hx, gy - h, r * .32, 0, TAU); c.fill();
+  }
+}
+function tear(c, x, y, r){
+  c.beginPath(); c.moveTo(x, y - r * 1.7); c.bezierCurveTo(x + r * .2, y - r * .8, x + r, y - r * .4, x + r, y + r * .1);
+  c.arc(x, y + r * .1, r, 0, Math.PI); c.bezierCurveTo(x - r, y - r * .4, x - r * .2, y - r * .8, x, y - r * 1.7); c.fill();
+}
+function cloud(c, x, y, r){ c.beginPath(); c.arc(x, y, r * .6, 0, TAU); c.arc(x - r * .6, y + r * .15, r * .45, 0, TAU); c.arc(x + r * .6, y + r * .12, r * .5, 0, TAU); c.arc(x + r * .15, y - r * .3, r * .5, 0, TAU); c.fill(); }
+
+function drawSide(s, t){
+  const g = G, hw = W / 2, i = s.i, c = cx;
+  c.save(); c.translate(i * hw, 0); c.beginPath(); c.rect(0, 0, hw, H); c.clip();
+  drawFlowers(c, s, hw, t);
+  // falling items
+  for (const it of s.items){
+    const x = it.x * hw, y = it.y * H;
+    if (it.k === 'drop'){ c.fillStyle = i ? '#e0701a' : '#9fe8ff'; c.strokeStyle = i ? '#fff3c0' : '#ffffff'; c.lineWidth = 1.5; tear(c, x, y, 9 * U); c.stroke(); c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(x - 3 * U, y, 2 * U, 0, TAU); c.fill(); }
+    else { c.fillStyle = i ? 'rgba(150,120,175,.92)' : 'rgba(110,122,160,.92)'; c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.5; cloud(c, x, y, 30 * U); c.strokeStyle = 'rgba(255,255,255,.0)'; }
+  }
+  const bx = (s.role === 'steer' ? s.bx : s.bx) * hw, by = s.by * H, r = 26 * U, dimA = s.dim > 0 ? .35 : 1;
+  if (s.role === 'steer'){
+    i ? drawSun(c, bx, by, r, t, dimA) : drawMoon(c, bx, by, r, dimA);
+    if (s.dim > 0){ c.strokeStyle = 'rgba(255,255,255,.5)'; c.setLineDash([4, 6]); c.beginPath(); c.arc(bx, by, r * 1.5, 0, TAU); c.stroke(); c.setLineDash([]); }
+    if (i && g.mirror){ c.fillStyle = 'rgba(60,30,0,.7)'; c.font = (16 * U) + 'px system-ui'; c.textAlign = 'center'; c.fillText('\u21C4 mirror', bx, by - r * 1.9); }
+  } else if (s.role === 'beat'){
+    const pulse = 1 + s.flash * .25;
+    i ? drawSun(c, bx, by, r * 1.3 * pulse, t, 1) : drawMoon(c, bx, by, r * 1.3 * pulse, 1);
+    const R0 = r * 1.3 + 14 * U;
+    c.strokeStyle = i ? 'rgba(120,50,0,.6)' : 'rgba(220,235,255,.65)'; c.lineWidth = 2.5 * U; c.setLineDash([5, 6]); c.beginPath(); c.arc(bx, by, R0, 0, TAU); c.stroke(); c.setLineDash([]);
+    for (const b of s.beats){
+      const f = (b.t - g.t) / 2.3; if (f < -.2 || f > 1) continue;
+      const rr = R0 + Math.max(0, f) * 150 * U;
+      c.globalAlpha = b.done ? Math.max(0, 1 + f * 3) : b.miss ? .2 : clamp(1 - f * .6, 0, 1);
+      c.strokeStyle = b.done ? '#ffffff' : (i ? '#b34700' : '#ffffff'); c.lineWidth = (b.done ? 6 : 4) * U;
+      c.beginPath(); c.arc(bx, by, b.done ? R0 + (-f) * 30 * U : rr, 0, TAU); c.stroke(); c.globalAlpha = 1;
+    }
+  } else { // breath
+    const bs = breathState(g.segT), R1 = (34 + 58 * bs.e) * U;
+    glow(c, bx, by, R1 * 1.6, i ? 'rgba(255,200,100,.55)' : 'rgba(200,220,255,.5)', .8);
+    c.strokeStyle = i ? '#7a3a00' : '#ffffff'; c.lineWidth = 3.5 * U; c.beginPath(); c.arc(bx, by, R1, 0, TAU); c.stroke();
+    const rin = (30 + 62 * s.hv) * U; c.fillStyle = i ? 'rgba(255,170,40,.75)' : 'rgba(230,240,255,.8)'; c.beginPath(); c.arc(bx, by, rin, 0, TAU); c.fill();
+    c.fillStyle = '#fff'; c.font = '600 ' + (18 * U) + 'px Georgia,serif'; c.textAlign = 'center'; c.shadowColor = '#000'; c.shadowBlur = 8;
+    c.fillText(bs.pre ? 'Get ready' : bs.inh ? 'Hold' : 'Release', bx, by + R1 + 34 * U); c.shadowBlur = 0;
+  }
+  if (s.msg){ c.globalAlpha = Math.min(1, (2.4 - s.msg.t) * 1.5, s.msg.t * 3); c.fillStyle = '#fff'; c.shadowColor = '#000'; c.shadowBlur = 8; c.font = (16 * U) + 'px Georgia,serif'; c.textAlign = 'center'; c.fillText(s.msg.txt, hw / 2, H * .13); c.shadowBlur = 0; c.globalAlpha = 1; }
+  // gentle per-side performance bar
+  c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(hw * .3, H - 8, hw * .4, 4);
+  c.fillStyle = i ? '#fff0b0' : '#dbe6ff'; c.fillRect(hw * .3, H - 8, hw * .4 * s.p, 4);
+  c.restore();
+}
+function drawGame(){
+  const g = G, t = T, m = W / 2;
+  const sky = SKY[g.ch != null ? g.ch : 0] || {};
+  drawScene(cx, W, H, t, {noBodies:true, noLine:true, merge:g.merge, heat:g.mood === 'hot' ? .6 : 0, cold:g.mood === 'cold' ? .6 : 0});
+  g.sides.forEach(s => drawSide(s, t));
+  // horizon of balance, filled like a gentle thermometer by the harmony meter
+  const lw = 3 + g.merge * 8, mt = g.meter;
+  cx.save(); cx.fillStyle = 'rgba(255,255,255,.28)'; cx.fillRect(m - lw / 2, 0, lw, H);
+  const gr = cx.createLinearGradient(0, H, 0, 0); gr.addColorStop(0, '#ffd27a'); gr.addColorStop(1, '#dbe6ff');
+  cx.shadowColor = 'rgba(255,235,190,.95)'; cx.shadowBlur = 10 + mt * 26; cx.fillStyle = gr; cx.fillRect(m - lw / 2 - 1, H * (1 - mt), lw + 2, H * mt);
+  if (mt > .01){ glow(cx, m, H * (1 - mt), 22 * U, 'rgba(255,245,220,.9)'); }
+  cx.restore();
+  if (g.merge > .05){ glow(cx, m, H * .62, H * .5, 'rgba(255,230,190,.6)', g.merge * .8); }
+  // particles
+  for (const p of g.parts){ cx.globalAlpha = Math.max(0, p.l); cx.fillStyle = p.c; cx.beginPath(); cx.arc(p.x, p.y, 2.5 * U, 0, TAU); cx.fill(); } cx.globalAlpha = 1;
+  // HUD
+  cx.textAlign = 'center'; cx.shadowColor = 'rgba(0,0,0,.7)'; cx.shadowBlur = 8; cx.fillStyle = '#fff';
+  cx.font = '600 ' + (28 * U) + 'px Georgia,serif'; cx.fillText(Math.floor(g.score), m, 36 * U + 6);
+  cx.font = (13 * U) + 'px system-ui'; cx.fillStyle = '#e8ecff';
+  const chT = g.mode === 'story' ? 'Ch. ' + (g.ch + 1) + ' \u00B7 ' : '';
+  cx.fillText(chT + SEG[g.type].name + (g.dawn > 0 ? ' \u00B7 Dawn x2' : ''), m, 56 * U + 6);
+  if (g.daily){
+    const gs = ghostAt(g.t), yy = 74 * U + 6, bw = 150 * U, mx = Math.max(300, g.score, gs);
+    cx.shadowBlur = 0; cx.fillStyle = 'rgba(255,255,255,.2)'; cx.fillRect(m - bw / 2, yy, bw, 5);
+    cx.fillStyle = '#ffe9a0'; cx.fillRect(m - bw / 2, yy, bw * g.score / mx, 5);
+    if (g.ghost){ cx.fillStyle = '#fff'; cx.fillRect(m - bw / 2 + bw * gs / mx - 1, yy - 3, 3, 11); cx.shadowBlur = 6; cx.font = (12 * U) + 'px system-ui'; cx.fillStyle = '#e8ecff';
+      cx.fillText('Ghost ' + Math.floor(gs) + (g.score >= gs ? ' \u00B7 ahead' : ' \u00B7 behind'), m, yy + 22 * U); }
+    else { cx.shadowBlur = 6; cx.font = (12 * U) + 'px system-ui'; cx.fillStyle = '#e8ecff'; cx.fillText('Your first run sets today\'s ghost', m, yy + 22 * U); }
+  }
+  cx.shadowBlur = 0;
+  // segment banner
+  if (g.banner && g.bannerT < 3){
+    const a = Math.min(1, g.bannerT * 2, (3 - g.bannerT) * 1.5);
+    cx.globalAlpha = a; cx.fillStyle = '#fff'; cx.shadowColor = '#000'; cx.shadowBlur = 14; cx.font = '600 ' + (30 * U) + 'px Georgia,serif'; cx.fillText(g.banner, m, H * .48); cx.shadowBlur = 0; cx.globalAlpha = 1;
+  }
+}
+function ghostAt(t){
+  const a = G.ghost && G.ghost.arr; if (!a || !a.length) return 0;
+  const i = Math.floor(t); if (i >= a.length - 1) return a[a.length - 1];
+  return lerp(a[i], a[i + 1], t - i);
+}
+
+/* ==========================================================================
+   INPUT
+   ========================================================================== */
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (scene === 'game' || scene === 'settle'){ if (LKEYS.has(k) || RKEYS.has(k) || k === ' ') e.preventDefault(); }
+  if (e.repeat) return;
+  audioInit();
+  if (scene === 'game' && G && G.running){
+    keys.add(k);
+    if (LKEYS.has(k)) sideTap(0); else if (RKEYS.has(k)) sideTap(1);
+  }
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => { keys.clear(); ptrs.clear(); });
+cv.addEventListener('pointerdown', e => {
+  audioInit(); if (scene !== 'game' || !G) return;
+  ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY}); try { cv.setPointerCapture(e.pointerId); } catch(_){}
+  sideTap(e.clientX < W / 2 ? 0 : 1);
+});
+cv.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if (p){ p.x = e.clientX; p.y = e.clientY; } });
+['pointerup', 'pointercancel'].forEach(n => cv.addEventListener(n, e => ptrs.delete(e.pointerId)));
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ==========================================================================
+   FLOW / UI
+   ========================================================================== */
+const SCREENS = ['sTitle','sKul','sIntro','sModes','sFree','sStory','sRes','sProg'];
+function hideScreens(){ SCREENS.forEach(id => $(id).classList.remove('on')); $('settle').classList.remove('on'); }
+function show(id){ hideScreens(); $(id).classList.add('on'); scene = 'menu'; ptrs.clear(); keys.clear(); }
+let menuSky = SKY[0], selCh = Math.min(S.chapter, 6), freeSel = 'mixed', pending = null, introI = 0, lastRes = null, storyCb = null;
+
+$('beginBtn').onclick = () => { audioInit(); sndSoft(); if (!S.kul) openKul(); else if (!S.intro) openIntro(); else if (!S.tut) startTutorial(); else openModes(); };
+$('progBtn').onclick = $('progBtn2').onclick = () => { audioInit(); openProgress(); };
+$('progBack').onclick = () => openModes();
+function openKul(){
+  const grid = $('kulGrid'); grid.innerHTML = '';
+  KULS.forEach(k => { const b = document.createElement('button'); b.className = 'kul' + (S.kul === k.id ? ' sel' : ''); b.innerHTML = '<b>' + k.icon + '</b>' + k.id + '<br><span>' + k.d + '</span>';
+    b.onclick = () => { S.kul = k.id; save(); sndSoft(); if (!S.intro) openIntro(); else if (!S.tut) startTutorial(); else openModes(); }; grid.appendChild(b); });
+  show('sKul');
+}
+function openIntro(){ introI = 0; show('sIntro'); renderIntro(); }
+function renderIntro(){
+  const p = INTRO[introI]; $('introTxt').textContent = p.txt;
+  $('introDots').innerHTML = INTRO.map((_, i) => '<i class="' + (i === introI ? 'on' : '') + '"></i>').join('');
+  $('introNext').textContent = introI < INTRO.length - 1 ? 'Next' : 'Try it';
+}
+$('introNext').onclick = () => { sndSoft(); if (introI < INTRO.length - 1){ introI++; renderIntro(); } else { S.intro = true; save(); if (!S.tut) startTutorial(); else openModes(); } };
+function startTutorial(){
+  hideScreens(); setupAndStart({mode:'tut', tut:true, segs:[['normal',22]], d:0, stair:false, settle:false});
+}
+function openModes(){
+  const c = Math.min(S.chapter, 6);
+  $('mStoryT').textContent = S.chapter >= 7 ? 'Story \u00B7 replay a chapter' : 'Story \u00B7 Chapter ' + (c + 1) + ': ' + CH[c].t;
+  if (selCh > Math.min(S.chapter, 6)) selCh = Math.min(S.chapter, 6);
+  const ch = $('chChips'); ch.innerHTML = '';
+  CH.forEach((x, i) => { const b = document.createElement('button'); b.className = 'chip' + (i === selCh ? ' sel' : '') + (i > S.chapter ? ' lock' : ''); b.textContent = (i + 1);
+    b.title = x.t; b.onclick = () => { selCh = i; openModes(); }; ch.appendChild(b); });
+  const gh = lsGet('two-halves:ghost:' + todayStr());
+  $('mDailyS').textContent = 'Same course for everyone today. ' + (gh ? 'Ghost to beat: ' + gh.score + '.' : 'Set your first ghost.') + (S.streak ? ' Streak: ' + S.streak + '.' : '');
+  $('chSettle').textContent = 'Settling breaths: ' + (S.settleFirst ? 'on' : 'off');
+  menuSky = SKY[selCh]; show('sModes');
+}
+$('chSettle').onclick = () => { S.settleFirst = !S.settleFirst; save(); openModes(); };
+$('tutAgain').onclick = startTutorial;
+$('kulAgain').onclick = openKul;
+$('mStory').onclick = () => { audioInit(); const ch = selCh; setupAndStart({mode:'story', ch, mood:CH[ch].mood, segs:CH[ch].segs, d:S.skill}); };
+$('mDaily').onclick = () => { audioInit(); const ds = todayStr(), r = mulberry(hashStr('two-halves' + ds)), mid = ['swap','mirror','breath'];
+  for (let i = 2; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [mid[i], mid[j]] = [mid[j], mid[i]]; }
+  setupAndStart({mode:'daily', ch:0, dateStr:ds, seed:hashStr('two-halves-course' + ds), segs:[['normal',26], [mid[0],24], [mid[1],24], [mid[2],24], ['normal',18]], stair:false, dsched:[3,3,4,4,5], d:3}); };
+$('mCoop').onclick = () => { audioInit(); setupAndStart({mode:'coop', segs:FREE[0].segs.map(x => [x[0], 24]).concat([['normal',20]]), d:S.skill}); };
+$('mFree').onclick = () => { renderFree(); show('sFree'); };
+function renderFree(){
+  const c = $('freeChips'); c.innerHTML = '';
+  FREE.forEach(f => { const b = document.createElement('button'); b.className = 'chip' + (f.id === freeSel ? ' sel' : ''); b.textContent = f.n; b.onclick = () => { freeSel = f.id; renderFree(); }; c.appendChild(b); });
+  $('freeDesc').textContent = freeSel === 'mixed' ? 'A little of everything, 100 seconds.' : SEG[freeSel].free + ' 75 seconds.';
+}
+$('freeBack').onclick = openModes;
+$('freeGo').onclick = () => { audioInit(); setupAndStart({mode:'free', segs:FREE.find(f => f.id === freeSel).segs, d:S.skill}); };
+$('endBtn').onclick = () => { if (G){ G.running = false; } scene = 'menu'; $('endBtn').style.display = 'none'; setHint(''); setWind(0); document.body.classList.remove('playing'); openModes(); };
+
+/** Optional three settling breaths, then the round begins. */
+let settleT = 0;
+function setupAndStart(o){
+  pending = o; hideScreens();
+  if (S.settleFirst && o.settle !== false && !o.tut){ scene = 'settle'; settleT = 0; $('settle').classList.add('on'); }
+  else startGame(o);
+}
+$('settleSkip').onclick = () => { if (scene === 'settle'){ $('settle').classList.remove('on'); startGame(pending); } };
+
+function finishRun(done){
+  const g = G, k = kulObj(), score = Math.floor(g.score), pace = Math.round(g.dSum / Math.max(1, g.dN));
+  const accL = g.sides[0].tot ? Math.round(100 * g.sides[0].ok / g.sides[0].tot) : 0, accR = g.sides[1].tot ? Math.round(100 * g.sides[1].ok / g.sides[1].tot) : 0;
+  const bkey = g.mode === 'story' ? 'story' + g.ch : g.mode === 'daily' ? 'daily' : g.mode;
+  const prev = S.best[bkey] || 0, isBest = score > prev; if (isBest) S.best[bkey] = score;
+  let extra = '', ghostScore = null;
+  if (g.mode !== 'coop' && g.mode !== 'tut' && g.stair) S.skill = clamp(Math.round((S.skill + g.d) / 2), 0, 8);
+  if (g.daily){
+    const gh = g.ghost; ghostScore = gh ? gh.score : null;
+    if (!gh || score > gh.score){ g.hist[Math.floor(g.t)] = score; lsSet('two-halves:ghost:' + g.dateStr, {score, arr:g.hist}); }
+    const td = g.dateStr;
+    if (S.lastDaily !== td){ S.streak = (S.lastDaily && dayNum(td) - dayNum(S.lastDaily) === 1) ? S.streak + 1 : 1; S.lastDaily = td; }
+    extra = ghostScore == null ? 'You set today\'s ghost. Come back to race it.' : score >= ghostScore ? 'You passed your ghost by ' + (score - ghostScore) + '.' : 'Your ghost finished ' + (ghostScore - score) + ' ahead. It is only you, a little earlier.';
+    extra += ' Streak: ' + S.streak + ' day' + (S.streak === 1 ? '' : 's') + '.';
+  }
+  let unlockedNext = false;
+  if (g.mode === 'story' && done && g.ch + 1 > S.chapter){ S.chapter = Math.min(7, g.ch + 1); unlockedNext = true; }
+  const entry = {d:todayStr(), mode:g.mode, score, diff:pace, settle:null};
+  S.hist.push(entry); if (S.hist.length > 120) S.hist.shift(); save();
+  lastRes = {g, score, pace, accL, accR, isBest, best:S.best[bkey], entry, k, extra, ghostScore, coop:g.mode === 'coop', dawns:g.dawnCount};
+  const after = () => showResults();
+  if (g.mode === 'story' && done){ openStory(g.ch, after); } else after();
+}
+function openStory(ch, cb){
+  const fin = ch === 6; storyCb = cb;
+  $('storyNo').textContent = 'Chapter ' + (ch + 1) + ' of 7';
+  $('storyT').textContent = CH[ch].t; $('storyTxt').textContent = CH[ch].story + (fin ? ' ' + FINALE : '');
+  $('storyNext').textContent = 'Continue';
+  show('sStory'); drawStoryArt(ch);
+}
+$('storyNext').onclick = () => { sndSoft(); if (storyCb) storyCb(); };
+function drawStoryArt(ch){ // one static frame for the story card (animated while the panel is open)
+  window.__storyCh = ch;
+}
+function showResults(){
+  const r = lastRes; if (!r) return;
+  show('sRes');
+  $('resBadge').textContent = r.k.icon + ' ' + r.k.id + ' Kul';
+  $('resT').textContent = r.g.mode === 'story' ? CH[r.g.ch].t + ' complete' : r.g.mode === 'daily' ? 'Daily course complete' : r.coop ? 'Team round complete' : 'Round complete';
+  $('resSub').textContent = r.dawns ? 'The two halves met ' + r.dawns + (r.dawns === 1 ? ' time.' : ' times.') : 'Notice, and return. Every round is practice.';
+  $('rScore').textContent = r.score; $('rDawn').textContent = r.dawns; $('rPace').textContent = r.pace;
+  $('rL').textContent = r.accL + '%'; $('rR').textContent = r.accR + '%'; $('rBest').textContent = r.best;
+  $('rLl').textContent = r.coop ? 'P1 Moon' : 'Left half'; $('rRl').textContent = r.coop ? 'P2 Sun' : 'Right half';
+  $('resExtra').textContent = (r.isBest ? 'New personal best. ' : '') + r.extra;
+  $('againBtn').textContent = r.g.mode === 'story' && r.g.ch < 6 ? 'Next chapter' : 'Play again';
+  const sc = $('settleChips'); sc.innerHTML = '';
+  for (let i = 1; i <= 5; i++){ const b = document.createElement('button'); b.className = 'chip' + (r.entry.settle === i ? ' sel' : ''); b.textContent = i;
+    b.onclick = () => { r.entry.settle = i; save(); [...sc.children].forEach((x, j) => x.classList.toggle('sel', j === i - 1)); renderTrend(); drawGraph($('resGraph')); }; sc.appendChild(b); }
+  renderTrend(); requestAnimationFrame(() => drawGraph($('resGraph')));
+}
+function renderTrend(){
+  const v = S.hist.filter(h => h.settle).slice(-12).map(h => h.settle);
+  $('resTrend').textContent = v.length ? 'Settled trend (latest last): ' + v.join(' \u2192 ') : 'Your settled trend will appear here after you answer.';
+}
+$('modesBtn').onclick = openModes;
+$('againBtn').onclick = () => {
+  const r = lastRes, g = r.g;
+  if (g.mode === 'story'){ selCh = Math.min(g.ch + 1, 6); setupAndStart({mode:'story', ch:selCh, mood:CH[selCh].mood, segs:CH[selCh].segs, d:S.skill}); }
+  else if (g.mode === 'daily') $('mDaily').onclick();
+  else if (g.mode === 'coop') $('mCoop').onclick();
+  else $('freeGo').onclick();
+};
+$('shareBtn').onclick = () => {
+  const r = lastRes; if (!r) return;
+  const sq = (pct, e) => e.repeat(Math.round(pct / 20)) + '\u2B1C'.repeat(5 - Math.round(pct / 20));
+  const title = r.g.mode === 'daily' ? 'Daily ' + r.g.dateStr : r.g.mode === 'story' ? 'Chapter ' + (r.g.ch + 1) : r.coop ? 'Co-op' : 'Practice';
+  const txt = '\u{1F319}\u2600\uFE0F Two Halves \u00B7 ' + title + '\n\u{1F319} ' + sq(r.accL, '\u{1F7E6}') + '  \u2600\uFE0F ' + sq(r.accR, '\u{1F7E8}') + '\n\u{1F305} x' + r.dawns +
+    ' \u00B7 Harmony ' + r.score + (r.ghostScore != null ? ' (ghost ' + r.ghostScore + ')' : '') + ' \u00B7 ' + r.k.icon + ' ' + r.k.id + ' Kul\nhttps://isha-games.vercel.app/two-halves/';
+  const done = () => toast('Result copied to clipboard');
+  try { navigator.clipboard.writeText(txt).then(done, () => fallbackCopy(txt)); } catch(e){ fallbackCopy(txt); }
+};
+function fallbackCopy(txt){ const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('Result copied to clipboard'); } catch(e){ toast('Copy not available'); } ta.remove(); }
+
+/* ---------- skill graph: pace (gold) and how settled (silver) over time ---------- */
+function drawGraph(canvas){
+  const c = canvas.getContext('2d'), w = canvas.clientWidth || 300, h = canvas.clientHeight || 120, d = Math.min(2, devicePixelRatio || 1);
+  canvas.width = w * d; canvas.height = h * d; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+  const data = S.hist.slice(-24);
+  c.font = '11px system-ui'; c.fillStyle = '#9aa0c4';
+  if (data.length < 2){ c.textAlign = 'center'; c.fillText('Play a few rounds to see your progress here.', w / 2, h / 2); return; }
+  const px = 14, py = 16, n = data.length, X = i => px + (w - px * 2) * i / (n - 1);
+  c.strokeStyle = 'rgba(255,255,255,.1)'; for (let k = 0; k < 4; k++){ const y = py + (h - py * 2) * k / 3; c.beginPath(); c.moveTo(px, y); c.lineTo(w - px, y); c.stroke(); }
+  const line = (get, max, col) => { c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2; c.beginPath(); let st = false;
+    data.forEach((e, i) => { const v = get(e); if (v == null) return; const y = h - py - (h - py * 2) * v / max; st ? c.lineTo(X(i), y) : c.moveTo(X(i), y); st = true; }); c.stroke();
+    data.forEach((e, i) => { const v = get(e); if (v == null) return; const y = h - py - (h - py * 2) * v / max; c.beginPath(); c.arc(X(i), y, 3, 0, TAU); c.fill(); }); };
+  line(e => e.diff, 12, '#ffcf6e'); line(e => e.settle ? e.settle - 1 : null, 4, '#dbe6ff');
+  c.fillStyle = '#9aa0c4'; c.textAlign = 'left'; c.fillText(data[0].d, px, h - 3); c.textAlign = 'right'; c.fillText(data[n - 1].d, w - px, h - 3);
+}
+function openProgress(){
+  $('pSess').textContent = S.hist.length; $('pStreak').textContent = S.streak; $('pCh').textContent = Math.min(7, S.chapter) + '/7';
+  const days = new Set(S.hist.map(h => h.d)).size;
+  $('progTxt').textContent = S.hist.length ? 'You have practised on ' + days + ' day' + (days === 1 ? '' : 's') + '. Pace rises when things go well and eases when they do not, so you always play in a comfortable zone.' : 'No rounds yet.';
+  show('sProg'); requestAnimationFrame(() => drawGraph($('progGraph')));
+}
+
+/* ==========================================================================
+   MAIN LOOP
+   ========================================================================== */
+function drawSettle(){
+  const cyc = 6, tt = settleT % cyc, n = Math.floor(settleT / cyc), inh = tt < 3, e = inh ? ease(tt / 3) : 1 - ease((tt - 3) / 3);
+  drawScene(cx, W, H, T, {noBodies:true, merge:.35 * e});
+  const r = (50 + 90 * e) * U; glow(cx, W / 2, H * .42, r * 2, 'rgba(255,230,190,.7)', .8);
+  cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.beginPath(); cx.arc(W / 2, H * .42, r, 0, TAU); cx.stroke();
+  $('settleBig').textContent = inh ? 'Breathe in' : 'Breathe out'; $('settleSm').textContent = 'Breath ' + Math.min(3, n + 1) + ' of 3';
+  if (n >= 3){ $('settle').classList.remove('on'); startGame(pending); }
+}
+function drawMenu(){
+  const t = T, k = menuSky || SKY[0];
+  drawScene(cx, W, H, t, Object.assign({}, k, {sunY:(k.sunY || .3) + (S.rm ? 0 : Math.sin(t * .4) * .01), moonY:(k.moonY || .3) + (S.rm ? 0 : Math.cos(t * .4) * .01)}));
+}
+function frame(ts){
+  const dt = Math.min(.05, Math.max(0, (ts - last) / 1000)); last = ts; T += dt;
+  if (scene === 'game' && G && G.running && !document.hidden){ update(dt); }
+  if (scene === 'game' && G) drawGame();
+  else if (scene === 'settle'){ settleT += dt; drawSettle(); }
+  else drawMenu();
+  // animated story / intro canvases
+  if ($('sStory').classList.contains('on')){ const c = $('storyCv').getContext('2d'); drawScene(c, 640, 360, T, SKY[window.__storyCh || 0]); }
+  if ($('sIntro').classList.contains('on')){ const c = $('introCv').getContext('2d'); drawScene(c, 640, 360, T, INTRO[introI].sky); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(ts => { last = ts; frame(ts); });
+</script>
+</body>
+</html>

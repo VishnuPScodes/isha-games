@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#060b12">
+<title>Antar · Listen Inward</title>
+<style>
+  :root{--ink:#e4eee9;--soft:#a9c2ba;--jade:#8fd1c0;--amber:#e8c27a;--blue:#6fa8e8;--orange:#f0a84a;--panel:rgba(8,18,24,.82);--line:rgba(143,209,192,.25)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#060b12;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+  canvas#bg{position:fixed;inset:0;width:100%;height:100%;display:block}
+  h1,h2,h3,.serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:500;letter-spacing:.02em}
+  .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:18px;z-index:5;pointer-events:none}
+  .screen.on{display:flex}
+  .panel{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px 26px 22px;max-width:480px;width:100%;text-align:center;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 20px 60px rgba(0,0,0,.5);animation:rise .8s cubic-bezier(.2,.8,.2,1);max-height:calc(100vh - 36px);overflow:auto}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  body.rm .panel{animation:none}
+  h1{font-size:52px;margin:4px 0 2px;color:var(--jade);text-shadow:0 0 26px rgba(143,209,192,.35)}
+  h2{font-size:26px;margin:2px 0 10px;color:var(--jade)}
+  p{line-height:1.55;color:var(--soft);margin:8px 0;font-size:17px}
+  p.rule{color:var(--amber);font-style:italic;font-size:16px}
+  .tiny{font-size:13px;color:#7e978f}
+  button{font:inherit;cursor:pointer;border:none;color:inherit}
+  .btn{display:inline-block;background:linear-gradient(180deg,#9adbc9,#5fae9a);color:#06201a;font-weight:600;padding:13px 28px;border-radius:999px;font-size:17px;margin:6px 4px;box-shadow:0 6px 18px rgba(95,174,154,.3);transition:transform .15s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+  .kgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+  .kul{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:14px 8px;color:var(--ink)}
+  .kul:hover,.kul.sel{background:rgba(143,209,192,.14);border-color:var(--jade)}
+  .kul b{display:block;font-size:30px;margin-bottom:4px}.kul span{font-size:13px;color:var(--soft)}
+  .mode{display:block;width:100%;text-align:left;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:13px 16px;margin:8px 0;color:var(--ink)}
+  .mode:hover{background:rgba(143,209,192,.12);border-color:var(--jade)}
+  .mode b{font-family:Georgia,serif;font-weight:500;font-size:19px;color:var(--jade)}
+  .mode small{display:block;color:var(--soft);font-size:14px;margin-top:3px}
+  .chips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+  .chip{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:14px}
+  .chip.sel{background:rgba(143,209,192,.24);border-color:var(--jade)}.chip.lock{opacity:.4;cursor:default}
+  #toggles{position:fixed;top:12px;right:12px;z-index:9;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  #toggles button,#endBtn{background:rgba(8,18,24,.6);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:7px 12px;font-size:13px}
+  #toggles button.off{opacity:.5;text-decoration:line-through}
+  #endBtn{position:fixed;top:12px;left:12px;z-index:9;display:none;opacity:.5}
+  #zones{position:fixed;inset:0;z-index:3;display:none}#zones.on{display:block}
+  .z{position:absolute}
+  #zL{left:0;top:0;bottom:0;width:33.3%}#zR{right:0;top:0;bottom:0;width:33.3%}
+  #zC{left:33.3%;width:33.4%;top:0;bottom:0}#zB{display:none;left:33.3%;width:33.4%;top:0;height:45%}
+  #zones.fb #zC{top:45%}#zones.fb #zB{display:block}
+  #playHint{position:fixed;left:0;right:0;bottom:7vh;text-align:center;z-index:4;color:rgba(169,194,186,.35);font-family:Georgia,serif;font-size:18px;pointer-events:none;display:none}
+  #prog{position:fixed;left:30%;right:30%;bottom:4vh;height:2px;background:rgba(255,255,255,.06);z-index:4;display:none}
+  #progFill{height:100%;width:0;background:rgba(143,209,192,.35);transition:width 1s}
+  body.playing #playHint,body.playing #prog{display:block}
+  #pad{display:none;justify-content:center;gap:10px;margin:12px 0}#pad.on{display:flex}
+  #pad button{width:70px;height:70px;border-radius:50%;background:rgba(143,209,192,.14);border:1px solid var(--jade);font-size:26px}
+  #pad #pB{display:none}#pad.fb #pB{display:block}
+  canvas.gfx{max-width:100%;height:auto;display:block;margin:6px auto}
+  #mapBox{opacity:0;transition:opacity 3s ease}#mapBox.on{opacity:1}
+  .settle button{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:17px;margin:3px}
+  .settle button.sel{background:rgba(143,209,192,.3);border-color:var(--jade)}
+  table{width:100%;border-collapse:collapse;margin:8px 0;font-size:16px}td,th{padding:6px;border-bottom:1px solid var(--line);color:var(--soft)}th{color:var(--jade);font-weight:500}
+  #sayText{white-space:pre-line}
+  .sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="zones"><div class="z" id="zL" data-d="L"></div><div class="z" id="zR" data-d="R"></div><div class="z" id="zC" data-d="C"></div><div class="z" id="zB" data-d="B"></div></div>
+<div id="toggles"><button id="tSound">Sound</button><button id="tVoice">Voice</button><button id="tRm">Calm motion</button><button id="tBreath">Breaths</button></div>
+<button id="endBtn">Rest (Esc)</button>
+<div id="playHint">listen</div><div id="prog"><div id="progFill"></div></div>
+
+<section class="screen on" id="sTitle"><div class="panel">
+  <h1>Antar</h1>
+  <p class="serif" style="font-size:20px;color:var(--ink)">Listen inward.</p>
+  <p>An audio-first attention game for closed eyes and headphones. Sounds come from the left, right and centre. Notice them. Leave the rest.</p>
+  <button class="btn" id="beginBtn">Begin</button>
+  <p class="tiny">Exercises auditory attention and working memory. A calm pastime, not a medical tool.</p>
+</div></section>
+
+<section class="screen" id="sKul"><div class="panel">
+  <h2>Choose your Kul</h2><p>Your Kul is the badge you carry through the walk.</p>
+  <div class="kgrid" id="kulGrid"></div>
+</div></section>
+
+<section class="screen" id="sSay"><div class="panel">
+  <h2 id="sayTitle"></h2>
+  <p id="sayText" style="font-size:19px;color:var(--ink)"></p>
+  <p id="sayRule" class="rule"></p>
+  <div id="pad"><button id="pL">&#9664;</button><button id="pB">&#9650;</button><button id="pC">&#9660;</button><button id="pR">&#9654;</button></div>
+  <div id="sayBtns"></div>
+</div></section>
+
+<section class="screen" id="sModes"><div class="panel">
+  <h2>Walk, listen, return</h2>
+  <p class="tiny" id="modeInfo"></p>
+  <button class="mode" id="mStory"><b>1 · Story</b><small id="mStoryS"></small></button>
+  <div class="chips" id="chChips"></div>
+  <button class="mode" id="mDaily"><b>2 · Daily Soundscape</b><small id="mDailyS"></small></button>
+  <button class="mode" id="mDuel"><b>3 · Hot-seat Duel</b><small>Optional. Two people, same seed, one pair of headphones passed between you.</small></button>
+  <button class="mode" id="mPractice"><b>4 · Free practice</b><small>Adaptive, as long as you like. Choose a focus:</small></button>
+  <div class="chips" id="focusChips"></div>
+  <canvas class="gfx" id="skillG" width="320" height="120"></canvas>
+  <p class="tiny" id="skillTxt"></p>
+  <div class="chips"><button class="chip" id="tutAgain">Replay tutorial</button><button class="chip" id="hpAgain">Headphone check</button><button class="chip" id="kulAgain">Change Kul</button></div>
+</div></section>
+
+<section class="screen" id="sPlay"></section>
+
+<section class="screen" id="sRes"><div class="panel">
+  <h2 id="resTitle"></h2><p class="tiny" id="resBadge"></p>
+  <div id="mapBox"><canvas class="gfx" id="mapC" width="300" height="300"></canvas></div>
+  <p id="resTxt"></p>
+  <canvas class="gfx" id="ghostC" width="300" height="90"></canvas>
+  <p class="tiny" id="ghostTxt"></p>
+  <p style="margin-bottom:2px">How settled do you feel? (1-5)</p>
+  <div class="settle" id="settle"></div><p class="tiny" id="trendTxt"></p>
+  <div id="resBtns"></div>
+</div></section>
+
+<script>
+'use strict';
+/* ============ Antar: an audio-first attention game. All sound is synthesized with Web Audio. ============ */
+const $ = id => document.getElementById(id);
+const KULS = [{id:'Nandi',icon:'🐂',note:'Patient devotion'},{id:'Garuda',icon:'🦅',note:'Clear far sight'},{id:'Naga',icon:'🐍',note:'Quiet awareness'},{id:'Gaja',icon:'🐘',note:'Steady strength'}];
+const LINK = 'https://isha-games.vercel.app/antar/';
+const DIRN = {L:'left',R:'right',C:'centre',B:'behind'};
+
+/* ---------- persistence ---------- */
+const KEY = 'antar_v1';
+const DEF = {kul:null,tut:false,intro:false,chapter:1,sel:1,skill:.15,sound:true,voice:true,rm:false,breaths:true,hist:[],ghost:{},streak:0,lastDaily:null,dailyDone:{},sess:0,focus:'all'};
+let S = Object.assign({}, DEF);
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+if (!('rmSet' in S) && window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) S.rm = true;
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+const dayStr = off => new Date(Date.now() - (off||0)*864e5).toISOString().slice(0,10);
+function rngFrom(str){ let h = 1779033703 ^ str.length; for (let i=0;i<str.length;i++){ h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  let a = h >>> 0; return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- story ---------- */
+const CH = [null,
+ {t:'The Quiet House',amb:'house',n:12,scene:'house',
+  text:'Lakshmi had played the veena since she was seven. When her sight faded, the house did not fall quiet at once; it fell quiet inside her. The veena rested in its cloth, and the world felt like a room with the furniture taken out. Then her old teacher, Ananthan, knocked and said, "Bring your shawl. We are going for a walk."',
+  rule:'Sounds will come from the left, the right, or the centre. Press the left arrow, right arrow, or down arrow toward each one.'},
+ {t:'The River',amb:'river',n:12,scene:'river',
+  text:'At the river Ananthan walked on her left, so she could follow his sandals. She learned that water has a side: it ran on her right, while a boatman\'s bell answered from the left. Far across, a horn sounded. "Not every sound is meant for you," he said. "Choose the ones that are."',
+  rule:'Bells, birds and conches are for you. A dog\'s bark or a horn is not: leave those alone.'},
+ {t:'The Market',amb:'market',n:12,scene:'market',
+  text:'The market came at her from every side at once. She did not retreat. She stood still, the way she stood before a first note, and let it sort itself. A cart rolled past behind her, rounder and softer than the voices ahead. "Now you hear in front and behind," Ananthan said. "Most people never notice the difference."',
+  rule:'Some sounds will come from behind you, muffled and soft. Press the up arrow for those. Bright sounds from the centre are still the down arrow.'},
+ {t:'The Temple',amb:'temple',n:12,scene:'temple',
+  text:'In the temple, sound had architecture. Pillars shaped it, and stone held it. A bell rang while a conch answered from across the hall, and she followed the bell the way you follow one string inside a chord. "You are not hearing less," said Ananthan. "You are hearing more exactly."',
+  rule:'When two sounds come together, answer only the bell. Press the direction of the bell.'},
+ {t:'The Forest at Dawn',amb:'forest',n:12,scene:'forest',
+  text:'They reached the forest before the sun. Birds called in turn, and she began to hear their calls as phrases, each note in its own place in the dark. She held three places, then four. She hummed one phrase back, and the forest seemed glad of it.',
+  rule:'A short melody will play, note by note, from different places. After a soft tick, press the places in the same order.'},
+ {t:'The Veena Returns',amb:'hall',n:12,scene:'veena',
+  text:'That evening she uncovered the veena. Her fingers knew every fret; it was her ears that had learned to see the room around the sound. She played to the courtyard, to the neighbours\' windows, and to the dog next door, who, as always, had opinions.',
+  rule:'Everything you have learned now arrives together. Answer the sounds meant for you. Follow the bell. Hold the melodies.'},
+ {t:'The Concert',amb:'hall',n:16,scene:'hall',
+  text:'The hall was full. When Lakshmi sat, the audience settled. She began with a single note on the left of the stage, and without being asked, many of them closed their eyes to listen the way she did. The whole room followed the sound home.',
+  rule:'Listen well, and without hurry. This is the last walk, and it is a long one.'}];
+const FINALE = 'Lakshmi played until the last note had finished travelling. Nobody moved. Then, together, the room opened its eyes. She had not lost a world. She had learned another way of standing inside it.';
+const MIX = [null,{dir:1},{dir:.65,dist:.35},{dir:.35,dist:.2,fb:.45},{dir:.2,dist:.15,fb:.1,ovl:.55},{dir:.15,dist:.1,ovl:.1,mel:.65},
+  {dir:.2,dist:.15,fb:.2,ovl:.25,mel:.2},{dir:.15,dist:.15,fb:.2,ovl:.25,mel:.25}];
+const FOCUS = {all:null,dir:{dir:1},dist:{dir:.5,dist:.5},fb:{dir:.3,fb:.7},ovl:{ovl:1},mel:{mel:1}};
+const FOCUSN = {all:'All together',dir:'Direction',dist:'Distractors',fb:'Front / back',ovl:'Follow the bell',mel:'Melodies'};
+const INTRO = [
+ {scene:'veena',text:'Lakshmi is a veena player. Her music fills a room before it reaches the ears.'},
+ {scene:'house',text:'When her sight fades, the world seems to empty. But silence is not nothing. It is a room not yet furnished.'},
+ {scene:'river',text:'Her old teacher takes her walking. Each place teaches her ears something new. You will walk beside her, with your eyes closed.'}];
+
+/* ---------- audio engine ---------- */
+let AC, master, bgBus, sfx, verb, noiseW, noiseB, amb = null;
+function audioInit(){
+  if (AC){ if (AC.state === 'suspended') AC.resume(); return; }
+  const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
+  AC = new Ctx();
+  master = AC.createGain(); master.gain.value = S.sound ? 1 : 0;
+  const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+  bgBus = AC.createGain(); bgBus.gain.value = .4; bgBus.connect(master);
+  sfx = AC.createGain(); sfx.gain.value = 1; sfx.connect(master);
+  // generated reverb impulse for a sense of space
+  const len = AC.sampleRate * 1.8, imp = AC.createBuffer(2, len, AC.sampleRate);
+  for (let c=0;c<2;c++){ const d = imp.getChannelData(c); for (let i=0;i<len;i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 2.6); }
+  verb = AC.createConvolver(); verb.buffer = imp; const vg = AC.createGain(); vg.gain.value = .8; verb.connect(vg); vg.connect(master);
+  noiseW = AC.createBuffer(1, AC.sampleRate*3, AC.sampleRate); let d = noiseW.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+  noiseB = AC.createBuffer(1, AC.sampleRate*3, AC.sampleRate); d = noiseB.getChannelData(0); let last = 0;
+  for (let i=0;i<d.length;i++){ last = (last + .02*(Math.random()*2-1)) / 1.02; d[i] = last * 3.5; }
+}
+function setSound(){ if (master) master.gain.setTargetAtTime(S.sound ? 1 : 0, AC.currentTime, .05); }
+
+const AMB = {house:{drone:.7,wind:.4},river:{drone:.8,water:1,wind:.3},market:{drone:.5,murmur:1,wind:.2},temple:{drone:1.3,wind:.5,hum:1},
+  forest:{wind:.8,crickets:1,drone:.5},hall:{drone:1,murmur:.35,wind:.2}};
+const AMBN = {river:'River Dusk',market:'Evening Market',temple:'Temple Courtyard',forest:'Dawn Forest'};
+function lfo(rate, depth, param, nodes){ const o = AC.createOscillator(); o.frequency.value = rate; const g = AC.createGain(); g.gain.value = depth; o.connect(g); g.connect(param); o.start(); nodes.push(o); }
+function startAmbient(name){
+  if (!AC) return; stopAmbient();
+  const p = AMB[name] || AMB.forest, t = AC.currentTime, nodes = [];
+  const bus = AC.createGain(); bus.gain.setValueAtTime(0, t); bus.gain.linearRampToValueAtTime(1, t+3); bus.connect(bgBus);
+  const tone = (type,f,a) => { const o = AC.createOscillator(); o.type = type; o.frequency.value = f; const g = AC.createGain(); g.gain.value = a; o.connect(g); g.connect(bus); o.start(); nodes.push(o); return g; };
+  const noise = buf => { const s = AC.createBufferSource(); s.buffer = buf; s.loop = true; s.start(0, Math.random()*2); nodes.push(s); return s; };
+  const band = (buf, type, f, q, gain) => { const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = AC.createGain(); g.gain.value = gain; noise(buf).connect(fl); fl.connect(g); g.connect(bus); return {fl, g}; };
+  if (p.drone) [[98,.05],[147,.032],[196.5,.02],[49,.04]].forEach(([f,a],i) => { const g = tone('sine', f, a*p.drone); lfo(.07+i*.03, a*p.drone*.4, g.gain, nodes); });
+  if (p.hum) tone('sine', 73.4, .05);
+  if (p.wind){ const w = band(noiseB, 'lowpass', 380, .7, .5*p.wind); lfo(.08, 160, w.fl.frequency, nodes); lfo(.13, .15*p.wind, w.g.gain, nodes); }
+  if (p.water){ const w = band(noiseW, 'bandpass', 1200, .5, .07); lfo(.7, .02, w.g.gain, nodes); lfo(1.9, .015, w.g.gain, nodes);
+    const w2 = band(noiseW, 'bandpass', 2600, .8, .025); lfo(3.3, .012, w2.g.gain, nodes); }
+  if (p.murmur){ const m = band(noiseB, 'bandpass', 420, 1.1, .5*p.murmur); lfo(.35, .2*p.murmur, m.g.gain, nodes);
+    const m2 = band(noiseB, 'bandpass', 720, 1.4, .35*p.murmur); lfo(.23, .15*p.murmur, m2.g.gain, nodes); }
+  if (p.crickets){ const g = tone('sine', 4300, .006); lfo(11, .005, g.gain, nodes); lfo(.17, .003, g.gain, nodes); }
+  amb = {bus, nodes};
+}
+function stopAmbient(){ if (!amb) return; const a = amb; amb = null; const t = AC.currentTime; a.bus.gain.cancelScheduledValues(t); a.bus.gain.setTargetAtTime(0, t, .5);
+  setTimeout(() => a.nodes.forEach(n => { try { n.stop(); } catch (e) {} }), 2500); }
+function setBg(d){ if (bgBus) bgBus.gain.setTargetAtTime(.3 + .65*d, AC.currentTime, .4); }
+
+/* output chain for a positioned sound. pos: L, C, R, or B (behind: muffled, softer, more reverberant) */
+function outFor(pos, vol){
+  const g = AC.createGain(); g.gain.value = vol * (pos === 'B' ? .75 : 1);
+  const p = AC.createStereoPanner ? AC.createStereoPanner() : null;
+  if (p) p.pan.value = pos === 'L' ? -.95 : pos === 'R' ? .95 : 0;
+  let tail = g;
+  if (pos === 'B'){ const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 850; g.connect(lp); tail = lp; }
+  if (p){ tail.connect(p); tail = p; }
+  tail.connect(sfx);
+  const s = AC.createGain(); s.gain.value = pos === 'B' ? .55 : .12; tail.connect(s); s.connect(verb);
+  return g;
+}
+function env(g, t, a, hold, rel, peak){ g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t+a); g.gain.setValueAtTime(peak, t+a+hold); g.gain.exponentialRampToValueAtTime(.0001, t+a+hold+rel); }
+const SND = {
+  bell(out, t, f){ f = f || 660; [[1,1],[2.01,.5],[2.76,.45],[4.07,.22],[5.4,.12]].forEach(([r,a],i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f*r;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a*.35, t+.006); g.gain.exponentialRampToValueAtTime(.0001, t + 2.2/(1+i*.55)); o.connect(g); g.connect(out); o.start(t); o.stop(t+2.4); }); },
+  bird(out, t){ const base = 2300 + Math.random()*500; for (let k=0;k<3;k++){ const s = t + k*.14, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(base + k*120, s); o.frequency.exponentialRampToValueAtTime(base*1.5, s+.07); o.frequency.exponentialRampToValueAtTime(base*1.1, s+.11);
+    env(g, s, .01, .05, .06, .28); o.connect(g); g.connect(out); o.start(s); o.stop(s+.2); } },
+  conch(out, t){ const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650; lp.Q.value = 1; lp.connect(out);
+    [196, 197.2].forEach(f => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f*.96, t); o.frequency.linearRampToValueAtTime(f, t+.4); env(g, t, .35, .55, .6, .6); o.connect(g); g.connect(lp); o.start(t); o.stop(t+1.7); });
+    const o2 = AC.createOscillator(), g2 = AC.createGain(); o2.frequency.value = 392; env(g2, t, .4, .4, .5, .1); o2.connect(g2); g2.connect(lp); o2.start(t); o2.stop(t+1.6); },
+  bark(out, t){ [0, .26].forEach(dt => { const s = t + dt, o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(300, s); o.frequency.exponentialRampToValueAtTime(130, s+.16); lp.type = 'lowpass'; lp.frequency.value = 650; lp.Q.value = 3;
+    env(g, s, .015, .04, .12, .7); o.connect(lp); lp.connect(g); g.connect(out); o.start(s); o.stop(s+.25);
+    const n = AC.createBufferSource(); n.buffer = noiseW; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 1.5; const ng = AC.createGain(); env(ng, s, .005, .02, .08, .25);
+    n.connect(bp); bp.connect(ng); ng.connect(out); n.start(s, Math.random()); n.stop(s+.15); }); },
+  horn(out, t){ const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 780; lp.connect(out);
+    [0, .3].forEach(dt => [220, 277].forEach(f => { const s = t + dt, o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; env(g, s, .04, .14, .1, .5); o.connect(g); g.connect(lp); o.start(s); o.stop(s+.4); })); }
+};
+const NORM = {bell:1,bird:1,conch:1,bark:.55,horn:.5};
+function voice(name, pos, t, vol, f){ SND[name](outFor(pos, vol*NORM[name]), t, f); }
+const NOTE = {L:392, C:523.25, R:659.25};
+function chime(){ if (!AC) return; const t = AC.currentTime + .02; [[880,.1],[1320,.06]].forEach(([f,a],i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t+i*.07);
+  g.gain.linearRampToValueAtTime(a, t+i*.07+.01); g.gain.exponentialRampToValueAtTime(.0001, t+i*.07+1); o.connect(g); g.connect(sfx); o.start(t+i*.07); o.stop(t+i*.07+1.1); }); }
+function tick(t){ const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1760; env(g, t, .005, .02, .1, .07); o.connect(g); g.connect(sfx); o.start(t); o.stop(t+.2); }
+function pad(){ if (!AC) return; const t = AC.currentTime; [196, 294].forEach(f => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t+2.2); g.gain.linearRampToValueAtTime(0, t+4.4); o.connect(g); g.connect(sfx); o.start(t); o.stop(t+4.5); }); }
+
+/* ---------- narrator (Web Speech API with on-screen text fallback) ---------- */
+let narrDone = null, narrTimer = null;
+function pickVoice(){ const vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; return vs.find(v => /en[-_](GB|IN)/i.test(v.lang) && /female|samantha|veena|google/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang)) || null; }
+function say(text){
+  cancelSay();
+  return new Promise(res => {
+    let fin = false; const done = () => { if (fin) return; fin = true; clearTimeout(narrTimer); narrDone = null; res(); }; narrDone = done;
+    const ss = window.speechSynthesis;
+    if (!S.voice || !ss || typeof SpeechSynthesisUtterance === 'undefined'){ narrTimer = setTimeout(done, 1200 + text.length*48); return; }
+    try { const u = new SpeechSynthesisUtterance(text); u.rate = .9; u.pitch = .95; u.volume = .9; const v = pickVoice(); if (v) u.voice = v; u.onend = done; u.onerror = done; ss.speak(u);
+      narrTimer = setTimeout(done, text.length*95 + 4000); } catch (e) { narrTimer = setTimeout(done, 1200 + text.length*48); }
+  });
+}
+function cancelSay(){ clearTimeout(narrTimer); try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} if (narrDone) narrDone(); }
+
+/* ---------- flow control ---------- */
+const ABORT = {};
+let RUN = 0, finishRes = null;
+const input = {accept:false, cb:null};
+function newFlow(){ RUN++; cancelSay(); input.accept = false; input.cb = null; if (finishRes){ const f = finishRes; finishRes = null; f(); } $('zones').classList.remove('on'); document.body.classList.remove('playing'); $('endBtn').style.display = 'none'; return RUN; }
+function wait(ms){ const tk = RUN; return new Promise((res, rej) => setTimeout(() => tk === RUN ? res() : rej(ABORT), ms)); }
+async function sayW(text){ const tk = RUN; await say(text); if (tk !== RUN) throw ABORT; }
+function guard(fn){ return async (...a) => { try { await fn(...a); } catch (e) { if (e !== ABORT) throw e; } }; }
+
+/* ---------- screens, scenes, background ---------- */
+let scene = null, sceneA = 0, guide = null;
+function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+const SC = {
+ veena(c,w,h,a){ const cx = w/2, cy = h*.74; c.strokeStyle = `rgba(232,194,122,${a})`; c.lineWidth = 3; c.beginPath(); c.moveTo(cx-w*.26, cy+h*.04); c.quadraticCurveTo(cx, cy-h*.13, cx+w*.26, cy-h*.1); c.stroke();
+   c.beginPath(); c.arc(cx-w*.26, cy+h*.05, 46, 0, 7); c.stroke(); c.beginPath(); c.arc(cx+w*.2, cy-h*.075, 30, 0, 7); c.stroke();
+   for (let i=0;i<4;i++){ c.beginPath(); c.moveTo(cx-w*.2, cy+h*.02+i*4); c.lineTo(cx+w*.24, cy-h*.09+i*4); c.stroke(); } },
+ house(c,w,h,a){ c.strokeStyle = `rgba(143,209,192,${a})`; c.lineWidth = 2; const x = w/2-90, y = h*.62; c.strokeRect(x, y, 180, 110); c.beginPath(); c.moveTo(x-14, y); c.lineTo(x+90, y-60); c.lineTo(x+194, y); c.stroke();
+   c.strokeRect(x+70, y+30, 40, 50); c.beginPath(); c.arc(w*.78, h*.3, 22, 0, 7); c.stroke(); },
+ river(c,w,h,a){ c.strokeStyle = `rgba(111,168,232,${a})`; c.lineWidth = 2; for (let k=0;k<5;k++){ c.beginPath(); for (let x=0;x<=w;x+=16){ const y = h*.7 + k*18 + Math.sin(x/60 + k + performance.now()/2500)*6; x ? c.lineTo(x,y) : c.moveTo(x,y); } c.stroke(); } },
+ market(c,w,h,a){ c.strokeStyle = `rgba(240,168,74,${a})`; c.lineWidth = 2; for (let k=0;k<3;k++){ const x = w*.22 + k*w*.28; c.beginPath(); c.moveTo(x-60, h*.74); c.lineTo(x, h*.6); c.lineTo(x+60, h*.74); c.closePath(); c.stroke(); c.strokeRect(x-50, h*.74, 100, 40); } },
+ temple(c,w,h,a){ c.strokeStyle = `rgba(232,194,122,${a})`; c.lineWidth = 2; const x = w/2; for (let k=0;k<5;k++){ const bw = 150 - k*24, y = h*.78 - k*26; c.strokeRect(x-bw/2, y-26, bw, 26); } c.beginPath(); c.arc(x, h*.78-5*26-8, 8, 0, 7); c.stroke(); },
+ forest(c,w,h,a){ c.strokeStyle = `rgba(143,209,192,${a})`; c.lineWidth = 2; for (let k=0;k<7;k++){ const x = w*(.08+k*.14), s = 40 + (k*37 % 30); c.beginPath(); c.moveTo(x, h*.82); c.lineTo(x, h*.82-s*2); c.moveTo(x-s*.5, h*.82-s*.6); c.lineTo(x, h*.82-s*2.4); c.lineTo(x+s*.5, h*.82-s*.6); c.stroke(); }
+   c.strokeStyle = `rgba(232,194,122,${a})`; c.beginPath(); c.arc(w*.75, h*.8, 50, Math.PI, 0); c.stroke(); },
+ hall(c,w,h,a){ c.strokeStyle = `rgba(232,194,122,${a})`; c.lineWidth = 2; for (let k=0;k<4;k++){ const x = w*(.2+k*.2); c.beginPath(); c.moveTo(x-30, h*.7); c.lineTo(x-30, h*.5); c.arc(x, h*.5, 30, Math.PI, 0); c.lineTo(x+30, h*.7); c.stroke(); }
+   c.fillStyle = `rgba(143,209,192,${a})`; for (let k=0;k<16;k++){ c.beginPath(); c.arc(w*(.1+k*.053), h*.84 + (k%3)*14, 6, 0, 7); c.fill(); } }
+};
+const cv = $('bg'), cx2 = cv.getContext('2d'); let W = 0, H = 0;
+function resize(){ const dpr = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W*dpr; cv.height = H*dpr; cx2.setTransform(dpr,0,0,dpr,0,0); }
+addEventListener('resize', resize); resize();
+function frame(ts){
+  const t = ts/1000, amp = S.rm ? .25 : 1;
+  let b = .5 + .5*Math.sin(t*.55);
+  if (guide){ const e = (performance.now()-guide.t0)/4400; b = .5 - .5*Math.cos(e*Math.PI*2); }
+  const g = cx2.createLinearGradient(0,0,0,H); const s = .5 + .5*Math.sin(t*.12)*amp;
+  g.addColorStop(0, `rgb(${5+s*5|0},${9+s*6|0},${20+s*8|0})`); g.addColorStop(1, `rgb(${6+s*4|0},${24+s*10|0},${28+s*8|0})`);
+  cx2.fillStyle = g; cx2.fillRect(0,0,W,H);
+  const R = Math.min(W,H)*(.16 + .035*b*(guide ? 1.8 : amp)), cx = W/2, cy = H*.42;
+  const rg = cx2.createRadialGradient(cx,cy,R*.3,cx,cy,R*2.4); rg.addColorStop(0, `rgba(143,209,192,${.05+.04*b})`); rg.addColorStop(1, 'rgba(143,209,192,0)'); cx2.fillStyle = rg; cx2.fillRect(0,0,W,H);
+  cx2.strokeStyle = `rgba(160,225,205,${.13+.07*b})`; cx2.lineWidth = 1.5; cx2.beginPath(); cx2.arc(cx,cy,R,0,7); cx2.stroke();
+  sceneA += ((scene ? 1 : 0) - sceneA) * (S.rm ? 1 : .03);
+  if (sceneA > .01 && scene && SC[scene]){ cx2.save(); SC[scene](cx2, W, H, .2*sceneA); cx2.restore(); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function showSay(o){
+  scene = o.scene || null;
+  $('sayTitle').textContent = o.title || ''; $('sayTitle').style.display = o.title ? '' : 'none';
+  $('sayText').textContent = o.text || ''; $('sayRule').textContent = o.rule || ''; $('sayRule').style.display = o.rule ? '' : 'none';
+  const bx = $('sayBtns'); bx.innerHTML = ''; sayPrimary = null;
+  (o.btns || []).forEach((b, i) => { const e = document.createElement('button'); e.className = 'btn' + (b.ghost ? ' ghost' : ''); e.textContent = b.label;
+    e.onclick = () => { audioInit(); b.fn(); }; bx.appendChild(e); if (i === 0) sayPrimary = b.fn; });
+  $('pad').classList.toggle('on', !!o.pad); $('pad').classList.toggle('fb', !!o.padB);
+  show('sSay');
+  if (o.speak !== false) say([o.text, o.rule].filter(Boolean).join(' '));
+}
+let sayPrimary = null;
+
+/* ---------- title / setup flow ---------- */
+function openKul(){
+  const grid = $('kulGrid'); grid.innerHTML = '';
+  KULS.forEach(k => { const b = document.createElement('button'); b.className = 'kul' + (S.kul === k.id ? ' sel' : ''); b.innerHTML = `<b>${k.icon}</b>${k.id}<br><span>${k.note}</span>`;
+    b.onclick = () => { S.kul = k.id; save(); chime(); setupFlow(); }; grid.appendChild(b); });
+  scene = null; show('sKul');
+}
+$('beginBtn').onclick = () => { audioInit(); chime(); startAmbient('forest'); setBg(0); if (!S.kul) openKul(); else setupFlow(); };
+const setupFlow = guard(async function(){
+  const tk = newFlow(); startAmbient('forest');
+  showSay({title:'Before we begin', text:'Put on headphones. Close your eyes. Rest a finger on the arrow keys.', btns:[{label:'Skip',ghost:true,fn:()=>afterHP()}], scene:null, speak:false});
+  await sayW('Put on headphones. Close your eyes. Rest a finger on the arrow keys.');
+  await wait(600); await headphoneCheck(); await afterHP(tk);
+});
+const hpOnly = guard(async function(){ newFlow(); await headphoneCheck(); openModes(); });
+async function headphoneCheck(){
+  showSay({title:'Headphone check', text:'A soft bell will sound in one ear. Press the arrow for that side.', btns:[{label:'Skip',ghost:true,fn:()=>afterHP()}], pad:true, speak:false});
+  await sayW('A quick check. A soft bell will sound in one ear. Press the arrow for that side.');
+  for (let attempt=0; attempt<2; attempt++){
+    let ok = 0; const order = Math.random() < .5 ? ['L','R'] : ['R','L'];
+    for (const pos of order){ await wait(700); const d = await askDir('bell', pos, 7000); if (d === pos){ ok++; chime(); } await wait(500); }
+    if (ok === 2){ await sayW('Good. Your ears are ready.'); return; }
+    if (attempt === 0) await sayW('Those seemed mixed. Check that the headphones are the right way round, then we will try again.');
+  }
+  await sayW('That is alright. We will carry on.');
+}
+const afterHP = guard(async function(){
+  const tk = newFlow();
+  if (!S.intro) await storyIntro();
+  if (!S.tut) await tutorial();
+  openModes();
+});
+async function storyIntro(){
+  for (let i=0;i<INTRO.length;i++){
+    await new Promise(res => { showSay({title:'Lakshmi', text:INTRO[i].text, scene:INTRO[i].scene, btns:[{label:i < INTRO.length-1 ? 'Continue' : 'Learn to listen', fn:res}]}); });
+    if (!AC) audioInit();
+  }
+  S.intro = true; save();
+}
+/* ask for one direction: plays a single sound and resolves with the pressed direction, or null */
+function askDir(snd, pos, ms){
+  return new Promise(res => {
+    const tk = RUN; let done = false; const fin = v => { if (done) return; done = true; input.cb = null; input.accept = false; finishRes = null; res(tk === RUN ? v : null); };
+    input.cb = fin; finishRes = () => fin(null); input.accept = true; setTimeout(() => fin(null), ms);
+    if (AC) voice(snd, pos, AC.currentTime + .05, .85);
+  });
+}
+async function tutorial(){
+  const tk = RUN;
+  showSay({title:'Learn by listening', text:'About twenty seconds. Listen, and answer with an arrow.', btns:[{label:'Skip tutorial',ghost:true,fn:()=>{ S.tut = true; save(); newFlow(); openModes(); }}], pad:true, speak:false});
+  await sayW('A sound will come from one side. Press the arrow toward it.');
+  const steps = [['bell','L','Left. Press the left arrow.'],['bird','R','Right. Press the right arrow.'],['conch','C','The centre, straight ahead. Press the down arrow.']];
+  for (const [snd,pos,hint] of steps){
+    for (let k=0;k<3;k++){ await wait(900); const d = await askDir(snd, pos, 6000); if (tk !== RUN) throw ABORT; if (d === pos){ chime(); await wait(500); break; } await sayW(hint); }
+  }
+  $('sayText').textContent = 'Now a dog barks in the distance. It is not for you. Do nothing.'; await sayW('Now a dog barks in the distance. It is not for you. Do nothing.');
+  await wait(600); const d = await askDir('bark', 'C', 3800);
+  if (d) await sayW('Gently. Distractors are best left alone. Notice, and return.'); else { chime(); await sayW('Well done. Leaving a sound alone is a skill too.'); }
+  S.tut = true; save(); await sayW('Well heard. Your walk begins.');
+}
+
+/* ---------- modes screen ---------- */
+function updateStreakDisplay(){ return S.streak ? ` · ${S.streak}-day streak` : ''; }
+function openModes(){
+  newFlow(); scene = null; startAmbient('forest'); setBg(0);
+  const k = KULS.find(x => x.id === S.kul) || KULS[0];
+  $('modeInfo').textContent = `${k.icon} ${k.id} Kul${updateStreakDisplay()} · keys 1-4 to choose`;
+  S.sel = Math.min(S.sel || 1, S.chapter);
+  $('mStoryS').textContent = `Chapter ${S.sel}: ${CH[S.sel].t}`;
+  const cc = $('chChips'); cc.innerHTML = '';
+  for (let i=1;i<=7;i++){ const c = document.createElement('button'); c.className = 'chip' + (i === S.sel ? ' sel' : '') + (i > S.chapter ? ' lock' : ''); c.textContent = i > S.chapter ? '·' : i;
+    if (i <= S.chapter) c.onclick = () => { S.sel = i; save(); openModes(); }; cc.appendChild(c); }
+  const dd = S.dailyDone[dayStr()]; $('mDailyS').textContent = dd ? `Done today (score ${dd}). Walk it again to race your ghost.` : `Today's soundscape, the same for everyone: ${AMBN[dailyAmb()]}.`;
+  const fc = $('focusChips'); fc.innerHTML = '';
+  Object.keys(FOCUSN).forEach(f => { const c = document.createElement('button'); c.className = 'chip' + (S.focus === f ? ' sel' : ''); c.textContent = FOCUSN[f]; c.onclick = () => { S.focus = f; save(); openModes(); }; fc.appendChild(c); });
+  drawSkill(); show('sModes');
+}
+function drawSkill(){
+  const c = $('skillG'), g = c.getContext('2d'), w = c.width, h = c.height; g.clearRect(0,0,w,h);
+  const days = {}; S.hist.forEach(e => { (days[e.day] = days[e.day] || []).push(e); });
+  const keys = Object.keys(days).sort().slice(-14);
+  g.strokeStyle = 'rgba(255,255,255,.12)'; g.strokeRect(24,8,w-32,h-28);
+  g.fillStyle = '#7e978f'; g.font = '11px system-ui'; g.fillText('Skill graph by day', 28, h-6);
+  if (!keys.length){ $('skillTxt').textContent = 'Play a round to begin your skill graph. Blue is accuracy; orange is level.'; return; }
+  const avg = (arr, f) => arr.reduce((a,e) => a + e[f], 0) / arr.length;
+  const line = (f, col, dash) => { g.strokeStyle = col; g.lineWidth = 2.5; g.setLineDash(dash); g.beginPath(); keys.forEach((k,i) => { const x = 24 + (keys.length > 1 ? i/(keys.length-1) : .5)*(w-32), y = 8 + (1-avg(days[k], f))*(h-28); i ? g.lineTo(x,y) : g.moveTo(x,y); }); g.stroke();
+    keys.forEach((k,i) => { const x = 24 + (keys.length > 1 ? i/(keys.length-1) : .5)*(w-32), y = 8 + (1-avg(days[k], f))*(h-28); g.fillStyle = col; g.beginPath(); g.arc(x,y,3.2,0,7); g.fill(); }); g.setLineDash([]); };
+  line('acc', '#6fa8e8', []); line('lvl', '#f0a84a', [5,4]);
+  const st = settleStats(); $('skillTxt').textContent = 'Blue: accuracy. Orange (dashed): level. ' + (st || '');
+}
+function settleStats(){ const r = S.hist.filter(e => e.settle); if (!r.length) return ''; const last = r.slice(-5), prev = r.slice(-10, -5), m = a => a.reduce((x,e) => x + e.settle, 0)/a.length;
+  return `Settled: ${m(last).toFixed(1)} of 5 over your last ${last.length}` + (prev.length ? ` (before: ${m(prev).toFixed(1)}).` : '.'); }
+$('mStory').onclick = () => startChapter(S.sel);
+$('mDaily').onclick = () => startDaily(false);
+$('mDuel').onclick = () => startDaily(true);
+$('mPractice').onclick = () => startPractice();
+$('tutAgain').onclick = () => { S.tut = false; afterHP(); };
+$('hpAgain').onclick = () => hpOnly();
+$('kulAgain').onclick = openKul;
+
+/* ---------- trial generation ---------- */
+function pickW(w, r){ const ks = Object.keys(w); let tot = ks.reduce((a,k) => a + w[k], 0), x = r()*tot; for (const k of ks){ x -= w[k]; if (x <= 0) return k; } return ks[0]; }
+function genTrial(type, r, d, ch){
+  const pick = a => a[Math.floor(r()*a.length)], p3 = ['L','C','R'];
+  if (type === 'dir') return {type, pos:pick(p3), snd:pick(['bell','bird','conch'])};
+  if (type === 'dist') return {type, pos:pick(p3), snd:pick(['bark','horn'])};
+  if (type === 'fb') return {type, pos:pick(['L','R','C','B','C','B']), snd:pick(['bell','bird','conch'])};
+  if (type === 'ovl'){ const p = pick(p3); let q; do q = pick(p3); while (q === p); return {type, pos:p, snd:'bell', comp:{snd:pick(['bird','conch','bark','horn']), pos:q}, delay:r()*.12}; }
+  const len = 3 + (ch >= 7 || d > .55 ? 1 : 0) + (d > .85 ? 1 : 0); const seq = []; for (let i=0;i<len;i++) seq.push(pick(p3)); return {type:'mel', seq, pos:seq[0]};
+}
+const P = d => ({tv:.95 - .6*d, bg:.3 + .65*d, gap:2.4 - 1.3*d, win:2.3 - .6*d});
+
+/* ---------- round engine ---------- */
+function playTrialSounds(t, pr){
+  const t0 = AC.currentTime + .06;
+  if (t.type === 'mel'){ t.seq.forEach((p,i) => voice('bell', p, t0 + i*.78, pr.tv, NOTE[p])); const end = t.seq.length*.78 + .3; tick(t0 + end); return {dur:(end + .3)*1000}; }
+  voice(t.snd, t.pos, t0, pr.tv); if (t.type === 'ovl') voice(t.comp.snd, t.comp.pos, t0 + t.delay, pr.tv*.9);
+  return {dur:1200};
+}
+function newStats(){ return {L:{t:0,h:0}, R:{t:0,h:0}, C:{t:0,h:0}, B:{t:0,h:0}, X:{t:0,h:0}}; }
+const EMO = {hit:'🟩', rej:'🟦', wrong:'🟧', fa:'🟧', miss:'⬛'};
+
+/* cfg: {mode, ch, n, adaptive, genFn(i, d) | list, d0, amb, key, label, fbOn} */
+async function runRound(cfg){
+  const tk = newFlow(); const R = {codes:[], rts:[], stats:newStats(), score:0, hits:0, n:cfg.n};
+  let d = cfg.d0; scene = null; show('sPlay'); document.body.classList.add('playing'); $('endBtn').style.display = 'block';
+  $('zones').classList.add('on'); $('zones').classList.toggle('fb', !!cfg.fbOn); $('progFill').style.width = '0%';
+  startAmbient(cfg.amb); setBg(d);
+  await wait(1500);
+  if (S.breaths){ $('playHint').textContent = 'breathe'; await sayW('Three slow breaths.'); guide = {t0:performance.now()}; skipFlag = false;
+    for (let b=0;b<3 && !skipFlag;b++){ pad(); for (let k=0;k<44 && !skipFlag;k++) await wait(100); }
+    guide = null; await wait(900); }
+  $('playHint').textContent = 'listen';
+  await wait(1200);
+  for (let i=0;i<cfg.n;i++){
+    const t = cfg.list ? cfg.list[i] : cfg.genFn(d); const dd = t.d != null ? t.d : d, pr = P(dd), gapMs = (t.gap != null ? t.gap : pr.gap + Math.random()*.8) * 1000;
+    setBg(dd); await wait(gapMs);
+    const info = playTrialSounds(t, pr), t0 = performance.now() + 60; let resp = [];
+    const need = t.type === 'mel' ? t.seq.length : 1, winMs = t.type === 'mel' ? info.dur + 2200 + need*1300 : pr.win*1000;
+    await new Promise(res => { finishRes = res; const to = setTimeout(res, winMs); input.accept = true;
+      input.cb = dir => { const now = performance.now(); if (t.type === 'mel' && now < t0 + info.dur) return; resp.push({dir, rt:now - t0 - (t.type === 'mel' ? info.dur : 0)}); if (t.type === 'mel' ? resp.length >= need : true){ clearTimeout(to); res(); } }; });
+    input.accept = false; input.cb = null; finishRes = null; if (tk !== RUN) throw ABORT;
+    let code, ok = false;
+    if (t.type === 'dist'){ ok = !resp.length; code = ok ? 'rej' : 'fa'; R.stats.X.t++; if (ok) R.stats.X.h++; }
+    else if (t.type === 'mel'){ t.seq.forEach((p,k) => { R.stats[p].t++; if (resp[k] && resp[k].dir === p) R.stats[p].h++; });
+      ok = resp.length === need && resp.every((r,k) => r.dir === t.seq[k]); code = ok ? 'hit' : resp.length ? 'wrong' : 'miss'; if (resp[0]) R.rts.push(Math.max(0, resp[0].rt)); }
+    else { R.stats[t.pos].t++; if (!resp.length) code = 'miss'; else if (resp[0].dir === t.pos){ ok = true; code = 'hit'; R.stats[t.pos].h++; } else code = 'wrong'; if (ok) R.rts.push(resp[0].rt); }
+    R.codes.push(code);
+    if (code === 'hit'){ R.hits++; const win = (t.type === 'mel' ? 3000 : pr.win*1000), rt = R.rts[R.rts.length-1] || 0; R.score += 100 + Math.max(0, Math.round((win - rt)/win*50)); }
+    if (ok && t.type !== 'dist') setTimeout(() => { if (tk === RUN) chime(); }, 150);   // feedback is sound only: a soft chime; silence otherwise
+    if (t.type === 'dist' && ok) R.score += 60;
+    if (cfg.adaptive) d = Math.max(0, Math.min(1, d + (ok ? .05 : -.09)));
+    $('progFill').style.width = ((i+1)/cfg.n*100) + '%';
+    await wait(ok ? 900 : 300);
+  }
+  R.d = d; R.good = R.codes.filter(c => c === 'hit' || c === 'rej').length; R.acc = R.good / cfg.n;
+  R.rt = R.rts.length ? R.rts.reduce((a,b) => a+b, 0)/R.rts.length : 0;
+  stopAmbient(); await wait(800); return R;
+}
+let skipFlag = false;
+
+/* ---------- mode starters ---------- */
+const startChapter = guard(async function(n){
+  newFlow(); const c = CH[n]; startAmbient(c.amb); setBg(0);
+  await new Promise(res => { showSay({title:`Chapter ${n} · ${c.t}`, text:c.text, rule:c.rule, scene:c.scene, btns:[{label:'Close your eyes and begin', fn:res},{label:'Back',ghost:true,fn:openModes}]}); });
+  cancelSay();
+  const R = await runRound({mode:'story', ch:n, n:c.n, adaptive:true, d0:Math.min(1, S.skill + (n-1)*.02), amb:c.amb, fbOn:n >= 3, genFn:d => genTrial(pickW(MIX[n], Math.random), Math.random, d, n)});
+  S.skill = Math.max(.05, Math.min(.95, R.d));
+  await finishRound(R, {mode:'story', ch:n, key:'story' + n, title:`Chapter ${n} · ${c.t}`, pass:.6});
+});
+const startPractice = guard(async function(){
+  newFlow(); const f = S.focus, wts = FOCUS[f] || MIX[7]; startAmbient('forest');
+  const R = await runRound({mode:'practice', n:14, adaptive:true, d0:S.skill, amb:['forest','temple','river','market'][S.sess % 4], fbOn:!FOCUS[f] || f === 'fb', genFn:d => genTrial(pickW(wts, Math.random), Math.random, d, 7)});
+  S.skill = Math.max(.05, Math.min(.95, R.d));
+  await finishRound(R, {mode:'practice', key:'practice-' + f, title:'Free practice · ' + FOCUSN[f]});
+});
+function dailyAmb(){ const r = rngFrom('antar-amb-' + dayStr()); return ['river','market','temple','forest'][Math.floor(r()*4)]; }
+function dailyList(n){ const r = rngFrom('antar-' + dayStr()), list = []; const wts = {dir:.25,dist:.2,fb:.2,ovl:.2,mel:.15};
+  for (let i=0;i<n;i++){ const d = .25 + .5*i/(n-1), t = genTrial(pickW(wts, r), r, d, 6); t.d = d; t.gap = P(d).gap + r()*.8; list.push(t); } return list; }
+const startDaily = guard(async function(duel){
+  newFlow(); const n = duel ? 14 : 20, amb = dailyAmb();
+  const intro = (duel ? 'Hot-seat duel. Two players, the same seed. Player one listens first; player two, please look away. ' : '') + `Today's soundscape is ${AMBN[amb]}. Answer sounds meant for you with an arrow: up for behind. Follow the bell when two sounds overlap, and repeat short melodies.`;
+  await new Promise(res => { showSay({title:duel ? 'Hot-seat Duel' : 'Daily Soundscape', text:intro, scene:null, btns:[{label:'Close your eyes and begin', fn:res},{label:'Back',ghost:true,fn:openModes}]}); });
+  cancelSay();
+  const runOne = () => runRound({mode:'daily', n, list:dailyList(n), adaptive:false, d0:.25, amb, fbOn:true});
+  const R1 = await runOne();
+  if (!duel){ await finishRound(R1, {mode:'daily', key:'daily', title:'Daily Soundscape · ' + dayStr(), daily:true}); return; }
+  await new Promise(res => { showSay({title:'Pass the headphones', text:'Player one is done. Pass the headphones to player two, who will hear the very same soundscape.', btns:[{label:'Player two: begin', fn:res}]}); });
+  cancelSay();
+  const R2 = await runOne(); markDaily(R1.score);
+  recordHist(R1); recordHist(R2);
+  const win = R1.score === R2.score ? 'A draw.' : R1.score > R2.score ? 'Player one wins.' : 'Player two wins.';
+  showSay({title:'Duel result: ' + win, text:`Player one: ${Math.round(R1.acc*100)}% accurate, score ${R1.score}, average reaction ${(R1.rt/1000).toFixed(2)} s.\nPlayer two: ${Math.round(R2.acc*100)}% accurate, score ${R2.score}, average reaction ${(R2.rt/1000).toFixed(2)} s.`,
+    btns:[{label:'Share', fn:()=>shareText(`Antar duel ${dayStr()}\nP1 ${R1.codes.map(c => EMO[c]).join('')} ${R1.score}\nP2 ${R2.codes.map(c => EMO[c]).join('')} ${R2.score}\n${win}\n${LINK}`)},{label:'Menu',ghost:true,fn:openModes}], speak:false});
+  say(`${win} Player one scored ${R1.score}. Player two scored ${R2.score}.`);
+});
+function markDaily(score){ const today = dayStr(); S.dailyDone[today] = Math.max(S.dailyDone[today] || 0, score);
+  if (S.lastDaily !== today){ S.streak = S.lastDaily === dayStr(1) ? S.streak + 1 : 1; S.lastDaily = today; } save(); }
+function recordHist(R, settle){ const e = {day:dayStr(), acc:R.acc, lvl:R.d != null ? R.d : (R.acc), settle:settle || 0}; S.hist.push(e); if (S.hist.length > 200) S.hist.shift(); S.sess++; save(); return e; }
+
+/* ---------- results ---------- */
+let lastEntry = null, lastShare = '';
+async function finishRound(R, o){
+  const tk = RUN, ghost = S.ghost[o.key];
+  if (o.daily) markDaily(R.score);
+  lastEntry = recordHist(R);
+  const passed = o.pass ? R.acc >= o.pass : true;
+  let newCh = false; if (o.mode === 'story' && passed && o.ch === S.chapter && S.chapter < 7){ S.chapter++; S.sel = S.chapter; newCh = true; }
+  if (o.mode === 'story' && passed && o.ch === 7){ await new Promise(res => { showSay({title:'Epilogue', text:FINALE, scene:'hall', btns:[{label:'Continue', fn:res}]}); }); cancelSay(); }
+  const beat = !ghost || R.score > ghost.score;
+  if (beat) S.ghost[o.key] = {score:R.score, acc:R.acc, rt:R.rt, codes:R.codes};
+  save();
+  const k = KULS.find(x => x.id === S.kul) || KULS[0];
+  $('resTitle').textContent = o.title; $('resBadge').textContent = `${k.icon} ${k.id} Kul`;
+  const pct = Math.round(R.acc*100);
+  let txt = `You answered ${R.good} of ${R.n} well. ${pct}% · score ${R.score} · ${R.rts.length ? 'average reaction ' + (R.rt/1000).toFixed(2) + ' s' : 'no reactions timed'}.`;
+  const best = ['L','R','C','B'].filter(p => R.stats[p].t).sort((a,b) => R.stats[b].h/R.stats[b].t - R.stats[a].h/R.stats[a].t)[0];
+  const spoken = `${R.good} of ${R.n}. ` + (best ? `Your ears were sharpest ${best === 'B' ? 'behind you' : 'on the ' + DIRN[best]}. ` : '') +
+    (o.mode === 'story' ? (passed ? (newCh ? 'The next chapter is open.' : 'Well walked.') : 'Not quite yet. The walk will wait for you.') : '');
+  $('resTxt').textContent = txt + (o.mode === 'story' ? (passed ? (newCh ? ' The next chapter is open.' : ' Well walked.') : ' Notice, and return. The walk will wait.') : '');
+  drawMap(R); $('mapBox').classList.remove('on'); setTimeout(() => $('mapBox').classList.add('on'), 1200);
+  drawGhost(R, ghost); $('ghostTxt').textContent = !ghost ? 'This first run becomes your ghost: next time you race it.' :
+    `Ghost (your best): ${Math.round(ghost.acc*100)}% · score ${ghost.score}. ` + (R.score > ghost.score ? 'You passed your ghost.' : R.score === ghost.score ? 'Level with your ghost.' : 'Your ghost stays ahead for now.');
+  const st = $('settle'); st.innerHTML = ''; [1,2,3,4,5].forEach(i => { const b = document.createElement('button'); b.textContent = i; b.onclick = () => { lastEntry.settle = i; save(); chime(); [...st.children].forEach((c,j) => c.classList.toggle('sel', j === i-1)); $('trendTxt').textContent = settleStats(); }; st.appendChild(b); });
+  $('trendTxt').textContent = settleStats();
+  const kk = $('resBtns'); kk.innerHTML = ''; const add = (l, fn, g) => { const b = document.createElement('button'); b.className = 'btn' + (g ? ' ghost' : ''); b.textContent = l; b.onclick = fn; kk.appendChild(b); return fn; };
+  let prim;
+  if (o.mode === 'story'){ prim = add(passed && o.ch < 7 ? 'Next chapter' : 'Walk it again', () => startChapter(passed && o.ch < 7 ? o.ch + 1 : o.ch)); }
+  else if (o.mode === 'practice') prim = add('Again', startPractice); else prim = add('Walk it again', () => startDaily(false));
+  add('Share', () => shareText(lastShare), true); add('Menu', openModes, true);
+  lastShare = `Antar 👂 ${o.title}\n${R.codes.map(c => EMO[c]).join('')}\nAccuracy ${pct}% · Score ${R.score} · ${k.icon} ${k.id} Kul\n${LINK}`;
+  resPrimary = prim; scene = null; stopAmbient(); newFlowKeep(); show('sRes'); say(spoken + ' Press 1 to 5 to say how settled you feel, or Enter to continue.');
+}
+function newFlowKeep(){ input.accept = false; input.cb = null; $('zones').classList.remove('on'); document.body.classList.remove('playing'); $('endBtn').style.display = 'none'; }
+let resPrimary = null;
+function drawMap(R){
+  const c = $('mapC'), g = c.getContext('2d'), cx = 150, cy = 150; g.clearRect(0,0,300,300);
+  g.strokeStyle = 'rgba(255,255,255,.1)'; [40,80,120].forEach(r => { g.beginPath(); g.arc(cx,cy,r,0,7); g.stroke(); });
+  const dirs = {R:0, C:Math.PI/2, L:Math.PI, B:-Math.PI/2}, names = {R:'right', C:'front', L:'left', B:'behind'};
+  g.font = '13px system-ui'; g.textAlign = 'center';
+  Object.keys(dirs).forEach(p => { const s = R.stats[p], a = dirs[p];
+    if (!s.t){ g.strokeStyle = 'rgba(255,255,255,.18)'; g.setLineDash([3,4]); g.beginPath(); g.arc(cx,cy,22,a-.6,a+.6); g.stroke(); g.setLineDash([]); return; }
+    const acc = s.h/s.t, rad = 24 + 96*acc, col = acc > .66 ? '111,168,232' : acc > .33 ? '143,209,192' : '240,168,74';
+    const gr = g.createRadialGradient(cx,cy,5,cx,cy,rad); gr.addColorStop(0, `rgba(${col},.15)`); gr.addColorStop(1, `rgba(${col},.75)`);
+    g.fillStyle = gr; g.beginPath(); g.moveTo(cx,cy); g.arc(cx,cy,rad,a-.68,a+.68); g.closePath(); g.fill();
+    g.fillStyle = '#e4eee9'; const lx = cx + Math.cos(a)*(rad+16), ly = cy + Math.sin(a)*(rad+16) + 4; g.fillText(`${names[p]} ${Math.round(acc*100)}%`, Math.max(40, Math.min(260, lx)), Math.max(14, Math.min(292, ly))); });
+  g.fillStyle = '#e8c27a'; g.beginPath(); g.arc(cx,cy,5,0,7); g.fill();
+}
+function drawGhost(R, ghost){
+  const c = $('ghostC'), g = c.getContext('2d'), w = c.width, h = c.height; g.clearRect(0,0,w,h);
+  const cum = codes => { let k = 0; return codes.map((cd,i) => { if (cd === 'hit' || cd === 'rej') k++; return k/(i+1); }); };
+  const line = (codes, col, dash) => { const a = cum(codes); g.strokeStyle = col; g.lineWidth = 2.5; g.setLineDash(dash); g.beginPath(); a.forEach((v,i) => { const x = 10 + i/(Math.max(1,a.length-1))*(w-20), y = 8 + (1-v)*(h-20); i ? g.lineTo(x,y) : g.moveTo(x,y); }); g.stroke(); g.setLineDash([]); };
+  g.strokeStyle = 'rgba(255,255,255,.12)'; g.strokeRect(10,8,w-20,h-20);
+  if (ghost) line(ghost.codes, '#f0a84a', [5,4]); line(R.codes, '#6fa8e8', []);
+  g.fillStyle = '#7e978f'; g.font = '11px system-ui'; g.textAlign = 'left'; g.fillText('running accuracy: you (solid) vs ghost (dashed)', 12, h-1);
+}
+async function shareText(t){ try { await navigator.clipboard.writeText(t); toast('Copied to clipboard'); } catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('Copied to clipboard'); } catch (e2) { toast('Could not copy'); } ta.remove(); } }
+function toast(m){ const d = document.createElement('div'); d.textContent = m; d.style.cssText = 'position:fixed;left:50%;bottom:12vh;transform:translateX(-50%);background:rgba(8,18,24,.9);border:1px solid var(--line);padding:10px 18px;border-radius:999px;z-index:20;font-size:15px'; document.body.appendChild(d); setTimeout(() => d.remove(), 1800); }
+
+/* ---------- input ---------- */
+const KEYMAP = {ArrowLeft:'L', ArrowRight:'R', ArrowDown:'C', ArrowUp:'B', a:'L', d:'R', s:'C', w:'B'};
+function press(dir){ if (input.accept && input.cb) input.cb(dir); }
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  const dir = KEYMAP[e.key];
+  if (dir && input.accept){ e.preventDefault(); audioInit(); press(dir); return; }
+  if (e.key.startsWith('Arrow')) e.preventDefault();
+  if (e.key === 'Escape' && document.body.classList.contains('playing')){ openModes(); return; }
+  if (e.key === 'Enter' || e.key === ' '){
+    if (document.body.classList.contains('playing')){ skipFlag = true; return; }
+    if (narrDone){ cancelSay(); return; }
+    if ($('sSay').classList.contains('on') && sayPrimary){ e.preventDefault(); const f = sayPrimary; f(); return; }
+    if ($('sRes').classList.contains('on') && resPrimary){ e.preventDefault(); resPrimary(); }
+    return;
+  }
+  if ($('sModes').classList.contains('on')){ if (e.key === '1') $('mStory').click(); if (e.key === '2') $('mDaily').click(); if (e.key === '3') $('mDuel').click(); if (e.key === '4') $('mPractice').click(); }
+  if ($('sRes').classList.contains('on') && /^[1-5]$/.test(e.key)) $('settle').children[+e.key-1].click();
+});
+['L','R','C','B'].forEach(d => { $('z' + d).addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); press(d); }); $('p' + d).addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); press(d); }); });
+$('endBtn').onclick = openModes;
+
+/* ---------- toggles ---------- */
+function applyToggles(){ $('tSound').classList.toggle('off', !S.sound); $('tVoice').classList.toggle('off', !S.voice); $('tRm').classList.toggle('off', !S.rm); $('tBreath').classList.toggle('off', !S.breaths); document.body.classList.toggle('rm', S.rm); setSound(); }
+$('tSound').onclick = () => { S.sound = !S.sound; save(); applyToggles(); };
+$('tVoice').onclick = () => { S.voice = !S.voice; if (!S.voice) cancelSay(); save(); applyToggles(); };
+$('tRm').onclick = () => { S.rm = !S.rm; S.rmSet = 1; save(); applyToggles(); };
+$('tBreath').onclick = () => { S.breaths = !S.breaths; save(); applyToggles(); };
+applyToggles();
+if (window.speechSynthesis) try { speechSynthesis.getVoices(); } catch (e) {}
+</script>
+</body>
+</html>

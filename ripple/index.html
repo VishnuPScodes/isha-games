@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#16232b">
+<title>Ripple · A Pond-Planning Puzzle</title>
+<style>
+  /* Golden-hour pond palette. Bloomed/wilted are told apart by shape + brightness, not hue alone (colour-blind safe). */
+  :root{--ink:#fbefd9;--soft:#d3c3a4;--gold:#f6c26b;--rose:#f08fb0;--teal:#5fb3a8;--panel:rgba(14,26,33,.93);--line:rgba(246,194,107,.3)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#16232b;color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  h1,h2,h3,.serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:500;letter-spacing:.02em}
+  .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;z-index:5;pointer-events:none}
+  .screen.on{display:flex}
+  .panel{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:24px 24px 20px;
+    max-width:480px;width:100%;text-align:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    box-shadow:0 20px 60px rgba(0,0,0,.45);animation:rise .7s cubic-bezier(.2,.8,.2,1);max-height:calc(100vh - 32px);overflow:auto}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  body.rm .panel{animation:none}
+  h1{font-size:54px;margin:2px 0;color:var(--gold);text-shadow:0 0 26px rgba(246,194,107,.4)}
+  h2{font-size:27px;margin:2px 0 8px;color:var(--gold)}
+  p{line-height:1.5;color:var(--soft);margin:8px 0;font-size:16px}
+  .tiny{font-size:13px;color:#a9b3a6}
+  button{font:inherit;cursor:pointer;border:none;color:inherit}
+  button:disabled{opacity:.4;cursor:default}
+  .btn{display:inline-block;background:linear-gradient(180deg,#f8cd82,#e0963f);color:#2b1a0b;font-weight:600;padding:12px 26px;
+    border-radius:999px;font-size:17px;margin:6px 4px;box-shadow:0 6px 18px rgba(224,150,63,.3);transition:transform .15s}
+  .btn:hover:not(:disabled){transform:translateY(-1px)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+  .btn.sm{padding:8px 16px;font-size:14px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+  .kul{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:12px 8px;color:var(--ink)}
+  .kul:hover,.kul.sel{background:rgba(246,194,107,.16);border-color:var(--gold)}
+  .kul b{display:block;font-size:30px;margin-bottom:2px}
+  .kul span{font-size:13px;color:var(--soft)}
+  .mode{display:block;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;
+    padding:13px 16px;margin:8px 0;color:var(--ink)}
+  .mode:hover{background:rgba(246,194,107,.13);border-color:var(--gold)}
+  .mode b{font-family:Georgia,serif;font-weight:500;font-size:19px;color:var(--gold)}
+  .mode small{display:block;color:var(--soft);font-size:14px;margin-top:3px}
+  .chips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+  .chip{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:7px 14px;font-size:14px}
+  .chip.sel{background:rgba(246,194,107,.24);border-color:var(--gold)}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+  .plist{text-align:left;margin:10px 0}
+  .pitem{display:flex;align-items:center;gap:12px;width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:7px 0;color:var(--ink);text-align:left}
+  .pitem:hover:not(:disabled){border-color:var(--gold);background:rgba(246,194,107,.12)}
+  .pitem .no{font-family:Georgia,serif;font-size:22px;color:var(--gold);width:28px}
+  .pitem small{display:block;color:var(--soft);font-size:13px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+  .stat{background:rgba(255,255,255,.05);border-radius:12px;padding:10px 4px}
+  .stat b{display:block;font-family:Georgia,serif;font-size:26px;color:var(--gold);font-weight:500}
+  .stat span{font-size:12px;color:var(--soft);text-transform:uppercase;letter-spacing:.08em}
+  .fact{background:rgba(246,194,107,.09);border-left:3px solid var(--gold);border-radius:8px;padding:10px 12px;text-align:left;font-size:15px;color:var(--ink);margin:10px 0}
+  .badge{display:inline-flex;align-items:center;gap:6px;background:rgba(246,194,107,.14);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
+  canvas.mini{width:100%;display:block;border-radius:14px;background:rgba(0,0,0,.25);margin:8px 0}
+  .scene{width:100%;aspect-ratio:2/1;border-radius:14px}
+  .rate button{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:18px;margin:3px}
+  .rate button.sel{background:var(--gold);color:#2b1a0b}
+  /* in-game HUD */
+  #top{position:fixed;top:0;left:0;right:0;z-index:4;display:none;padding:10px 12px;pointer-events:none}
+  #top.on{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  #top>*{pointer-events:auto}
+  #pondName{font-family:Georgia,serif;font-size:20px;color:var(--gold);line-height:1.1}
+  #pondSub{font-size:13px;color:var(--soft);margin-top:2px}
+  #counter{text-align:center;pointer-events:none}
+  #counter b{font-family:Georgia,serif;font-size:26px;color:var(--ink);font-weight:500}
+  #counter small{display:block;font-size:13px;color:var(--soft)}
+  #bar{position:fixed;left:0;right:0;bottom:0;z-index:4;display:none;justify-content:center;gap:8px;padding:10px 10px 14px;flex-wrap:wrap}
+  #bar.on{display:flex}
+  #bar button,.tg{background:rgba(17,31,38,.75);border:1px solid var(--line);border-radius:999px;padding:11px 16px;font-size:15px;color:var(--ink);backdrop-filter:blur(6px)}
+  #bar button.main{background:linear-gradient(180deg,#f8cd82,#e0963f);color:#2b1a0b;font-weight:600;padding:11px 26px}
+  #bar button.glow{box-shadow:0 0 0 2px var(--gold),0 0 18px rgba(246,194,107,.6)}
+  #toggles{position:fixed;top:10px;right:10px;z-index:9;display:flex;gap:6px}
+  .tg{padding:7px 12px;font-size:13px}
+  .tg.off{opacity:.55;text-decoration:line-through}
+  #hint{position:fixed;left:0;right:0;bottom:80px;text-align:center;z-index:4;pointer-events:none;padding:0 16px;
+    font-family:Georgia,serif;font-size:18px;color:var(--ink);text-shadow:0 2px 12px #000;opacity:0;transition:opacity .5s}
+  #hint.on{opacity:1}
+  #ghostTag{position:fixed;left:12px;top:64px;z-index:4;font-size:13px;color:#cfe3ee;display:none;text-shadow:0 1px 6px #000}
+  #toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:rgba(17,31,38,.94);border:1px solid var(--line);
+    padding:9px 18px;border-radius:999px;z-index:20;font-size:15px;opacity:0;transition:opacity .4s;pointer-events:none;max-width:92vw;text-align:center}
+  #toast.on{opacity:1}
+  #breath{position:fixed;inset:0;z-index:12;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(14,26,33,.88)}
+  #breath.on{display:flex}
+  #bcirc{width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(246,194,107,.5),rgba(95,179,168,.15));border:2px solid var(--gold);transform:scale(.55);transition:transform 1.8s ease-in-out}
+  #btext{margin:26px 0 10px;font-family:Georgia,serif;font-size:24px;color:var(--gold)}
+  @media (max-width:600px){h1{font-size:44px}.btn{padding:11px 20px}#bar button{padding:9px 10px;font-size:13px}
+    #top.on{flex-wrap:wrap}#top .spacer{display:none}#counter{order:3;width:100%;margin-top:-2px}#pondName{font-size:17px}#pondSub{font-size:12px}
+    .tg{padding:6px 9px;font-size:12px}#toggles{top:8px;right:8px;gap:4px}#cntBig{font-size:22px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="toggles">
+  <button class="tg" id="sndBtn" aria-label="Toggle sound">Sound</button>
+  <button class="tg" id="rmBtn" aria-label="Toggle reduced motion">Calm motion</button>
+  <button class="tg" id="menuBtn" style="display:none">Menu</button>
+</div>
+
+<!-- in-game HUD -->
+<div id="top">
+  <div><div id="pondName"></div><div id="pondSub"></div></div>
+  <div id="counter"><b id="cntBig"></b><small id="cntSmall"></small></div>
+  <div style="width:150px" class="spacer"></div>
+</div>
+<div id="ghostTag"></div>
+<div id="hint"></div>
+<div id="bar">
+  <button id="bUndo">Undo (U)</button>
+  <button id="bReset">Reset (R)</button>
+  <button id="bPrev">Preview (P)</button>
+  <button id="bHint">Hint (H)</button>
+  <button id="bGo" class="main">Release (Space)</button>
+</div>
+<div id="toast"></div>
+<div id="breath"><div id="bcirc"></div><div id="btext"></div><button class="btn ghost sm" id="bSkip">Skip</button></div>
+
+<!-- TITLE -->
+<div class="screen on" id="sTitle"><div class="panel">
+  <h1>Ripple</h1>
+  <p class="serif" style="font-size:19px;margin-top:0">A calm pond puzzle. Drop pebbles, let the ripples travel, and wake every wilted flower with as few pebbles as you can.</p>
+  <div id="kulBox"><p style="margin-bottom:0">Choose your Kul</p><div class="grid" id="kulGrid"></div></div>
+  <button class="btn" id="btnBegin" disabled>Begin</button>
+  <p class="tiny">Exercises planning and spatial reasoning. A gentle pastime, not a medical or IQ tool.</p>
+  <p class="tiny" id="kulNow"></p>
+</div></div>
+
+<!-- INTRO -->
+<div class="screen" id="sIntro"><div class="panel">
+  <canvas id="introCv" class="scene" width="520" height="260"></canvas>
+  <h2 id="introTitle"></h2><p id="introText" class="serif" style="font-size:18px"></p>
+  <button class="btn" id="introNext">Next</button><button class="btn ghost sm" id="introSkip">Skip</button>
+</div></div>
+
+<!-- MODE -->
+<div class="screen" id="sMode"><div class="panel">
+  <h2>Choose a pond</h2>
+  <p class="tiny" id="modeLine"></p>
+  <button class="mode" id="mStory"><b>Story</b><small id="mStoryS"></small></button>
+  <button class="mode" id="mDaily"><b>Daily pond</b><small id="mDailyS"></small></button>
+  <button class="mode" id="mFree"><b>Free practice</b><small id="mFreeS"></small></button>
+  <button class="mode" id="mDuel"><b>Duel (optional)</b><small>Take turns dropping one pebble each. Whoever blooms the last flower wins. Play the Heron or a friend.</small></button>
+  <div class="chips">
+    <button class="chip" id="cBreath">3-breath settle: off</button>
+    <button class="chip" id="cProg">My progress</button>
+    <button class="chip" id="cTut">Replay tutorial</button>
+    <button class="chip" id="cIntro">Replay story intro</button>
+  </div>
+</div></div>
+
+<!-- STORY LIST -->
+<div class="screen" id="sStory"><div class="panel">
+  <h2>Nila's village</h2>
+  <p class="tiny">Each pond unlocks the next chapter. Replay any unlocked pond to beat your ghost.</p>
+  <div class="plist" id="storyList"></div>
+  <button class="btn ghost sm" id="storyBack">Back</button>
+</div></div>
+
+<!-- DUEL SETUP -->
+<div class="screen" id="sDuel"><div class="panel">
+  <h2>Duel</h2>
+  <p>One pebble per turn. Flowers stay bloomed. The player whose pebble blooms the last flower wins, so think about what you leave behind.</p>
+  <button class="btn" id="duelAI">Play against the Heron</button>
+  <button class="btn" id="duelTwo">Two players, one screen</button><br>
+  <button class="btn ghost sm" id="duelBack">Back</button>
+</div></div>
+
+<!-- CHAPTER CARD -->
+<div class="screen" id="sChapter"><div class="panel">
+  <canvas id="chCv" class="scene" width="520" height="260"></canvas>
+  <p class="tiny" id="chNo"></p>
+  <h2 id="chTitle"></h2><p id="chText" class="serif" style="font-size:18px"></p>
+  <button class="btn" id="chNext">Continue</button>
+</div></div>
+
+<!-- RESULTS -->
+<div class="screen" id="sResults"><div class="panel">
+  <h2 id="rTitle"></h2>
+  <p id="rSub" class="serif" style="font-size:17px;margin-top:0"></p>
+  <div class="stats">
+    <div class="stat"><b id="rDrops"></b><span>Pebbles</span></div>
+    <div class="stat"><b id="rMin"></b><span>Minimum</span></div>
+    <div class="stat"><b id="rTime"></b><span>Time</span></div>
+  </div>
+  <p id="rGhost" class="tiny"></p>
+  <div id="rKul" class="badge"></div>
+  <p class="serif" style="margin:12px 0 4px">How settled do you feel? (1 to 5)</p>
+  <div class="rate" id="rRate"></div>
+  <canvas id="rGraph" class="mini" width="440" height="90"></canvas>
+  <p class="tiny" id="rGraphCap"></p>
+  <button class="btn" id="rNext">Next pond</button>
+  <button class="btn ghost" id="rRetry">Try again</button><br>
+  <button class="btn ghost sm" id="rShare">Share result</button>
+  <button class="btn ghost sm" id="rMenu">Menu</button>
+</div></div>
+
+<!-- PROGRESS -->
+<div class="screen" id="sProg"><div class="panel">
+  <h2>My progress</h2>
+  <p class="tiny">Pond difficulty adapts: a little harder after a clean solve, a little gentler after a struggle.</p>
+  <canvas id="pgSkill" class="mini" width="440" height="110"></canvas>
+  <p class="tiny" id="pgSkillCap"></p>
+  <canvas id="pgSettle" class="mini" width="440" height="90"></canvas>
+  <p class="tiny" id="pgSettleCap"></p>
+  <p class="tiny" id="pgStats"></p>
+  <button class="btn ghost sm" id="pgBack">Back</button>
+</div></div>
+
+<script>
+'use strict';
+/*ENGINE_START*/
+// ===== ENGINE: deterministic ripple model (no DOM) =====
+// Pond field is FW x FH units. Pebbles land on a coarse GX x GY grid of nodes.
+// A ripple is an expanding circle (speed SPEED units/s) with finite range R measured as
+// total path length. Each pebble also makes ONE mirrored ripple per pond edge (first reflection).
+// Stones/reeds/calm zones are circles that block any straight path through them.
+const FW=120, FH=80, GX=12, GY=8, NN=GX*GY, GS=10, OFF=5;
+const SPEED=13, TOL=0.28;           // front speed; twin-flower meeting tolerance (seconds)
+function nodeX(i){return OFF+(i%GX)*GS}
+function nodeY(i){return OFF+Math.floor(i/GX)*GS}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function segHits(ax,ay,bx,by,c){
+  const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
+  let t=l2?((c.x-ax)*dx+(c.y-ay)*dy)/l2:0; t=t<0?0:t>1?1:t;
+  const px=ax+dx*t-c.x,py=ay+dy*t-c.y; return px*px+py*py<c.r*c.r;
+}
+function anyBlock(pond,ax,ay,bx,by){const o=pond.obs;for(let i=0;i<o.length;i++)if(segHits(ax,ay,bx,by,o[i]))return true;return false}
+function images(sx,sy){return [{x:sx,y:sy,w:-1},{x:-sx,y:sy,w:0},{x:2*FW-sx,y:sy,w:1},{x:sx,y:-sy,w:2},{x:sx,y:2*FH-sy,w:3}]}
+// is the (possibly reflected) path from source (sx,sy) via image im to point p obstructed?
+function pathBlocked(pond,sx,sy,im,px,py){
+  if(im.w<0)return anyBlock(pond,sx,sy,px,py);
+  let hx,hy,t;
+  if(im.w===0){t=(0-im.x)/(px-im.x);hx=0;hy=im.y+t*(py-im.y)}
+  else if(im.w===1){t=(FW-im.x)/(px-im.x);hx=FW;hy=im.y+t*(py-im.y)}
+  else if(im.w===2){t=(0-im.y)/(py-im.y);hy=0;hx=im.x+t*(px-im.x)}
+  else{t=(FH-im.y)/(py-im.y);hy=FH;hx=im.x+t*(px-im.x)}
+  return anyBlock(pond,sx,sy,hx,hy)||anyBlock(pond,hx,hy,px,py);
+}
+// flower position at time t (moving lily pads slide along a line)
+function fpos(f,t){
+  if(!f.mv)return f; const m=f.mv;
+  const s=m.a*Math.sin(6.283185*t/m.per);
+  return {x:f.x+m.dx*s,y:f.y+m.dy*s};
+}
+// times at which any front (direct or reflected) from a pebble reaches flower f
+function arrivals(pond,sx,sy,delay,f){
+  const out=[],ims=images(sx,sy);
+  for(let k=0;k<5;k++){
+    const im=ims[k];
+    let p=fpos(f,delay),t=delay+Math.hypot(im.x-p.x,im.y-p.y)/SPEED;
+    if(f.mv){for(let q=0;q<14;q++){p=fpos(f,t);t=delay+Math.hypot(im.x-p.x,im.y-p.y)/SPEED}}
+    p=fpos(f,t);
+    if((t-delay)*SPEED>pond.R)continue;
+    if(pathBlocked(pond,sx,sy,im,p.x,p.y))continue;
+    out.push(t);
+  }
+  return out;
+}
+// evaluate a plan (array of node ids; pebble i falls at i*gap seconds)
+function evalPlan(pond,plan){
+  const nf=pond.flowers.length,bloomT=new Array(nf).fill(Infinity),arrs=[],gap=pond.gap||0;
+  for(let i=0;i<nf;i++){
+    const f=pond.flowers[i];let ts=[];
+    for(let s=0;s<plan.length;s++)ts=ts.concat(arrivals(pond,nodeX(plan[s]),nodeY(plan[s]),s*gap,f));
+    ts.sort((a,b)=>a-b);arrs.push(ts);
+    if(!f.tw){if(ts.length)bloomT[i]=ts[0]}
+    else{for(let j=1;j<ts.length;j++)if(ts[j]-ts[j-1]<=TOL){bloomT[i]=ts[j];break}}
+  }
+  return {bloomT,arrs};
+}
+function nodeValid(pond,n){
+  const x=nodeX(n),y=nodeY(n);
+  for(const o of pond.obs){const d=Math.hypot(x-o.x,y-o.y);if(o.k==='calm'?d<o.r:d<o.r+1.6)return false}
+  return true;
+}
+// ---- exhaustive solver over grid nodes (bitmask coverage + pairwise twin masks) ----
+function buildTables(pond,slots){
+  const gap=pond.gap||0,valid=[],nf=pond.flowers.length;
+  for(let n=0;n<NN;n++)if(nodeValid(pond,n))valid.push(n);
+  const T={valid,slots,ordered:gap>0,cover:[],arr:[],pc:new Int32Array(slots*slots*NN*NN).fill(-1)};
+  for(let s=0;s<slots;s++){
+    T.cover.push(new Int32Array(NN));T.arr.push([]);
+    for(const n of valid){
+      const a=pond.flowers.map(f=>arrivals(pond,nodeX(n),nodeY(n),s*gap,f).sort((p,q)=>p-q));
+      T.arr[s][n]=a;let m=0;
+      for(let i=0;i<nf;i++){
+        if(!pond.flowers[i].tw){if(a[i].length)m|=1<<i}
+        else for(let j=1;j<a[i].length;j++)if(a[i][j]-a[i][j-1]<=TOL){m|=1<<i;break}
+      }
+      T.cover[s][n]=m;
+    }
+  }
+  return T;
+}
+function pairMask(T,pond,sa,a,sb,b){
+  if(!T.ordered&&a>b){const t=a;a=b;b=t}
+  const key=((sa*T.slots+sb)*NN+a)*NN+b;
+  let m=T.pc[key];if(m>=0)return m;
+  m=0;
+  for(let i=0;i<pond.flowers.length;i++){
+    if(!pond.flowers[i].tw)continue;
+    const A=T.arr[sa][a][i],B=T.arr[sb][b][i];
+    outer:for(const x of A)for(const y of B)if(Math.abs(x-y)<=TOL){m|=1<<i;break outer}
+  }
+  return T.pc[key]=m;
+}
+function solve(pond,kmax){
+  const T=buildTables(pond,T_slots(pond,kmax)),v=T.valid,all=(1<<pond.flowers.length)-1;
+  for(let k=1;k<=kmax;k++){
+    let found=null;const ch=[];
+    const rec=(d,start,mask)=>{
+      if(d===k){if(mask===all)found=ch.slice();return}
+      for(let vi=T.ordered?0:start;vi<v.length&&!found;vi++){
+        const n=v[vi];
+        if(T.ordered&&ch.indexOf(n)>=0&&ch.indexOf(n)<d)continue;
+        const s=T.ordered?d:0;let m=mask|T.cover[s][n];
+        for(let q=0;q<d;q++)m|=pairMask(T,pond,T.ordered?q:0,ch[q],s,n);
+        ch[d]=n;rec(d+1,vi+1,m);
+      }
+    };
+    rec(0,0,0);
+    if(found)return {min:k,sol:found};
+  }
+  return null;
+}
+function T_slots(pond,kmax){return (pond.gap||0)>0?kmax:1}
+/*ENGINE_END*/
+/*PONDS_START*/
+// ===== Hand-designed story ponds (min/sol verified by the solver) =====
+const STORY_PONDS=[
+ {id:'s1',name:'The Last Tree',R:46,gap:0,
+  obs:[{k:'stone',x:78,y:42,r:4.2},{k:'reed',x:28,y:22,r:3},{k:'reed',x:96,y:62,r:3}],
+  flowers:[{x:46,y:40},{x:68,y:30},{x:64,y:56},{x:48,y:58}]},
+ {id:'s2',name:'A Neighbour\'s Pot',R:38,gap:0,
+  obs:[{k:'stone',x:60,y:40,r:7},{k:'reed',x:60,y:16,r:3},{k:'reed',x:60,y:66,r:3}],
+  flowers:[{x:18,y:24},{x:26,y:56},{x:34,y:40},{x:102,y:26},{x:96,y:56},{x:86,y:40}]},
+ {id:'s3',name:'The School Pond',R:42,gap:0,
+  obs:[{k:'stone',x:60,y:22,r:4},{k:'stone',x:60,y:60,r:4},{k:'reed',x:14,y:70,r:3}],
+  flowers:[{x:24,y:46},{x:96,y:46},{x:60,y:40,tw:1},{x:42,y:16}]},
+ {id:'s4',name:'Channels of Hope',R:36,gap:0,
+  obs:[{k:'calm',x:44,y:40,r:11},{k:'calm',x:82,y:40,r:10},{k:'stone',x:64,y:18,r:4},{k:'reed',x:64,y:64,r:3}],
+  flowers:[{x:12,y:40},{x:108,y:40},{x:60,y:8},{x:60,y:72},{x:24,y:64},{x:96,y:16},{x:100,y:68},{x:20,y:14}]},
+ {id:'s5',name:'The Waiting Well',R:40,gap:1.6,
+  obs:[{k:'stone',x:40,y:20,r:4},{k:'stone',x:80,y:60,r:4},{k:'reed',x:20,y:62,r:3}],
+  flowers:[{x:60,y:40,tw:1},{x:104,y:36},{x:14,y:44},{x:60,y:10},{x:60,y:72},{x:100,y:70,tw:1}]},
+ {id:'s6',name:'Floating Gardens',R:34,gap:0,
+  obs:[{k:'stone',x:60,y:40,r:5},{k:'calm',x:30,y:60,r:8},{k:'reed',x:92,y:42,r:3}],
+  flowers:[{x:26,y:20,pad:1,mv:{dx:1,dy:0,a:10,per:9}},{x:94,y:18,pad:1,mv:{dx:-1,dy:0,a:10,per:9}},{x:100,y:62,pad:1,mv:{dx:0,dy:1,a:8,per:8}},{x:60,y:68,pad:1},{x:60,y:12,tw:1,pad:1},{x:12,y:44,pad:1,mv:{dx:0,dy:1,a:8,per:10}}]},
+ {id:'s7',name:'Before the Monsoon',R:36,gap:0,
+  obs:[{k:'stone',x:44,y:30,r:4},{k:'stone',x:76,y:50,r:4},{k:'calm',x:60,y:40,r:8},{k:'reed',x:20,y:66,r:3},{k:'reed',x:100,y:14,r:3}],
+  flowers:[{x:14,y:18,pad:1,mv:{dx:0,dy:1,a:8,per:9}},{x:106,y:62,pad:1,mv:{dx:0,dy:-1,a:8,per:9}},{x:26,y:46},{x:94,y:34},{x:60,y:12,tw:1},{x:60,y:68,tw:1},{x:12,y:70},{x:108,y:10},{x:36,y:64,pad:1}]},
+];
+// Tutorial micro-ponds
+const TUT_PONDS=[
+ {id:'t1',name:'First Ripple',R:60,gap:0,obs:[],flowers:[{x:78,y:40},{x:92,y:30}]},
+ {id:'t2',name:'Twin Flower',R:44,gap:0,obs:[{k:'reed',x:60,y:16,r:3}],flowers:[{x:60,y:44,tw:1,pad:1}]}];
+/*PONDS_END*/
+/*GEN_START*/
+// ===== Procedural pond generator: plants a known solution, then the solver finds the true minimum =====
+const LEVELS=[null,
+ {k:2,stones:0,calm:0,twins:0,flowers:5},
+ {k:2,stones:2,calm:0,twins:0,flowers:6},
+ {k:3,stones:2,calm:0,twins:0,flowers:7},
+ {k:3,stones:2,calm:1,twins:1,flowers:7},
+ {k:3,stones:2,calm:1,twins:1,flowers:8,gap:1.5},
+ {k:4,stones:3,calm:1,twins:1,flowers:9},
+ {k:4,stones:3,calm:2,twins:2,flowers:10}];
+function genPond(seed,o){
+  const rnd=mulberry32(seed);let fallback=null;
+  const R=(o.k>=4?38:44)+Math.floor(rnd()*6);
+  for(let att=0;att<40;att++){
+    const pond={id:'g'+seed,name:o.name||'A Quiet Pond',R,gap:o.gap||0,obs:[],flowers:[]};
+    const add=(k,r)=>{for(let q=0;q<40;q++){const x=Math.round(14+rnd()*(FW-28)),y=Math.round(14+rnd()*(FH-28));
+      if(pond.obs.every(b=>Math.hypot(b.x-x,b.y-y)>b.r+r+8)){pond.obs.push({k,x,y,r});return}}};
+    for(let i=0;i<(o.calm||0);i++)add('calm',8+Math.floor(rnd()*4));
+    for(let i=0;i<(o.stones||0);i++)add('stone',3.5+Math.floor(rnd()*2));
+    for(let i=0;i<2;i++)add('reed',3);
+    const valid=[];for(let n=0;n<NN;n++)if(nodeValid(pond,n))valid.push(n);
+    const plan=[];while(plan.length<o.k){const n=valid[Math.floor(rnd()*valid.length)];if(plan.indexOf(n)<0)plan.push(n)}
+    const gap=pond.gap,free=(x,y,m)=>x>=m&&x<=FW-m&&y>=m&&y<=FH-m&&pond.obs.every(b=>Math.hypot(b.x-x,b.y-y)>b.r+3.5)&&pond.flowers.every(f=>Math.hypot(f.x-x,f.y-y)>9);
+    // twins: need all-plan meeting but no single pebble alone
+    for(let t=0;t<(o.twins||0)&&o.k>=2;t++){
+      for(let q=0;q<500;q++){
+        const x=Math.round(8+rnd()*(FW-16)),y=Math.round(8+rnd()*(FH-16));
+        if(!free(x,y,8))continue;
+        const f={x,y,tw:1,pad:1},tp={R,gap,obs:pond.obs,flowers:[f]};
+        if(evalPlan(tp,plan).bloomT[0]===Infinity)continue;
+        let single=false;for(let s=0;s<plan.length;s++)if(evalPlan(tp,[plan[s]]).bloomT[0]<Infinity)single=true;
+        if(single)continue;pond.flowers.push(f);break;
+      }
+    }
+    let guard=0;
+    while(pond.flowers.length<o.flowers&&guard++<600){
+      const s=pond.flowers.length%plan.length,n=plan[s];
+      const a=rnd()*6.283,d=8+rnd()*(R-14),x=Math.round(nodeX(n)+Math.cos(a)*d),y=Math.round(nodeY(n)+Math.sin(a)*d);
+      if(!free(x,y,6))continue;
+      const f={x,y};if(arrivals(pond,nodeX(n),nodeY(n),s*gap,f).length===0)continue;
+      if(rnd()<0.35)f.pad=1;pond.flowers.push(f);
+    }
+    if(pond.flowers.length<Math.max(3,o.flowers-2))continue;
+    const res=solve(pond,o.k);if(!res)continue;
+    pond.min=res.min;pond.sol=res.sol;fallback=pond;
+    if(res.min>=Math.max(2,o.k-(o.relax===undefined?1:o.relax))||o.k===1)return pond;
+  }
+  return fallback;
+}
+/*GEN_END*/
+// ===== UI / RENDERING / GAME FLOW =====
+
+const $=id=>document.getElementById(id);
+const cv=$('c'),cx=cv.getContext('2d');
+let W=0,H=0,DPR=1,LAY={x:0,y:0,s:1},ST='title',G=null,RM=false;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+function hex2rgb(h){const n=parseInt(h.slice(1),16);return [n>>16&255,n>>8&255,n&255]}
+function mixHex(a,b,t){const A=hex2rgb(a),B=hex2rgb(b);return 'rgb('+A.map((v,i)=>Math.round(lerp(v,B[i],t))).join(',')+')'}
+function mixRgb(A,B,t){return 'rgb('+A.map((v,i)=>Math.round(lerp(v,B[i],t))).join(',')+')'}
+
+// ---------- persistence (localStorage, always try/catch) ----------
+const SAVE_KEY='ripple_save';
+let SV={kul:null,snd:true,rm:null,seenIntro:false,tutDone:false,breath:false,done:0,best:{},streak:{last:'',n:0},skill:[],level:2,settle:[]};
+function loadSave(){try{const j=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(j&&typeof j==='object')Object.assign(SV,j)}catch(e){}}
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(SV))}catch(e){}}
+const todayStr=()=>new Date().toISOString().slice(0,10);   // UTC date so the daily pond is identical worldwide
+function yesterdayStr(){const d=new Date();d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)}
+const fmtT=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+
+const KULS=[{id:'Nandi',e:'\u{1F402}',q:'steady'},{id:'Garuda',e:'\u{1F985}',q:'keen-eyed'},{id:'Naga',e:'\u{1F40D}',q:'flowing'},{id:'Gaja',e:'\u{1F418}',q:'patient'}];
+const kulObj=()=>KULS.find(k=>k.id===SV.kul)||KULS[0];
+
+// ---------- story ----------
+const CHAPTERS=[
+ {t:'One Small Act',s:1,x:['For seven dry seasons the village waited for rain.','Every morning, a girl named Nila carried one clay pot of water up the hill to the last dying tree.','People smiled kindly. One pot could not change much. But a single green leaf unfurled.']},
+ {t:'A Neighbour Joins',s:2,x:['Her neighbour Ravi saw the leaf and stopped on the path.','The next morning he carried a pot too. Two pots, two sets of footsteps, and a small pool began to hold the water.']},
+ {t:'The School',s:3,x:['The schoolchildren heard the story and brought their cups after lessons.','They planted seedlings in a ring around the pool, and each child gave their plant a name.']},
+ {t:'Digging Together',s:4,x:['Families took up spades and dug channels from the hillside to the gardens.','They sang while they worked, and the work felt lighter than anyone had expected.']},
+ {t:'Water for All',s:5,x:['They built a shared well and learned to draw from it in turn, patiently, each one at the right moment.','Nobody went thirsty, and nobody was counted last.']},
+ {t:'Floating Gardens',s:6,x:['Lily pads drifted over the new ponds and the fields turned green.','The village gathered seeds and carried them to the next village over, as Nila had once been given a pot.']},
+ {t:'The Monsoon',s:7,x:['One evening, dark clouds rolled over the hills.','The first drops fell on leaves, on rooftops, on the old tree that now stood full and green.','No act of kindness is too small. Nila smiled, and the whole village listened to the rain.']}
+];
+const INTRO=[
+ {t:'A dry land',s:0,x:'The village had not seen proper rain in many seasons. The wells were low and the fields were the colour of dust.'},
+ {t:'One small act',s:1,x:'A girl named Nila chose to do one small thing. She carried water, a little at a time, to a single dying tree.'},
+ {t:'Ripples',s:1,x:'Kindness spreads like ripples on a pond. Help the pond bloom, and you help Nila\'s village grow green.'}];
+
+// ---------- ponds ----------
+const GEN_KEYS=['k','stones','calm','twins','flowers','gap'];
+function ensureSolved(p){if(!p.min){const r=solve(p,6);if(r){p.min=r.min;p.sol=r.sol}else{p.min=1;p.sol=[0]}}return p}
+STORY_PONDS.forEach(ensureSolved);TUT_PONDS.forEach(ensureSolved);
+let dailyCache=null;
+function dailyPond(){
+  const d=todayStr();if(dailyCache&&dailyCache.date===d)return dailyCache.pond;
+  const seed=hashStr('ripple-daily-'+d),r=mulberry32(seed);
+  const o={k:r()<0.55?3:4,stones:2,calm:1,twins:1,flowers:8,name:'Daily Pond'};
+  const p=genPond(seed,o);p.id='d'+d;p.name='Daily Pond '+d;dailyCache={date:d,pond:p};return p;
+}
+// A decorative pond for menus (flowers bloom as the village grows greener)
+const DEMO={R:60,gap:0,obs:[{k:'stone',x:94,y:22,r:4.2},{k:'reed',x:20,y:60,r:3},{k:'reed',x:104,y:64,r:3},{k:'calm',x:30,y:24,r:9}],
+  flowers:[{x:48,y:36,pad:1,th:.08},{x:70,y:54,pad:1,th:.3},{x:62,y:22,pad:1,th:.5},{x:84,y:40,pad:1,th:.7},{x:44,y:58,pad:1,th:.9}]};
+let demoRings=[],demoNext=0;
+const greenness=()=>clamp(SV.done/7,0,1);
+
+// ---------- audio (all synthesised; no files) ----------
+const AU={ctx:null,master:null};
+function audioInit(){
+  try{
+    if(!AU.ctx){
+      const c=AU.ctx=new (window.AudioContext||window.webkitAudioContext)();
+      AU.master=c.createGain();AU.master.gain.value=SV.snd?0.8:0;AU.master.connect(c.destination);
+      [[55,.05],[82.41,.035],[110.3,.02],[164.8,.008]].forEach(([f,g])=>{
+        const o=c.createOscillator(),gn=c.createGain(),l=c.createOscillator(),lg=c.createGain();
+        o.frequency.value=f;gn.gain.value=g;l.frequency.value=.04+Math.random()*.06;lg.gain.value=g*.6;
+        l.connect(lg);lg.connect(gn.gain);o.connect(gn);gn.connect(AU.master);o.start();l.start();
+      });
+      const nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=nb.getChannelData(0);
+      for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+      const ns=c.createBufferSource();ns.buffer=nb;ns.loop=true;
+      const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=420;bp.Q.value=.7;
+      const ng=c.createGain();ng.gain.value=.013;
+      const l2=c.createOscillator(),l2g=c.createGain();l2.frequency.value=.07;l2g.gain.value=160;l2.connect(l2g);l2g.connect(bp.frequency);
+      ns.connect(bp);bp.connect(ng);ng.connect(AU.master);ns.start();l2.start();
+    }
+    if(AU.ctx.state==='suspended')AU.ctx.resume();
+  }catch(e){}
+}
+function tone(f,dur,vol,type,slide,delay){
+  if(!AU.ctx||!SV.snd)return;
+  try{const c=AU.ctx,t=c.currentTime+(delay||0),o=c.createOscillator(),g=c.createGain();
+    o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+dur*.8);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g);g.connect(AU.master);o.start(t);o.stop(t+dur+.05)}catch(e){}
+}
+const PENT=[0,2,4,7,9,12,14,16];
+function sPlop(){tone(560,.28,.16,'sine',170);tone(1100,.1,.04,'sine',500)}
+function sBell(i){const f=392*Math.pow(2,PENT[i%8]/12);tone(f,1.9,.09,'sine');tone(f*2.76,.9,.025,'sine');tone(f*.5,2.2,.04,'sine')}
+function sTick(){tone(660,.12,.05,'sine')}
+function sChime(){[0,4,7,12].forEach((s,i)=>tone(523*Math.pow(2,s/12),2.4,.07,'sine',0,i*.18))}
+function sSoft(){tone(300,.5,.05,'sine',250)}
+function applySound(){if(AU.master)AU.master.gain.setTargetAtTime(SV.snd?0.8:0,AU.ctx.currentTime,.1);$('sndBtn').classList.toggle('off',!SV.snd)}
+function applyRM(){document.body.classList.toggle('rm',RM);$('rmBtn').classList.toggle('off',RM)}
+
+// ---------- layout ----------
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);layout()}
+function layout(){
+  const hud=G&&(ST==='game'||ST==='breath'||ST==='results'||ST==='chapter');
+  const top=hud?(W<600?100:86):10,bot=hud?(W<600?128:120):10,aw=W-20,ah=H-top-bot,s=Math.min(aw/FW,ah/FH);
+  LAY={s,x:(W-FW*s)/2,y:top+(ah-FH*s)/2};
+}
+const curPond=()=>(G&&G.pond&&(ST==='game'||ST==='breath'||ST==='results'||ST==='chapter'))?G.pond:DEMO;
+
+// ---------- water renderer: sums ripple packets from every active source (+ reflections), shaded as a lit surface ----------
+const BW=192,BH=128,wc=document.createElement('canvas');wc.width=BW;wc.height=BH;
+const wx=wc.getContext('2d'),wimg=wx.createImageData(BW,BH),hf=new Float32Array(BW*BH);
+function renderWater(pond,rings,tw,ghost,tAmb){
+  const srcs=[];
+  for(const rg of rings){
+    const r=SPEED*(tw-rg.t0);if(r<=0.2||r>pond.R+2)continue;
+    const amp=Math.min(1,r/3)/Math.sqrt(1+r*.1)*(r>pond.R*.7?Math.max(0,(pond.R-r)/(pond.R*.3)):1)*(ghost?.55:1);
+    const ims=images(rg.sx,rg.sy);for(const im of ims)srcs.push({im,sx:rg.sx,sy:rg.sy,r,amp});
+  }
+  const amb=RM?0:1,dx=FW/BW,dy=FH/BH;
+  for(let j=0;j<BH;j++){
+    const py=(j+.5)*dy;
+    for(let i=0;i<BW;i++){
+      const px=(i+.5)*dx;let h=0;
+      for(let k=0;k<srcs.length;k++){
+        const s=srcs[k],ax=px-s.im.x,ay=py-s.im.y,u=Math.sqrt(ax*ax+ay*ay)-s.r;
+        if(u<-9||u>1.2)continue;
+        if(pathBlocked(pond,s.sx,s.sy,s.im,px,py))continue;
+        const e=(u+3.2)/2.6;h+=s.amp*Math.exp(-e*e)*Math.cos(u*1.848);
+      }
+      if(amb)h+=.035*Math.sin(px*.33+tAmb*.8)*Math.sin(py*.41-tAmb*.6)+.02*Math.sin(px*.9-py*.7+tAmb*1.3);
+      hf[j*BW+i]=h;
+    }
+  }
+  const d=wimg.data;
+  for(let j=0;j<BH;j++){
+    const ty=j/BH;
+    for(let i=0;i<BW;i++){
+      const idx=j*BW+i,tx=i/BW;
+      const gx=hf[j*BW+Math.min(BW-1,i+1)]-hf[j*BW+Math.max(0,i-1)],gy=hf[Math.min(BH-1,j+1)*BW+i]-hf[Math.max(0,j-1)*BW+i];
+      const sun=Math.exp(-((tx-.74)*(tx-.74))/.045)*(1-ty*.55);
+      const w=.14+.4*sun+.12*(1-ty);
+      let r=lerp(22,40,1-ty)*(1-w)+232*w,g=lerp(60,102,1-ty)*(1-w)+166*w,b=lerp(72,108,1-ty)*(1-w)+94*w;
+      const L=-(gx*.8+gy*.6)*2.4;
+      if(L>0){r+=L*150;g+=L*125;b+=L*85}else{const q=1+L*.4;r*=q;g*=q;b*=q}
+      const hh=hf[idx]*16;r+=hh;g+=hh;b+=hh;
+      const ed=Math.min(tx,1-tx,ty*1.5,(1-ty)*1.5),vg=.74+.26*clamp(ed/.07,0,1);
+      d[idx*4]=clamp(r*vg,0,255);d[idx*4+1]=clamp(g*vg,0,255);d[idx*4+2]=clamp(b*vg,0,255);d[idx*4+3]=255;
+    }
+  }
+  wx.putImageData(wimg,0,0);
+}
+// ---------- vector drawing (world units; 1 unit = LAY.s px) ----------
+const DECOR=(()=>{const r=mulberry32(77),a=[];
+  while(a.length<110){const x=-70+r()*(FW+140),y=-40+r()*(FH+80);
+    if(x>-6&&x<FW+6&&y>-6&&y<FH+6)continue;
+    a.push({x,y,t:r()<.3?0:r()<.5?1:r()<.8?2:3,th:r(),ph:r()*6.28});}
+  return a})();
+function rgbs(c){return 'rgb('+c.map(Math.round).join(',')+')'}
+// one lotus blossom: o=0 wilted/folded brown, o=1 fully open pink + gold
+function drawBloom(x,y,sc,o,rot,glow){
+  cx.save();cx.translate(x,y);cx.rotate(rot||0);cx.scale(sc,sc);
+  if(glow>0){const g=cx.createRadialGradient(0,0,0,0,0,8);g.addColorStop(0,'rgba(255,230,160,'+(.6*glow)+')');g.addColorStop(1,'rgba(255,230,160,0)');cx.fillStyle=g;cx.beginPath();cx.arc(0,0,8,0,6.3);cx.fill()}
+  for(let layer=0;layer<2;layer++){
+    const L=(layer?1.7:2.3)+o*(layer?1.5:2.1),wd=(layer?.8:1)*(.95+o*.35)*(1-.22*(1-o));
+    const c0=layer?[150,112,78]:[120,90,62],c1=layer?[252,196,214]:[240,132,170];
+    for(let k=0;k<8;k++){
+      cx.save();cx.rotate(k*.7854+layer*.39);
+      cx.fillStyle=mixRgb(c0,c1,o);cx.beginPath();cx.ellipse(L*.5,0,L*.5,wd,0,0,6.3);cx.fill();
+      if(o>.5){cx.strokeStyle='rgba(255,255,255,'+(.25*o)+')';cx.lineWidth=.12;cx.beginPath();cx.moveTo(.3,0);cx.lineTo(L*.85,0);cx.stroke()}
+      cx.restore();
+    }
+  }
+  cx.fillStyle=mixRgb([92,70,48],[255,216,122],o);cx.beginPath();cx.arc(0,0,.8+.45*o,0,6.3);cx.fill();
+  cx.restore();
+}
+function drawPad(x,y,r){
+  cx.save();cx.translate(x,y);
+  const g=cx.createRadialGradient(-r*.3,-r*.3,0,0,0,r);g.addColorStop(0,'#6aa65a');g.addColorStop(1,'#2f6a45');
+  cx.fillStyle=g;cx.beginPath();cx.moveTo(0,0);cx.arc(0,0,r,.35,6.28-.0,false);cx.closePath();cx.fill();
+  cx.strokeStyle='rgba(20,60,40,.45)';cx.lineWidth=.18;
+  for(let k=0;k<6;k++){cx.beginPath();cx.moveTo(0,0);const a=.7+k*.95;cx.lineTo(Math.cos(a)*r*.9,Math.sin(a)*r*.9);cx.stroke()}
+  cx.restore();
+}
+function drawStone(o){
+  cx.save();cx.translate(o.x,o.y);
+  cx.fillStyle='rgba(0,0,0,.28)';cx.beginPath();cx.ellipse(-o.r*.45,o.r*.4,o.r*1.15,o.r*.8,0,0,6.3);cx.fill();
+  const g=cx.createRadialGradient(o.r*.3,-o.r*.4,o.r*.1,0,0,o.r*1.1);g.addColorStop(0,'#c9bba2');g.addColorStop(.6,'#8d806c');g.addColorStop(1,'#4d443a');
+  cx.fillStyle=g;cx.beginPath();cx.ellipse(0,0,o.r,o.r*.88,.3,0,6.3);cx.fill();
+  cx.fillStyle='rgba(255,236,190,.35)';cx.beginPath();cx.ellipse(o.r*.3,-o.r*.35,o.r*.35,o.r*.2,.5,0,6.3);cx.fill();
+  cx.restore();
+}
+function drawReed(x,y,r,now,sc){
+  cx.save();cx.translate(x,y);cx.lineCap='round';
+  for(let k=0;k<7;k++){
+    const a=-1.2+k*.4,sw=RM?0:Math.sin(now*1.2+k+x)*.18,hgt=(r*2.3+(k%3)*.9)*(sc||1);
+    const tx=Math.sin(a+sw)*hgt*.55,ty=-Math.cos(a+sw)*hgt*.9;
+    cx.strokeStyle=k%2?'#8a7a3c':'#6f8a45';cx.lineWidth=.38;cx.beginPath();cx.moveTo(Math.sin(a)*r*.5,r*.4);cx.quadraticCurveTo(tx*.4,ty*.5,tx,ty);cx.stroke();
+    if(k%3===1){cx.fillStyle='#5a3d28';cx.beginPath();cx.ellipse(tx,ty,.35,.95,a+sw,0,6.3);cx.fill()}
+  }
+  cx.restore();
+}
+function drawCalm(o,now){
+  cx.save();cx.translate(o.x,o.y);
+  const g=cx.createRadialGradient(0,0,0,0,0,o.r);g.addColorStop(0,'rgba(210,236,226,.5)');g.addColorStop(.75,'rgba(190,225,215,.3)');g.addColorStop(1,'rgba(190,225,215,0)');
+  cx.fillStyle=g;cx.beginPath();cx.arc(0,0,o.r,0,6.3);cx.fill();
+  cx.strokeStyle='rgba(225,245,238,.45)';cx.lineWidth=.22;cx.setLineDash([.9,1.1]);
+  for(let k=1;k<=2;k++){cx.beginPath();cx.arc(0,0,o.r*(k/2.4),0,6.3);cx.stroke()}
+  cx.setLineDash([]);cx.restore();
+}
+function drawPebble(x,y,label,alpha){
+  cx.save();cx.globalAlpha=alpha;cx.translate(x,y);
+  cx.fillStyle='rgba(0,0,0,.3)';cx.beginPath();cx.ellipse(-.5,.7,2.3,1.7,0,0,6.3);cx.fill();
+  const g=cx.createRadialGradient(.6,-.6,.2,0,0,2.4);g.addColorStop(0,'#e7e2d4');g.addColorStop(1,'#6d6a64');
+  cx.fillStyle=g;cx.beginPath();cx.arc(0,0,2.3,0,6.3);cx.fill();
+  cx.fillStyle='#1d2a30';cx.font='bold 3px Georgia,serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(label,0,.2);
+  cx.restore();
+}
+function inWorld(fn){cx.save();cx.translate(LAY.x,LAY.y);cx.scale(LAY.s,LAY.s);fn();cx.restore()}
+function rrPath(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
+
+function drawGround(now){
+  const g=greenness(),sk=cx.createLinearGradient(0,0,0,H);
+  sk.addColorStop(0,mixHex('#5a4636','#4d6a4a',g));sk.addColorStop(1,mixHex('#7a5a3a','#3e6a44',g));
+  cx.fillStyle=sk;cx.fillRect(0,0,W,H);
+  const sun=cx.createRadialGradient(W*.9,-H*.05,0,W*.9,-H*.05,Math.max(W,H)*.9);
+  sun.addColorStop(0,'rgba(255,200,110,.38)');sun.addColorStop(1,'rgba(255,200,110,0)');cx.fillStyle=sun;cx.fillRect(0,0,W,H);
+  inWorld(()=>{
+    for(const d of DECOR){
+      if(d.t===0){const o=d.th<g?1:0;drawBloom(d.x,d.y,.7,o,d.ph,o*.35)}
+      else if(d.t===1){cx.strokeStyle=mixHex('#b39a62','#6faa58',g);cx.lineWidth=.3;cx.lineCap='round';
+        for(let k=-1;k<=1;k++){cx.beginPath();cx.moveTo(d.x+k*.6,d.y);cx.lineTo(d.x+k*1.1,d.y-2.2+Math.abs(k)*.5);cx.stroke()}}
+      else if(d.t===2)drawReed(d.x,d.y,2.2,now,.8);
+      else{cx.fillStyle='rgba(60,48,40,.5)';cx.beginPath();cx.ellipse(d.x,d.y,1.2,.8,0,0,6.3);cx.fill()}
+    }
+    // muddy bank around the water
+    rrPath(-3.4,-3.4,FW+6.8,FH+6.8,6);cx.fillStyle=mixHex('#3c2c20','#2f4a30',g);cx.fill();
+    rrPath(-1.4,-1.4,FW+2.8,FH+2.8,4.2);cx.strokeStyle='rgba(255,214,150,.32)';cx.lineWidth=.5;cx.stroke();
+  });
+}
+function nodeAt(wxp,wyp){
+  const i=clamp(Math.round((wxp-OFF)/GS),0,GX-1),j=clamp(Math.round((wyp-OFF)/GS),0,GY-1);
+  return {n:j*GX+i,d:Math.hypot(wxp-(OFF+i*GS),wyp-(OFF+j*GS))};
+}
+const flowerPos=(P,i)=>{const f=P.flowers[i];return (G&&ST!=='title'&&G.pond===P&&(G.phase==='run'||G.phase==='done'||G.phase==='preview'))?fpos(f,G.runT):f};
+function flowerOpen(P,i){
+  if(!G||G.pond!==P||ST==='title'||ST==='mode'||ST==='story'||ST==='duel'||ST==='prog'||ST==='intro'){const f=P.flowers[i];return {o:(f.th!==undefined?(f.th<greenness()?1:0):0),g:0,pv:0}}
+  let o=0,gl=0,pv=0;
+  if(G.bl&&G.bl[i])o=1;
+  const ev=G.ev;
+  if(ev&&(G.phase==='run'||G.phase==='done'||G.phase==='preview')){
+    const bt=ev.bloomT[i];
+    if(G.phase==='preview'){if(isFinite(bt)&&G.runT>=bt)pv=1}
+    else{
+      if(isFinite(bt)&&G.runT>=bt)o=Math.max(o,ease((G.runT-bt)/1.4));
+      if(P.flowers[i].tw)for(const ta of ev.arrs[i])if(G.runT>ta){o=Math.max(o,.3*Math.exp(-(G.runT-ta)*1.4));gl=Math.max(gl,Math.exp(-(G.runT-ta)*1.2))}
+    }
+  }
+  return {o,g:gl,pv};
+}
+function drawGame(now){
+  const P=curPond(),inG=P!==DEMO;
+  drawGround(now);
+  // ripples
+  let rings=[],tw=now,ghost=false;
+  if(inG&&(G.phase==='run'||G.phase==='done'||G.phase==='preview')){
+    const gap=P.gap||0;rings=G.rplan.map((n,s)=>({sx:nodeX(n),sy:nodeY(n),t0:s*gap}));tw=G.runT;ghost=G.phase==='preview';
+  }else if(!inG){
+    if(now>demoNext){demoNext=now+2.6+Math.random()*1.5;demoRings.push({sx:nodeX((Math.random()*NN)|0),sy:nodeY((Math.random()*NN)|0),t0:now})}
+    demoRings=demoRings.filter(r=>now-r.t0<6);rings=demoRings;
+  }
+  renderWater(P,rings,tw,ghost,now);
+  cx.save();rrPath(LAY.x,LAY.y,FW*LAY.s,FH*LAY.s,2*LAY.s);cx.clip();cx.imageSmoothingEnabled=true;cx.drawImage(wc,LAY.x,LAY.y,FW*LAY.s,FH*LAY.s);cx.restore();
+  inWorld(()=>{
+    cx.save();rrPath(0,0,FW,FH,2);cx.clip();
+    for(const o of P.obs)if(o.k==='calm')drawCalm(o,now);
+    // golden light bloom over the water
+    const lg=cx.createRadialGradient(FW*.85,FH*.1,0,FW*.85,FH*.1,FW*.7);lg.addColorStop(0,'rgba(255,214,140,.16)');lg.addColorStop(1,'rgba(255,214,140,0)');cx.fillStyle=lg;cx.fillRect(0,0,FW,FH);
+    // pad tracks
+    cx.setLineDash([1,1.4]);cx.strokeStyle='rgba(255,240,200,.3)';cx.lineWidth=.3;
+    for(const f of P.flowers)if(f.mv){cx.beginPath();cx.moveTo(f.x-f.mv.dx*f.mv.a,f.y-f.mv.dy*f.mv.a);cx.lineTo(f.x+f.mv.dx*f.mv.a,f.y+f.mv.dy*f.mv.a);cx.stroke()}
+    cx.setLineDash([]);
+    // node dots + hover (planning only)
+    if(inG&&ST==='game'&&G.phase==='plan'&&!G.locked){
+      const hv=G.hover;
+      for(let n=0;n<NN;n++){if(!G.valid[n])continue;const nx=nodeX(n),ny=nodeY(n);
+        const near=hv>=0&&Math.hypot(nx-nodeX(hv),ny-nodeY(hv))<16;
+        cx.fillStyle='rgba(255,244,214,'+(near?.55:.2)+')';cx.beginPath();cx.arc(nx,ny,near?.7:.5,0,6.3);cx.fill()}
+      if(hv>=0&&G.plan.indexOf(hv)<0){
+        const hx=nodeX(hv),hy=nodeY(hv);
+        cx.strokeStyle='rgba(255,236,180,.28)';cx.lineWidth=.3;cx.setLineDash([1.2,1.2]);cx.beginPath();cx.arc(hx,hy,P.R,0,6.3);cx.stroke();cx.setLineDash([]);
+        cx.strokeStyle='rgba(255,236,180,.9)';cx.lineWidth=.35;cx.beginPath();cx.arc(hx,hy,2.9,0,6.3);cx.stroke();
+      }
+    }
+    cx.restore();
+    for(const o of P.obs){if(o.k==='stone')drawStone(o);else if(o.k==='reed')drawReed(o.x,o.y,o.r,now)}
+    // flowers
+    cx.save();rrPath(-3,-3,FW+6,FH+6,3);cx.clip();
+    for(let i=0;i<P.flowers.length;i++){
+      const f=P.flowers[i],p=flowerPos(P,i),st=flowerOpen(P,i);
+      if(f.pad||f.mv)drawPad(p.x,p.y,f.tw?6.3:5);
+      const bt=(G&&G.ev&&G.pond===P&&G.phase!=='plan')?G.ev.bloomT[i]:Infinity;
+      if(isFinite(bt)&&G.phase!=='preview'&&G.runT>=bt&&G.runT<bt+1.4){
+        const q=(G.runT-bt)/1.4;cx.strokeStyle='rgba(255,236,180,'+(.7*(1-q))+')';cx.lineWidth=.4;cx.beginPath();cx.arc(p.x,p.y,3+q*8,0,6.3);cx.stroke()}
+      const bob=RM?0:Math.sin(now*1.3+i)*.12;
+      if(f.tw){
+        cx.strokeStyle='rgba(255,226,150,'+(.5+.3*st.o)+')';cx.lineWidth=.3;cx.setLineDash([.8,.8]);cx.beginPath();cx.arc(p.x,p.y+bob,5.6,0,6.3);cx.stroke();cx.setLineDash([]);
+        drawBloom(p.x-2.2,p.y+bob,.72,st.o,0,Math.max(st.o*.45,st.g*.7));drawBloom(p.x+2.2,p.y+bob,.72,st.o,.4,Math.max(st.o*.45,st.g*.7));
+      }else drawBloom(p.x,p.y+bob,1,st.o,i,st.o*.45);
+      if(st.pv){cx.strokeStyle='rgba(190,235,255,.85)';cx.lineWidth=.35;cx.setLineDash([.7,.7]);cx.beginPath();cx.arc(p.x,p.y,f.tw?7.4:5.6,0,6.3);cx.stroke();cx.setLineDash([])}
+    }
+    cx.restore();
+    if(inG&&(ST==='game'||ST==='breath'||ST==='results'||ST==='chapter'))drawMarkers(P,now);
+  });
+}
+function drawMarkers(P,now){
+  const gap=P.gap||0;
+  // ghost of your best run
+  if(G.ghost&&G.phase==='plan'){
+    for(const e of G.ghost.pl)if(e.t<=G.elapsed&&G.started){
+      const x=nodeX(e.n),y=nodeY(e.n);cx.strokeStyle='rgba(190,225,255,.55)';cx.lineWidth=.35;cx.setLineDash([.7,.7]);cx.beginPath();cx.arc(x,y,2.9,0,6.3);cx.stroke();cx.setLineDash([]);
+    }
+  }
+  const pl=(G.phase==='plan')?G.plan:G.rplan;
+  pl.forEach((n,s)=>{
+    let a=1;if(G.phase==='run'||G.phase==='done'){a=1-clamp((G.runT-s*gap)*3,0,1);if(a<=0)return}
+    drawPebble(nodeX(n),nodeY(n),String(s+1),a);
+    if(gap>0&&G.phase==='plan'){cx.fillStyle='rgba(255,240,200,.9)';cx.font='2.6px Georgia,serif';cx.textAlign='center';cx.fillText((s*gap).toFixed(1)+'s',nodeX(n),nodeY(n)+5.2)}
+  });
+  if(G.hintNode>=0&&G.phase==='plan'){
+    const x=nodeX(G.hintNode),y=nodeY(G.hintNode),p=RM?.5:.5+.5*Math.sin(now*3);
+    cx.strokeStyle='rgba(255,214,110,'+(.55+.45*p)+')';cx.lineWidth=.6;cx.beginPath();cx.arc(x,y,3.6+p*.8,0,6.3);cx.stroke();
+    cx.fillStyle='rgba(255,214,110,.25)';cx.beginPath();cx.arc(x,y,3.6,0,6.3);cx.fill();
+    if(gap>0){cx.fillStyle='#ffe7a8';cx.font='3px Georgia,serif';cx.textAlign='center';cx.fillText('#'+(G.hintSlot+1),x,y-5)}
+  }
+}
+
+// ---------- story scene art (procedural; stage 0 dry .. 7 monsoon) ----------
+function drawScene(c,w,h,stage,t){
+  const g=Math.min(1,stage/6),storm=stage>=7;
+  const sk=c.createLinearGradient(0,0,0,h*.75);
+  if(storm){sk.addColorStop(0,'#27303f');sk.addColorStop(1,'#68788a')}else{sk.addColorStop(0,mixHex('#d6b088','#8fbcd0',g));sk.addColorStop(1,mixHex('#f1d29c','#ffe2a6',g))}
+  c.fillStyle=sk;c.fillRect(0,0,w,h);
+  if(!storm){c.fillStyle='rgba(255,238,190,.9)';c.beginPath();c.arc(w*.8,h*.24,h*.09,0,6.3);c.fill();c.fillStyle='rgba(255,238,190,.2)';c.beginPath();c.arc(w*.8,h*.24,h*.17,0,6.3);c.fill()}
+  // far hills + near ground
+  c.fillStyle=mixHex('#b79c78','#7ea076',g);c.beginPath();c.moveTo(0,h*.62);c.quadraticCurveTo(w*.3,h*.42,w*.55,h*.6);c.quadraticCurveTo(w*.8,h*.48,w,h*.58);c.lineTo(w,h);c.lineTo(0,h);c.fill();
+  c.fillStyle=mixHex('#a98b5e','#5f9650',g);c.beginPath();c.moveTo(0,h*.74);c.quadraticCurveTo(w*.25,h*.6,w*.5,h*.72);c.quadraticCurveTo(w*.8,h*.62,w,h*.72);c.lineTo(w,h);c.lineTo(0,h);c.fill();
+  // fields
+  if(stage>=5){for(let k=0;k<5;k++){c.fillStyle=k%2?'#6fae58':'#5a9a4c';c.fillRect(w*.45+k*w*.1,h*.82,w*.09,h*.1)}}
+  // channels
+  if(stage>=4){c.strokeStyle='#7fc2d8';c.lineWidth=3;c.beginPath();c.moveTo(w*.26,h*.72);c.quadraticCurveTo(w*.4,h*.8,w*.5,h*.8);c.lineTo(w*.95,h*.8);c.stroke()}
+  // houses
+  const houses=stage>=2?(stage>=4?4:stage>=3?3:2):0;
+  for(let k=0;k<houses;k++){const hx=w*(.5+k*.12),hy=h*(.64+(k%2)*.03);
+    c.fillStyle=mixHex('#c9a57a','#e6c79a',g);c.fillRect(hx,hy,w*.08,h*.09);c.fillStyle='#8a4a34';c.beginPath();c.moveTo(hx-3,hy);c.lineTo(hx+w*.04,hy-h*.06);c.lineTo(hx+w*.08+3,hy);c.fill();
+    c.fillStyle='#4a3022';c.fillRect(hx+w*.03,hy+h*.04,w*.02,h*.05)}
+  if(stage>=3){const sx=w*.88,sy=h*.55;c.fillStyle='#e5d6b8';c.fillRect(sx,sy,w*.1,h*.14);c.fillStyle='#9c5a3c';c.fillRect(sx-3,sy-6,w*.1+6,8);c.fillStyle='#fff';c.fillRect(sx+w*.045,sy-h*.12,2,h*.12);c.fillStyle='#f08fb0';c.fillRect(sx+w*.045+2,sy-h*.12,10,6)}
+  // the tree
+  const tx=w*.2,ty=h*.7;c.strokeStyle='#4a3424';c.lineCap='round';c.lineWidth=7;c.beginPath();c.moveTo(tx,ty+h*.04);c.lineTo(tx,ty-h*.16);c.stroke();
+  c.lineWidth=3;[[-.1,-.2],[.1,-.22],[-.07,-.12],[.08,-.14]].forEach(b=>{c.beginPath();c.moveTo(tx,ty-h*.1);c.lineTo(tx+w*b[0],ty+h*b[1]);c.stroke()});
+  const leaves=stage<1?0:Math.min(40,10+stage*6);
+  const rn=mulberry32(5);for(let k=0;k<leaves;k++){const a=rn()*6.28,d=rn()*h*(.1+stage*.012);c.fillStyle=mixHex('#7da85a','#3f8a46',rn());c.beginPath();c.arc(tx+Math.cos(a)*d*1.2,ty-h*.2+Math.sin(a)*d*.8,4+rn()*3,0,6.3);c.fill()}
+  // Nila and a neighbour
+  const person=(px,col)=>{c.fillStyle='#5a3a2a';c.beginPath();c.arc(px,h*.77,5,0,6.3);c.fill();c.fillStyle=col;c.beginPath();c.moveTo(px,h*.79);c.lineTo(px-7,h*.9);c.lineTo(px+7,h*.9);c.fill()};
+  if(stage>=1&&stage<7){person(tx+w*.09,'#e0763a');c.fillStyle='#b5683c';c.beginPath();c.arc(tx+w*.09+9,h*.84,4,0,6.3);c.fill()}
+  if(stage>=2&&stage<7)person(tx+w*.15,'#4a8fb5');
+  if(stage>=3&&stage<7){person(tx+w*.2,'#d8b24a');person(tx+w*.23,'#c26b8a')}
+  // pond with lotus
+  if(stage>=2){c.fillStyle='rgba(100,175,200,.9)';c.beginPath();c.ellipse(w*.33,h*.88,w*.09,h*.04,0,0,6.3);c.fill();
+    if(stage>=3){c.fillStyle='#f08fb0';for(let k=0;k<Math.min(4,stage-1);k++){c.beginPath();c.arc(w*.3+k*w*.025,h*.875,3.5,0,6.3);c.fill()}}}
+  // flowers on the ground
+  if(stage>=3){const r2=mulberry32(9);for(let k=0;k<stage*6;k++){c.fillStyle=['#f08fb0','#ffd27a','#fff2d8'][k%3];c.beginPath();c.arc(r2()*w,h*(.8+r2()*.18),2.2,0,6.3);c.fill()}}
+  if(storm){
+    for(let k=0;k<5;k++){c.fillStyle='rgba(50,60,75,.85)';c.beginPath();c.ellipse(w*(.1+k*.2)+Math.sin(t*.2+k)*8,h*(.1+(k%2)*.1),w*.16,h*.09,0,0,6.3);c.fill()}
+    c.strokeStyle='rgba(190,215,235,.7)';c.lineWidth=1.3;
+    for(let k=0;k<70;k++){const px=((k*53.7)%w),py=((k*31.3+t*340)%h);c.beginPath();c.moveTo(px,py);c.lineTo(px-3,py+11);c.stroke()}
+    c.strokeStyle='rgba(220,240,250,.55)';c.lineWidth=1;
+    for(let k=0;k<6;k++){const rr=((t*18+k*9)%30);c.beginPath();c.ellipse(w*.33+(k-3)*12,h*.88,rr,rr*.35,0,0,6.3);c.stroke()}
+  }
+  // dust haze when dry
+  if(stage<2){c.fillStyle='rgba(200,170,120,.18)';c.fillRect(0,0,w,h)}
+}
+// ---------- screens ----------
+const SCREENS={title:'sTitle',intro:'sIntro',mode:'sMode',story:'sStory',duel:'sDuel',chapter:'sChapter',results:'sResults',prog:'sProg'};
+function show(name){
+  ST=name;document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  if(SCREENS[name])$(SCREENS[name]).classList.add('on');
+  const hudOn=!!G&&(name==='game'||name==='breath');
+  $('top').classList.toggle('on',hudOn);$('menuBtn').style.display=hudOn?'':'none';$('bar').classList.toggle('on',hudOn);
+  if(!hudOn){$('ghostTag').style.display='none';setHint('')}
+  layout();
+}
+let toastT=0;
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),3400)}
+function setHint(t){const h=$('hint');if(t){h.textContent=t;h.classList.add('on')}else h.classList.remove('on')}
+const STORY_TIPS=['Tap the water to place a pebble, then press Release. Ripples fade with distance, and stones cast shadows.','Two corners of the pond, so plan where each pebble will reach.','Twin flowers (dashed ring) bloom only when two ripples arrive together. Equal distances help.','Calm zones swallow any ripple that passes through them.','Pebbles fall in the order you place them, 1.6 seconds apart. A late pebble can catch up with an early one.','Lily pads drift along their dotted tracks. Ripples must meet them where they are.','Everything you have learned, together.'];
+
+// ---------- starting a pond ----------
+function newGame(mode,pond,o){
+  o=o||{};ensureSolved(pond);
+  const valid=[];for(let n=0;n<NN;n++)valid[n]=nodeValid(pond,n);
+  G={mode,pond,key:o.key||null,idx:o.idx,plan:[],times:[],rplan:[],phase:'plan',runT:0,runEnd:0,ev:null,elapsed:0,started:false,fails:0,
+     hintUsed:false,hintNode:-1,hintSlot:0,previewLeft:o.previews===undefined?3:o.previews,hover:-1,valid,
+     max:mode==='duel'?1:Math.min(pond.min+(mode==='tut'?1:2),7),ghost:(o.key&&SV.best[o.key])||null,
+     bl:null,locked:false,doneT:0,shown:false,dropped:[],sounded:[],bellN:0,rated:false,tip:o.tip||'',tutIdx:o.tutIdx||0,duel:null,result:null};
+  if(o.setup)o.setup(G);
+  breathThen(()=>{show('game');setHint(G.tip);updateHUD()});
+}
+function startStory(i){newGame('story',STORY_PONDS[i],{key:STORY_PONDS[i].id,idx:i,tip:STORY_TIPS[i]})}
+function startDaily(){newGame('daily',dailyPond(),{key:'d'+todayStr(),previews:2,tip:'The same pond for everyone today. Fewest pebbles first, then time.'})}
+function startFree(){
+  const o=Object.assign({name:'Practice Pond'},LEVELS[SV.level]);
+  const p=genPond((Math.random()*1e9)|0,o);newGame('free',p,{tip:'A fresh pond at your level ('+SV.level+' of 7).'});
+}
+function startTutorial(){newGame('tut',TUT_PONDS[0],{tutIdx:0,previews:3,tip:'Tap the water to place a pebble, then press Release (Space) and watch the ripples reach the flowers.'})}
+function startDuel(ai){
+  const p=genPond((Math.random()*1e9)|0,{k:3,stones:2,calm:1,twins:0,flowers:7,name:'Duel Pond',relax:3});
+  newGame('duel',p,{previews:0,tip:'One pebble per turn. Whoever blooms the last flower wins.',setup:g=>{
+    g.duel={turn:0,ai,names:ai?['You','Heron']:['Lotus','Reed'],moves:0};
+    g.bl=p.flowers.map(()=>false);g.cover=buildTables(p,1).cover[0]}});
+}
+// optional 3-breath settling animation before a pond
+let breathTok=0;
+function breathThen(cb){
+  if(!SV.breath){cb();return}
+  const tok=++breathTok;ST='breath';show('breath');$('breath').classList.add('on');
+  const circ=$('bcirc'),txt=$('btext');let n=0,ended=false;
+  const end=()=>{if(ended)return;ended=true;$('breath').classList.remove('on');cb()};
+  $('bSkip').onclick=end;
+  const step=()=>{
+    if(ended||tok!==breathTok)return;if(n>=3){end();return}
+    txt.textContent='Breathe in  ('+(n+1)+' of 3)';circ.style.transform='scale(1)';
+    setTimeout(()=>{if(ended)return;txt.textContent='Breathe out';circ.style.transform='scale(.55)';setTimeout(()=>{n++;step()},1900)},1900);
+  };
+  circ.style.transform='scale(.55)';setTimeout(step,300);
+}
+
+// ---------- HUD ----------
+function updateHUD(){
+  if(!G)return;const P=G.pond,d=G.duel;
+  $('pondName').textContent=P.name;
+  const modeTxt=G.mode==='story'?'Chapter '+(G.idx+1)+' of 7':G.mode==='daily'?'Daily challenge':G.mode==='free'?'Free practice':G.mode==='tut'?'Tutorial '+(G.tutIdx+1)+' of 2':'Duel';
+  $('pondSub').textContent=modeTxt;
+  const duel=G.mode==='duel';
+  $('bPrev').style.display=duel?'none':'';$('bHint').style.display=duel?'none':'';$('bUndo').style.display='';
+  if(duel){
+    $('cntBig').textContent=d.names[d.turn]+(d.names[d.turn]==='You'?'r turn':"'s turn");
+    $('cntSmall').textContent='Bloomed '+G.bl.filter(Boolean).length+' of '+P.flowers.length;
+    $('bGo').textContent='Drop pebble (Space)';
+  }else{
+    $('cntBig').textContent='Pebbles '+G.plan.length+' / '+G.max;
+    $('cntSmall').textContent='Pond minimum '+P.min+'  \u00B7  '+fmtT(G.elapsed);
+    $('bGo').textContent='Release (Space)';
+  }
+  const plan=G.phase==='plan'&&!G.locked;
+  $('bUndo').disabled=!plan||!G.plan.length;$('bReset').disabled=!plan||!G.plan.length;
+  $('bGo').disabled=!plan||!G.plan.length;
+  $('bPrev').disabled=!plan||G.previewLeft<=0;$('bPrev').textContent='Preview ('+G.previewLeft+')';
+  const hintReady=G.fails>=3||G.mode==='tut';
+  $('bHint').textContent=hintReady?'Hint (H)':'Hint (in '+(3-G.fails)+')';
+  $('bHint').disabled=!plan;$('bHint').classList.toggle('glow',hintReady&&plan&&G.hintNode<0&&G.mode!=='tut');
+  if(G.ghost&&G.mode!=='duel'){
+    const gh=G.ghost,placed=gh.pl.filter(e=>e.t<=G.elapsed&&G.started).length;
+    $('ghostTag').style.display='block';
+    $('ghostTag').textContent='Ghost of your best: '+placed+' of '+gh.drops+' pebbles placed \u00B7 finishes at '+fmtT(gh.time);
+  }else $('ghostTag').style.display='none';
+}
+
+// ---------- planning actions ----------
+function toWorld(e){const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left-LAY.x)/LAY.s,y:(e.clientY-r.top-LAY.y)/LAY.s}}
+function place(n){
+  if(G.plan.length>=G.max){toast(G.mode==='duel'?'One pebble per turn. Tap your pebble to move it.':'That is every pebble this pond allows. Tap a pebble to lift it.');return}
+  G.started=true;G.plan.push(n);G.times.push(G.elapsed);if(G.hintNode===n)G.hintNode=-1;sTick();updateHUD();
+}
+function removeAt(i){G.plan.splice(i,1);G.times.splice(i,1);sSoft();updateHUD()}
+function undo(){if(G.phase!=='plan'||G.locked||!G.plan.length)return;removeAt(G.plan.length-1)}
+function resetPlan(){if(G.phase!=='plan'||G.locked)return;G.plan=[];G.times=[];G.hintNode=-1;sSoft();updateHUD()}
+function runEndTime(){
+  const P=G.pond,fin=G.ev.bloomT.filter(isFinite);
+  return Math.max((G.rplan.length-1)*(P.gap||0)+P.R/SPEED+.6,(fin.length?Math.max.apply(null,fin):0)+1.8);
+}
+function preview(){
+  if(G.phase!=='plan'||G.locked)return;
+  if(!G.plan.length){toast('Place a pebble first, then preview it.');return}
+  if(G.previewLeft<=0){toast('No previews left on this pond.');return}
+  G.previewLeft--;G.rplan=G.plan.slice();G.ev=evalPlan(G.pond,G.rplan);G.runT=0;G.runEnd=runEndTime();G.phase='preview';updateHUD();
+}
+function release(force){
+  if(G.phase!=='plan'||(G.locked&&!force))return;
+  if(!G.plan.length){toast('Tap the water to place a pebble first.');return}
+  audioInit();G.rplan=G.plan.slice();G.ev=evalPlan(G.pond,G.rplan);G.runT=0;G.runEnd=runEndTime();
+  G.phase='run';G.hintNode=-1;G.dropped=[];G.sounded=[];G.bellN=0;setHint('');updateHUD();
+}
+function hint(){
+  if(G.phase!=='plan'||G.locked)return;
+  if(G.fails<3&&G.mode!=='tut'){toast('A hint appears after a few gentle tries.');return}
+  const P=G.pond,sol=P.sol;let node,slot;
+  if((P.gap||0)>0){let i=0;while(i<G.plan.length&&G.plan[i]===sol[i])i++;
+    if(i>=sol.length){toast('Your plan matches a best one. Press Release.');return}node=sol[i];slot=i}
+  else{node=sol.find(n=>G.plan.indexOf(n)<0);slot=G.plan.length;if(node===undefined){toast('Your pebbles already include a best plan. Press Release.');return}}
+  G.hintNode=node;G.hintSlot=slot;G.hintUsed=true;toast('One pebble of a best plan is marked in gold.');updateHUD();
+}
+
+// ---------- run end / completion ----------
+function finishRun(){
+  const P=G.pond,ev=G.ev;
+  if(G.mode==='duel'){duelAfter();return}
+  const total=P.flowers.length,n=ev.bloomT.filter(isFinite).length;
+  if(n===total){completePond();return}
+  G.fails++;G.phase='plan';G.runT=0;G.ev=null;
+  toast('Notice, and return. '+n+' of '+total+' flowers bloomed. Adjust your pebbles and try again.');
+  if(G.mode==='tut')setHint(G.tutIdx===0?'Place a pebble near the flowers, then Release.':'Place two pebbles at about the same distance from the twin flower.');
+  else if(G.fails===3)setHint('A hint is ready whenever you want it.');
+  updateHUD();
+}
+function completePond(){G.phase='done';G.doneT=0;G.shown=false;sChime();setHint('');}
+function afterComplete(){
+  G.shown=true;const P=G.pond;
+  if(G.mode==='tut'){
+    if(G.tutIdx===0){newGame('tut',TUT_PONDS[1],{tutIdx:1,previews:3,tip:'Twin flowers (dashed ring) need two ripples to arrive together. Place two pebbles about the same distance away.'});return}
+    SV.tutDone=true;save();G=null;toast('Tutorial complete. The pond is yours.');show('mode');refreshMode();return;
+  }
+  if(G.mode==='duel'){showResults();return}
+  const drops=G.rplan.length,time=Math.round(G.elapsed),key=G.key;
+  const res={drops,time,min:P.min,flowers:P.flowers.length,newBest:false,hint:G.hintUsed,fails:G.fails};
+  G.result=res;
+  if(key){
+    const prev=SV.best[key];
+    if(!prev||drops<prev.drops||(drops===prev.drops&&time<prev.time)){SV.best[key]={drops,time,pl:G.plan.map((n,i)=>({n,t:+G.times[i].toFixed(1)}))};res.newBest=true}
+  }
+  // staircase: a clean solve nudges difficulty up; a struggle nudges it down
+  let d=0;if(!G.hintUsed&&drops<=P.min&&G.fails<=1)d=1;else if(G.hintUsed||drops>=P.min+2||G.fails>=4)d=-1;
+  SV.level=clamp(SV.level+d,1,7);SV.skill.push({d:todayStr(),lv:SV.level});if(SV.skill.length>200)SV.skill.shift();
+  if(G.mode==='daily'){
+    const t=todayStr();
+    if(SV.streak.last!==t){SV.streak.n=(SV.streak.last===yesterdayStr())?SV.streak.n+1:1;SV.streak.last=t}
+  }
+  let chapter=-1;
+  if(G.mode==='story'&&G.idx===SV.done&&SV.done<7){SV.done++;chapter=G.idx}
+  save();
+  if(chapter>=0)showChapter(chapter,()=>showResults());else showResults();
+}
+let chCb=null,chStage=0,ip=0;
+function showChapter(i,cb){
+  const c=CHAPTERS[i];chStage=c.s;chCb=cb;
+  $('chNo').textContent='Chapter '+(i+1)+' of 7';$('chTitle').textContent=c.t;$('chText').textContent=c.x.join(' ');
+  $('chNext').textContent=i===6?'See the village':'Continue';show('chapter');sChime();
+}
+
+// ---------- results ----------
+function resultsGraph(cvs,cap){
+  const byDay={};SV.skill.forEach(e=>byDay[e.d]=e.lv);
+  const days=Object.keys(byDay).sort().slice(-14),vals=days.map(d=>byDay[d]);
+  drawGraph(cvs,vals,1,7);
+  cap.textContent=vals.length?('Pond level by day (1 gentle, 7 intricate): '+days.map((d,i)=>d.slice(5)+' L'+vals[i]).slice(-5).join(' \u00B7 ')):'Complete a pond to start your line.';
+}
+function drawGraph(canvas,vals,lo,hi){
+  const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;c.clearRect(0,0,w,h);
+  c.strokeStyle='rgba(255,255,255,.1)';c.lineWidth=1;
+  for(let k=0;k<=4;k++){const y=12+(h-24)*k/4;c.beginPath();c.moveTo(12,y);c.lineTo(w-12,y);c.stroke()}
+  if(!vals.length){c.fillStyle='#a9b3a6';c.font='15px sans-serif';c.textAlign='center';c.fillText('Your line will appear after your first pond.',w/2,h/2);return}
+  const n=vals.length,X=i=>n===1?w/2:20+(w-40)*i/(n-1),Y=v=>h-12-(v-lo)/(hi-lo)*(h-24);
+  c.strokeStyle='#f6c26b';c.lineWidth=2.5;c.beginPath();vals.forEach((v,i)=>i?c.lineTo(X(i),Y(v)):c.moveTo(X(i),Y(v)));c.stroke();
+  c.fillStyle='#f08fb0';vals.forEach((v,i)=>{c.beginPath();c.arc(X(i),Y(v),4,0,6.3);c.fill()});
+}
+function showResults(){
+  const P=G.pond,k=kulObj(),duel=G.mode==='duel',spans=document.querySelectorAll('#sResults .stat span');
+  $('rKul').textContent='Kul '+k.id+' '+k.e;
+  G.rated=false;document.querySelectorAll('#rRate button').forEach(b=>b.classList.remove('sel'));
+  if(duel){
+    const d=G.duel,w=d.winner;
+    $('rTitle').textContent=w<0?'The pond rests':d.names[w]==='You'?'You bloomed the last flower':d.names[w]+(d.ai?' wins':' wins')+' the pond';
+    $('rSub').textContent=w<0?'Every flower shared the water. A quiet draw.':'The last flower opened. Notice what each pebble left behind.';
+    spans[0].textContent='Drops';spans[1].textContent='Flowers';spans[2].textContent='Winner';
+    $('rDrops').textContent=d.moves;$('rMin').textContent=P.flowers.length;$('rTime').textContent=w<0?'Draw':d.names[w];
+    $('rGhost').textContent='';$('rNext').textContent='Rematch';$('rRetry').style.display='none';$('rNext').style.display='';
+  }else{
+    const r=G.result;spans[0].textContent='Pebbles';spans[1].textContent='Minimum';spans[2].textContent='Time';
+    $('rTitle').textContent=r.drops===r.min?'Perfect bloom':'The pond is in bloom';
+    $('rSub').textContent=r.drops===r.min?'You found the quietest way, using the fewest pebbles possible.':'Every flower opened. There is a way with '+r.min+(r.min===1?' pebble':' pebbles')+', if you want to look for it again.';
+    $('rDrops').textContent=r.drops;$('rMin').textContent=r.min;$('rTime').textContent=fmtT(r.time);
+    const gh=G.ghost;let gt='';
+    if(gh){const better=r.drops<gh.drops||(r.drops===gh.drops&&r.time<gh.time),same=r.drops===gh.drops&&r.time===gh.time;
+      gt='Your ghost: '+gh.drops+' pebbles in '+fmtT(gh.time)+(same?'. A perfect echo.':better?'. You moved ahead of it.':'. It stayed ahead this time, and it is only you.')}
+    else if(G.key)gt='This run is now your ghost. Next time, race it.';
+    if(G.hintUsed)gt+=' (A hint helped.)';
+    if(G.mode==='daily')gt+=' Ranked by fewest pebbles, then time. Streak: '+SV.streak.n+' day'+(SV.streak.n===1?'':'s')+'.';
+    $('rGhost').textContent=gt;
+    $('rRetry').style.display='';$('rNext').style.display='';
+    $('rNext').textContent=G.mode==='story'?(G.idx<6?'Next pond':'Back to menu'):G.mode==='free'?'Another pond':'Menu';
+  }
+  resultsGraph($('rGraph'),$('rGraphCap'));
+  show('results');
+}
+function shareText(){
+  const k=kulObj(),P=G.pond,link='https://isha-games.vercel.app/ripple/';
+  if(G.mode==='duel'){const d=G.duel;return 'Ripple Duel \u{1F338}\nWinner: '+(d.winner<0?'draw':d.names[d.winner])+' after '+d.moves+' drops\nKul: '+k.id+' '+k.e+'\n'+link}
+  const r=G.result,label=G.mode==='daily'?'Daily '+todayStr():G.mode==='story'?'Story '+(G.idx+1)+'/7':'Practice';
+  return 'Ripple '+label+'\n'+'\u{1F4A7}'.repeat(r.drops)+' \u2192 '+'\u{1F338}'.repeat(r.flowers)+(r.drops===r.min?' \u{1F31F}':'')+'\nPebbles '+r.drops+' (min '+r.min+') \u00B7 '+fmtT(r.time)+(r.hint?' \u00B7 hint':'')+'\nKul: '+k.id+' '+k.e+'\n'+link;
+}
+function copyText(t){
+  const fb=()=>{try{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();toast('Result copied. Share it with a friend.')}catch(e){toast('Copy not available here.')}};
+  try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>toast('Result copied. Share it with a friend.'),fb);else fb()}catch(e){fb()}
+}
+
+// ---------- duel ----------
+function duelAfter(){
+  const d=G.duel,ev=G.ev;let gained=0;
+  ev.bloomT.forEach((t,i)=>{if(isFinite(t)&&!G.bl[i]){G.bl[i]=true;gained++}});
+  d.moves++;G.phase='plan';G.runT=0;G.ev=null;G.plan=[];G.times=[];
+  if(G.bl.every(Boolean)){d.winner=d.turn;G.phase='done';G.doneT=0;G.shown=false;sChime();G.rplan=[];updateHUD();return}
+  if(d.moves>=16){d.winner=-1;G.phase='done';G.doneT=0;G.shown=false;G.rplan=[];updateHUD();return}
+  toast(d.names[d.turn]+(d.names[d.turn]==='You'?' bloomed ':' bloomed ')+gained+(gained===1?' flower.':' flowers.'));
+  d.turn^=1;G.locked=d.ai&&d.turn===1;updateHUD();
+  if(G.locked)setTimeout(aiMove,1200);
+}
+function aiMove(){
+  if(!G||G.mode!=='duel'||!G.duel||!G.duel.ai||G.duel.turn!==1||G.phase!=='plan')return;
+  let rem=0;G.bl.forEach((b,i)=>{if(!b)rem|=1<<i});
+  const nodes=[];for(let n=0;n<NN;n++)if(G.valid[n])nodes.push(n);
+  const cands=[];nodes.forEach(n=>{const g=G.cover[n]&rem;if(g)cands.push({n,left:rem&~g})});
+  let pick=cands.find(c=>c.left===0);
+  if(!pick&&cands.length){
+    const safe=cands.filter(c=>!nodes.some(v=>(G.cover[v]&c.left)===c.left));   // do not leave a one-drop finish for the opponent
+    const pool=safe.length?safe:cands;pick=pool[(Math.random()*pool.length)|0];
+  }
+  const n=pick?pick.n:nodes[(Math.random()*nodes.length)|0];
+  G.plan=[n];G.times=[G.elapsed];G.started=true;updateHUD();
+  setTimeout(()=>{if(G&&G.mode==='duel'&&G.phase==='plan')release(true)},700);
+}
+
+// ---------- menus ----------
+function refreshMode(){
+  const k=kulObj();
+  $('modeLine').textContent='Kul '+k.id+' '+k.e+'  \u00B7  Village greenness '+SV.done+' of 7  \u00B7  Streak '+SV.streak.n;
+  $('mStoryS').textContent=SV.done>=7?'All seven chapters complete. Replay any pond to beat your ghost.':'Seven ponds, seven chapters. Next: chapter '+(SV.done+1)+', '+STORY_PONDS[SV.done].name+'.';
+  const db=SV.best['d'+todayStr()];
+  $('mDailyS').textContent='Same pond for everyone today. '+(db?'Your best: '+db.drops+' pebbles, '+fmtT(db.time)+'.':'Race the ghost of your best.');
+  $('mFreeS').textContent='Fresh ponds that adapt to you. Currently level '+SV.level+' of 7.';
+  $('cBreath').textContent='3-breath settle: '+(SV.breath?'on':'off');$('cBreath').classList.toggle('sel',SV.breath);
+}
+function buildStoryList(){
+  const L=$('storyList');L.innerHTML='';
+  STORY_PONDS.forEach((p,i)=>{
+    const b=document.createElement('button');b.className='pitem';b.disabled=i>SV.done;
+    const bst=SV.best[p.id];
+    b.innerHTML='<span class="no">'+(i+1)+'</span><span><b>'+p.name+'</b><small>'+(i>SV.done?'Locked until chapter '+i+' is done':CHAPTERS[i].t+(bst?' \u00B7 best '+bst.drops+' of min '+p.min+' \u00B7 '+fmtT(bst.time):' \u00B7 minimum '+p.min+(p.min===1?' pebble':' pebbles')))+'</small></span>';
+    b.onclick=()=>{audioInit();startStory(i)};L.appendChild(b);
+  });
+}
+function showProgress(){
+  const sv=SV.settle.slice(-14).map(e=>e.v);
+  resultsGraph($('pgSkill'),$('pgSkillCap'));
+  drawGraph($('pgSettle'),sv,1,5);
+  $('pgSettleCap').textContent=sv.length?'How settled you felt after ponds (1 to 5): '+sv.slice(-8).join(' \u2192 '):'After each pond you can note how settled you feel. Your trend appears here.';
+  const nb=Object.keys(SV.best).length;
+  $('pgStats').textContent='Ponds with a personal best: '+nb+'  \u00B7  Daily streak: '+SV.streak.n+'  \u00B7  Story chapters: '+SV.done+' of 7';
+  show('prog');
+}
+
+// ---------- input ----------
+cv.addEventListener('pointermove',e=>{
+  if(ST!=='game'||!G||G.phase!=='plan'){return}
+  const p=toWorld(e),nn=nodeAt(p.x,p.y);G.hover=(nn.d<7&&G.valid[nn.n])?nn.n:-1;
+});
+cv.addEventListener('pointerleave',()=>{if(G)G.hover=-1});
+cv.addEventListener('pointerdown',e=>{
+  audioInit();
+  if(ST!=='game'||!G||G.phase!=='plan'||G.locked)return;
+  const p=toWorld(e),nn=nodeAt(p.x,p.y);
+  if(p.x<-4||p.x>FW+4||p.y<-4||p.y>FH+4||nn.d>=7)return;
+  if(!G.valid[nn.n]){toast('Ripples cannot begin there. Try open water.');return}
+  G.hover=nn.n;const i=G.plan.indexOf(nn.n);
+  if(i>=0)removeAt(i);else place(nn.n);
+});
+window.addEventListener('keydown',e=>{
+  if(ST!=='game'||!G)return;const k=e.key.toLowerCase();
+  if(k===' '||k==='enter'){e.preventDefault();release()}
+  else if(k==='u'||k==='backspace'||k==='z'){e.preventDefault();undo()}
+  else if(k==='r')resetPlan();else if(k==='p')preview();else if(k==='h')hint();
+  else if(k==='escape')$('menuBtn').click();
+});
+$('bUndo').onclick=undo;$('bReset').onclick=resetPlan;$('bPrev').onclick=preview;$('bHint').onclick=hint;$('bGo').onclick=()=>release();
+$('menuBtn').onclick=()=>{
+  if(G&&G.mode==='tut'){SV.tutDone=true;save()}
+  breathTok++;G=null;show('mode');refreshMode();
+};
+$('sndBtn').onclick=()=>{audioInit();SV.snd=!SV.snd;applySound();save()};
+$('rmBtn').onclick=()=>{RM=!RM;SV.rm=RM;applyRM();save()};
+
+// title / kul
+function buildKul(){
+  const g=$('kulGrid');g.innerHTML='';
+  KULS.forEach(k=>{const b=document.createElement('button');b.className='kul'+(SV.kul===k.id?' sel':'');b.innerHTML='<b>'+k.e+'</b>'+k.id+'<br><span>'+k.q+'</span>';
+    b.onclick=()=>{SV.kul=k.id;save();buildKul();$('btnBegin').disabled=false;sTick()};g.appendChild(b)});
+  $('kulBox').style.display=SV.kul&&!buildKul.open?'none':'';
+  $('kulNow').innerHTML=SV.kul?'Your Kul: '+kulObj().id+' '+kulObj().e+' \u00B7 <a href="#" id="kulChange" style="color:#f6c26b">change</a>':'';
+  const a=$('kulChange');if(a)a.onclick=ev=>{ev.preventDefault();buildKul.open=true;buildKul()};
+  $('btnBegin').disabled=!SV.kul;
+}
+$('btnBegin').onclick=()=>{audioInit();if(!SV.seenIntro)startIntro();else if(!SV.tutDone)startTutorial();else{show('mode');refreshMode()}};
+function startIntro(){ip=0;fillIntro();show('intro')}
+function fillIntro(){$('introTitle').textContent=INTRO[ip].t;$('introText').textContent=INTRO[ip].x;$('introNext').textContent=ip<INTRO.length-1?'Next':'Begin the tutorial'}
+function endIntro(){const first=!SV.seenIntro;SV.seenIntro=true;save();if(!SV.tutDone&&first)startTutorial();else{show('mode');refreshMode()}}
+$('introNext').onclick=()=>{sTick();if(ip<INTRO.length-1){ip++;fillIntro()}else endIntro()};
+$('introSkip').onclick=endIntro;
+$('chNext').onclick=()=>{const f=chCb;chCb=null;if(f)f()};
+// mode select
+$('mStory').onclick=()=>{buildStoryList();show('story')};
+$('mDaily').onclick=startDaily;$('mFree').onclick=startFree;$('mDuel').onclick=()=>show('duel');
+$('storyBack').onclick=()=>{show('mode');refreshMode()};
+$('duelBack').onclick=()=>{show('mode');refreshMode()};
+$('duelAI').onclick=()=>startDuel(true);$('duelTwo').onclick=()=>startDuel(false);
+$('cBreath').onclick=()=>{SV.breath=!SV.breath;save();refreshMode()};
+$('cProg').onclick=showProgress;$('pgBack').onclick=()=>{show('mode');refreshMode()};
+$('cTut').onclick=startTutorial;$('cIntro').onclick=()=>{ip=0;fillIntro();show('intro')};
+// results buttons
+$('rNext').onclick=()=>{
+  if(G.mode==='story'){if(G.idx<6)startStory(G.idx+1);else{G=null;show('mode');refreshMode()}}
+  else if(G.mode==='free')startFree();else if(G.mode==='duel')startDuel(G.duel.ai);
+  else{G=null;show('mode');refreshMode()}
+};
+$('rRetry').onclick=()=>{
+  if(G.mode==='story')startStory(G.idx);else if(G.mode==='daily')startDaily();else newGame(G.mode,G.pond,{tip:'The same pond again. Look for a quieter way.'});
+};
+$('rMenu').onclick=()=>{G=null;show('mode');refreshMode()};
+$('rShare').onclick=()=>copyText(shareText());
+(function(){const r=$('rRate');for(let v=1;v<=5;v++){const b=document.createElement('button');b.textContent=v;b.onclick=()=>{
+  if(!G||G.rated)return;G.rated=true;SV.settle.push({d:todayStr(),v});if(SV.settle.length>200)SV.settle.shift();save();
+  [...r.children].forEach((c,i)=>c.classList.toggle('sel',i+1===v));
+  const last=SV.settle.slice(-6).map(e=>e.v);$('rGraphCap').textContent+='  \u00B7  Settled trend: '+last.join(' \u2192 ');toast('Thank you for noticing.')};r.appendChild(b)}})();
+
+// ---------- main loop ----------
+let lastTs=0,hudAcc=0;
+function update(dt){
+  if(!G||ST!=='game')return;
+  if(G.started&&G.phase!=='done')G.elapsed+=dt;
+  hudAcc+=dt;if(hudAcc>.4){hudAcc=0;updateHUD()}
+  const P=G.pond,gap=P.gap||0;
+  if(G.phase==='run'||G.phase==='preview'||G.phase==='done'){
+    G.runT+=dt;
+    if(G.phase==='run'){
+      G.rplan.forEach((n,s)=>{if(!G.dropped[s]&&G.runT>=s*gap){G.dropped[s]=1;sPlop()}});
+      G.ev.bloomT.forEach((t,i)=>{if(isFinite(t)&&!G.sounded[i]&&G.runT>=t){G.sounded[i]=1;sBell(G.bellN++)}});
+      if(G.runT>=G.runEnd)finishRun();
+    }else if(G.phase==='preview'){
+      if(G.runT>=G.runEnd){
+        const n=G.ev.bloomT.filter(isFinite).length;G.phase='plan';G.ev=null;G.runT=0;
+        toast('This plan would bloom '+n+' of '+P.flowers.length+' flowers.');updateHUD();
+      }
+    }else{G.doneT+=dt;if(G.doneT>2.6&&!G.shown)afterComplete()}
+  }
+}
+function draw(now){
+  drawGame(now);
+  if(ST!=='game'&&ST!=='breath'){cx.fillStyle='rgba(10,20,26,.5)';cx.fillRect(0,0,W,H)}
+  if(ST==='intro')drawScene($('introCv').getContext('2d'),520,260,INTRO[ip].s,now);
+  else if(ST==='chapter')drawScene($('chCv').getContext('2d'),520,260,chStage,now);
+}
+function frame(ts){
+  requestAnimationFrame(frame);
+  const now=ts/1000,dt=Math.min(.05,lastTs?now-lastTs:.016);lastTs=now;
+  try{update(dt);draw(now)}catch(e){console.error('Ripple frame error',e)}
+}
+window.addEventListener('resize',resize);
+(function init(){
+  loadSave();
+  RM=SV.rm!==null?!!SV.rm:(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  applyRM();applySound();buildKul();resize();show('title');requestAnimationFrame(frame);
+  // test hook (harmless): lets automated checks read the solver result
+  window.__ripple={solve,evalPlan,STORY_PONDS,genPond,LEVELS};
+})();
+</script>
+</body>
+</html>
