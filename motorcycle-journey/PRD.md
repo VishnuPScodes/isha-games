@@ -23,7 +23,7 @@ Between legs 1→2 and 3→4, and 4→5: a 5-second text card for the sea crossi
 4 landscape kits (city/farmland, alpine, desert, Indian forest) blend gradually over 300 m. Time of day per leg: day, day, dawn, night, sunset.
 
 ## Lead rider
-Generated figure in helmet and riding gear, seen mostly from behind; no likeness. Called "the lead rider". All dialogue is placeholder text in one JS object at the top of the file.
+The player rides with Sadhguru (shown by name in HUD, subtitles and titles). Generated figure in helmet and riding gear, seen mostly from behind. All dialogue is placeholder text in one JS object at the top of the file.
 
 Pacing: keeps 40–150 m ahead; eases to 75% speed if player is 150–400 m behind; doesn't wait beyond 400 m. Brakes and leans in corners.
 

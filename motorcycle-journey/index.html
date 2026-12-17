@@ -100,7 +100,7 @@
   </div>
   <div id="gap"></div>
   <div id="countdown" class="hidden">
-    <div class="cd-label">THE LEAD RIDER IS WAITING</div>
+    <div class="cd-label">SADHGURU IS WAITING</div>
     <div id="cdTime">60</div>
     <div class="cd-hint">Pull up within 15 m of him and stop</div>
   </div>
@@ -113,7 +113,7 @@
 <div id="title" class="screen">
   <div class="eyebrow">London &rarr; Isha Yoga Center</div>
   <h1>The Motorcycle Journey</h1>
-  <p class="lede">Ride behind the lead rider across <span id="titleKm">13,410</span> km of road. It is not a race. Keep him in sight, and when he stops, stop beside him.</p>
+  <p class="lede">Ride with Sadhguru across <span id="titleKm">13,410</span> km of road. It is not a race. Keep him in sight, and when he stops, stop beside him.</p>
   <div class="buttons">
     <button id="btnContinue" class="btn primary hidden" disabled>Continue</button>
     <button id="btnStart" class="btn" disabled>Begin the journey</button>
@@ -216,28 +216,28 @@ for (const leg of LEGS) { LEG_STORY_START.push(TOTAL_STORY_KM); TOTAL_STORY_KM +
 // Placeholder dialogue, keyed by leg id (the stop at the end of that leg). M3 replaces the moments.
 const DIALOGUE = {
   greenwich: [
-    { who: 'The lead rider', text: 'You made it. Good. It is a long road from here.' },
-    { who: 'The lead rider', text: 'Ride at your own pace. I will be ahead, and I will wait at every stop.' },
+    { who: 'Sadhguru', text: 'You made it. Good. It is a long road from here.' },
+    { who: 'Sadhguru', text: 'Ride at your own pace. I will be ahead, and I will wait at every stop.' },
     { who: '', text: '(Placeholder: the first photo and tutorial arrive in a later build.)' },
   ],
   lucerne: [
-    { who: 'The lead rider', text: 'Sit for a minute. Look at the water.' },
-    { who: 'The lead rider', text: 'The soil under these fields took thousands of years to make.' },
+    { who: 'Sadhguru', text: 'Sit for a minute. Look at the water.' },
+    { who: 'Sadhguru', text: 'The soil under these fields took thousands of years to make.' },
     { who: '', text: '(Placeholder: the bench moment arrives in a later build.)' },
   ],
   cappadocia: [
-    { who: 'The lead rider', text: 'Look up. They are rising with the sun.' },
-    { who: 'The lead rider', text: 'Mornings like this are worth the cold.' },
+    { who: 'Sadhguru', text: 'Look up. They are rising with the sun.' },
+    { who: 'Sadhguru', text: 'Mornings like this are worth the cold.' },
     { who: '', text: '(Placeholder: the balloon dawn arrives in a later build.)' },
   ],
   wadirum: [
-    { who: 'The lead rider', text: 'No towns for a while. Just sand and stars.' },
-    { who: 'The lead rider', text: 'Sit by the fire. We ride again before sunrise.' },
+    { who: 'Sadhguru', text: 'No towns for a while. Just sand and stars.' },
+    { who: 'Sadhguru', text: 'Sit by the fire. We ride again before sunrise.' },
     { who: '', text: '(Placeholder: the campfire conversation arrives in a later build.)' },
   ],
   isha: [
-    { who: 'The lead rider', text: 'We are here.' },
-    { who: 'The lead rider', text: 'Thank you for riding with me.' },
+    { who: 'Sadhguru', text: 'We are here.' },
+    { who: 'Sadhguru', text: 'Thank you for riding with me.' },
     { who: '', text: '(Placeholder: the album and credits arrive in a later build.)' },
   ],
 };
@@ -1847,14 +1847,14 @@ function updateHud(dt) {
   if (!atStop) {
     let text, far = false;
     if (lead.phase === 'parked') {
-      text = `The lead rider is waiting \u00b7 ${Math.round(leadDistanceToPlayer())} m`;
+      text = `Sadhguru is waiting \u00b7 ${Math.round(leadDistanceToPlayer())} m`;
     } else {
       const gap = Math.round(lead.s - player.s);
       if (gap >= 0) {
         far = gap > TUNING.lead.gapFar;
-        text = gap > TUNING.lead.gapGiveUp ? `Lead rider out of sight \u00b7 ${gap} m ahead` : `Lead rider ${gap} m ahead`;
+        text = gap > TUNING.lead.gapGiveUp ? `Sadhguru out of sight \u00b7 ${gap} m ahead` : `Sadhguru ${gap} m ahead`;
       } else {
-        text = `Lead rider ${-gap} m behind you`;
+        text = `Sadhguru ${-gap} m behind you`;
       }
     }
     setText(hud.gap, 'gapText', text);
@@ -2132,7 +2132,7 @@ function startRiding() {
   fadeTo(0, TUNING.flow.legFadeIn);
   const leg = world.leg;
   showCenter(`Leg ${world.legIndex + 1} of ${LEGS.length}`, `${leg.from}  \u2192  ${leg.stop}`, 4);
-  showSubtitle('', 'Follow the lead rider. When he stops, stop beside him.', 5);
+  showSubtitle('', 'Follow Sadhguru. When he stops, stop beside him.', 5);
 }
 
 // Called by the LEAD RIDER section when he has parked at the stop.
@@ -2174,7 +2174,7 @@ function showComplete() {
   setHudVisible(false);
   hideCenter(); hideSubtitle(); setPrompt(null);
   $('completeText').textContent =
-    `${formatKm(TOTAL_STORY_KM)} km from Parliament Square, London, to the Isha Yoga Center, riding behind the lead rider all the way.`;
+    `${formatKm(TOTAL_STORY_KM)} km from Parliament Square, London, to the Isha Yoga Center, riding behind Sadhguru all the way.`;
   showScreen('complete');
   setFadeNow(0);
   audio.stopAll();
