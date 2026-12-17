@@ -59,6 +59,10 @@
   .settle button.sel{background:rgba(143,209,192,.3);border-color:var(--jade)}
   table{width:100%;border-collapse:collapse;margin:8px 0;font-size:16px}td,th{padding:6px;border-bottom:1px solid var(--line);color:var(--soft)}th{color:var(--jade);font-weight:500}
   #sayText{white-space:pre-line}
+  #sayLive{color:var(--ink);font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:18px;min-height:0;margin:6px 0}
+  #sayLive:empty{display:none}
+  #cap{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(11vh + env(safe-area-inset-bottom,0px));width:max-content;max-width:min(560px,90vw);text-align:center;font-family:"Iowan Old Style",Palatino,Georgia,serif;font-size:19px;line-height:1.45;color:var(--ink);background:rgba(6,11,18,.78);border:1px solid var(--line);padding:9px 18px;border-radius:16px;z-index:8;pointer-events:none;opacity:0;transition:opacity .5s}
+  #cap.on{opacity:1}
   .sr{position:absolute;left:-9999px}
 </style>
 </head>
@@ -67,7 +71,7 @@
 <div id="zones"><div class="z" id="zL" data-d="L"></div><div class="z" id="zR" data-d="R"></div><div class="z" id="zC" data-d="C"></div><div class="z" id="zB" data-d="B"></div></div>
 <div id="toggles"><button id="tSound">Sound</button><button id="tVoice">Voice</button><button id="tRm">Calm motion</button><button id="tBreath">Breaths</button></div>
 <button id="endBtn">Rest (Esc)</button>
-<div id="playHint">listen</div><div id="prog"><div id="progFill"></div></div>
+<div id="playHint">listen</div><div id="cap" aria-live="polite"></div><div id="prog"><div id="progFill"></div></div>
 
 <section class="screen on" id="sTitle"><div class="panel">
   <h1>Antar</h1>
@@ -86,6 +90,7 @@
   <h2 id="sayTitle"></h2>
   <p id="sayText" style="font-size:19px;color:var(--ink)"></p>
   <p id="sayRule" class="rule"></p>
+  <p id="sayLive" aria-live="polite"></p>
   <div id="pad"><button id="pL">&#9664;</button><button id="pB">&#9650;</button><button id="pC">&#9660;</button><button id="pR">&#9654;</button></div>
   <div id="sayBtns"></div>
 </div></section>
@@ -101,7 +106,7 @@
   <div class="chips" id="focusChips"></div>
   <canvas class="gfx" id="skillG" width="320" height="120"></canvas>
   <p class="tiny" id="skillTxt"></p>
-  <div class="chips"><button class="chip" id="tutAgain">Replay tutorial</button><button class="chip" id="hpAgain">Headphone check</button><button class="chip" id="kulAgain">Change Kul</button></div>
+  <div class="chips"><button class="chip" id="tutAgain">Replay tutorial</button><button class="chip" id="hpAgain">Headphone check</button><button class="chip" id="fbAgain">Front / back example</button><button class="chip" id="kulAgain">Change Kul</button></div>
 </div></section>
 
 <section class="screen" id="sPlay"></section>
@@ -170,26 +175,53 @@ const INTRO = [
  {scene:'river',text:'Her old teacher takes her walking. Each place teaches her ears something new. You will walk beside her, with your eyes closed.'}];
 
 /* ---------- audio engine ---------- */
-let AC, master, bgBus, sfx, verb, noiseW, noiseB, amb = null;
-function audioInit(){
-  if (AC){ if (AC.state === 'suspended') AC.resume(); return; }
-  const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
-  AC = new Ctx();
-  master = AC.createGain(); master.gain.value = S.sound ? 1 : 0;
-  const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
-  bgBus = AC.createGain(); bgBus.gain.value = .4; bgBus.connect(master);
+let AC, master, bgBus, duckG, sfx, verb, noiseW, noiseP, noiseB, crickBuf, amb = null;
+/* Build the whole graph on any context (a live AudioContext, or an OfflineAudioContext for testing).
+   master -> gentle glue compressor -> fast limiter -> speakers, so nothing can clip or pump. */
+function buildGraph(ctx, dest){
+  AC = ctx; const sr = AC.sampleRate;
+  master = AC.createGain(); master.gain.value = S.sound ? .85 : 0;
+  const comp = AC.createDynamicsCompressor(); comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 2.5; comp.attack.value = .02; comp.release.value = .35;
+  const lim = AC.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .001; lim.release.value = .15;
+  master.connect(comp); comp.connect(lim); lim.connect(dest || AC.destination);
+  duckG = AC.createGain(); duckG.gain.value = 1; duckG.connect(master);           // lowered a little while the narrator speaks
+  bgBus = AC.createGain(); bgBus.gain.value = bgLevel(0); bgBus.connect(duckG);
   sfx = AC.createGain(); sfx.gain.value = 1; sfx.connect(master);
-  // generated reverb impulse for a sense of space
-  const len = AC.sampleRate * 1.8, imp = AC.createBuffer(2, len, AC.sampleRate);
-  for (let c=0;c<2;c++){ const d = imp.getChannelData(c); for (let i=0;i<len;i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 2.6); }
-  verb = AC.createConvolver(); verb.buffer = imp; const vg = AC.createGain(); vg.gain.value = .8; verb.connect(vg); vg.connect(master);
-  noiseW = AC.createBuffer(1, AC.sampleRate*3, AC.sampleRate); let d = noiseW.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
-  noiseB = AC.createBuffer(1, AC.sampleRate*3, AC.sampleRate); d = noiseB.getChannelData(0); let last = 0;
-  for (let i=0;i<d.length;i++){ last = (last + .02*(Math.random()*2-1)) / 1.02; d[i] = last * 3.5; }
+  // generated stereo room impulse: decorrelated channels, smooth decay, darkened so tails stay warm
+  const len = Math.floor(sr * 2.2), imp = AC.createBuffer(2, len, sr);
+  for (let c=0;c<2;c++){ const d = imp.getChannelData(c); let lp = 0; for (let i=0;i<len;i++){ lp += .35*((Math.random()*2-1) - lp); d[i] = lp * Math.pow(1 - i/len, 3) * (i < sr*.012 ? i/(sr*.012) : 1); } }
+  verb = AC.createConvolver(); verb.buffer = imp; const vlp = AC.createBiquadFilter(); vlp.type = 'lowpass'; vlp.frequency.value = 4500;
+  const vg = AC.createGain(); vg.gain.value = .55; verb.connect(vlp); vlp.connect(vg); vg.connect(master);
+  // noise sources: white (transients), pink (water, breath), brown (wind, murmur)
+  const N = sr*4;
+  noiseW = AC.createBuffer(1, N, sr); let d = noiseW.getChannelData(0); for (let i=0;i<N;i++) d[i] = Math.random()*2-1;
+  noiseP = AC.createBuffer(1, N, sr); d = noiseP.getChannelData(0);
+  { let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0; for (let i=0;i<N;i++){ const w = Math.random()*2-1; b0=.99886*b0+w*.0555179; b1=.99332*b1+w*.0750759; b2=.969*b2+w*.153852; b3=.8665*b3+w*.3104856; b4=.55*b4+w*.5329522; b5=-.7616*b5-w*.016898; d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11; b6=w*.115926; } }
+  noiseB = AC.createBuffer(1, N, sr); d = noiseB.getChannelData(0); { let last = 0; for (let i=0;i<N;i++){ last = (last + .02*(Math.random()*2-1)) / 1.02; d[i] = last * 3.5; } }
+  // crickets: a looped stereo buffer of soft, irregular chirp trains (two insects, one each side), never a steady whine
+  const CL = sr*5; crickBuf = AC.createBuffer(2, CL, sr);
+  for (let c=0;c<2;c++){ const cd = crickBuf.getChannelData(c), f = c ? 4650 : 4300; let t = Math.random()*.6;
+    while (t < 4.6){ const pulses = 3 + (Math.random()*3|0); for (let p=0;p<pulses;p++){ const s0 = Math.floor((t + p*.045)*sr), pl = Math.floor(.028*sr);
+        for (let i=0;i<pl && s0+i<CL;i++){ const e = Math.sin(Math.PI*i/pl); cd[s0+i] += Math.sin(2*Math.PI*f*i/sr) * e*e * .5; } }
+      t += .5 + Math.random()*.9; } }
 }
-function setSound(){ if (master) master.gain.setTargetAtTime(S.sound ? 1 : 0, AC.currentTime, .05); }
+function audioInit(){
+  if (AC){ if (AC.state !== 'running' && AC.resume) AC.resume().catch(() => {}); return; }
+  const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
+  try { buildGraph(new Ctx()); } catch (e) { AC = null; return; }
+  // iOS Safari: start a silent one-sample buffer inside the user gesture so output is fully unlocked
+  try { const b = AC.createBuffer(1, 1, AC.sampleRate), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0); } catch (e) {}
+  if (AC.state !== 'running' && AC.resume) AC.resume().catch(() => {});
+}
+/* any gesture anywhere re-unlocks audio (iOS needs touchend/click, not pointerdown, and suspends audio when backgrounded) */
+['touchend','click','keydown'].forEach(ev => addEventListener(ev, () => { if (AC) audioInit(); }, {capture:true, passive:true}));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && AC && AC.state !== 'running') AC.resume().catch(() => {}); });
+function setSound(){ if (master) master.gain.setTargetAtTime(S.sound ? .85 : 0, AC.currentTime, .05); }
+function duck(on){ if (duckG) duckG.gain.setTargetAtTime(on ? .6 : 1, AC.currentTime, .25); }
 
-const AMB = {house:{drone:.7,wind:.4},river:{drone:.8,water:1,wind:.3},market:{drone:.5,murmur:1,wind:.2},temple:{drone:1.3,wind:.5,hum:1},
+/* Ambient beds. All are stereo-decorrelated (wide, behind the targets), slow-moving and below 1 kHz in energy,
+   so the centred and side targets stand clearly in front. No bell-like or bird-like tones live in the beds. */
+const AMB = {house:{drone:.7,wind:.45},river:{drone:.6,water:1,wind:.3},market:{drone:.45,murmur:1,wind:.2},temple:{drone:1,wind:.45,hum:1},
   forest:{wind:.8,crickets:1,drone:.5},hall:{drone:1,murmur:.35,wind:.2}};
 const AMBN = {river:'River Dusk',market:'Evening Market',temple:'Temple Courtyard',forest:'Dawn Forest'};
 function lfo(rate, depth, param, nodes){ const o = AC.createOscillator(); o.frequency.value = rate; const g = AC.createGain(); g.gain.value = depth; o.connect(g); g.connect(param); o.start(); nodes.push(o); }
@@ -197,83 +229,140 @@ function startAmbient(name){
   if (!AC) return; stopAmbient();
   const p = AMB[name] || AMB.forest, t = AC.currentTime, nodes = [];
   const bus = AC.createGain(); bus.gain.setValueAtTime(0, t); bus.gain.linearRampToValueAtTime(1, t+3); bus.connect(bgBus);
-  const tone = (type,f,a) => { const o = AC.createOscillator(); o.type = type; o.frequency.value = f; const g = AC.createGain(); g.gain.value = a; o.connect(g); g.connect(bus); o.start(); nodes.push(o); return g; };
-  const noise = buf => { const s = AC.createBufferSource(); s.buffer = buf; s.loop = true; s.start(0, Math.random()*2); nodes.push(s); return s; };
-  const band = (buf, type, f, q, gain) => { const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = AC.createGain(); g.gain.value = gain; noise(buf).connect(fl); fl.connect(g); g.connect(bus); return {fl, g}; };
-  if (p.drone) [[98,.05],[147,.032],[196.5,.02],[49,.04]].forEach(([f,a],i) => { const g = tone('sine', f, a*p.drone); lfo(.07+i*.03, a*p.drone*.4, g.gain, nodes); });
-  if (p.hum) tone('sine', 73.4, .05);
-  if (p.wind){ const w = band(noiseB, 'lowpass', 380, .7, .5*p.wind); lfo(.08, 160, w.fl.frequency, nodes); lfo(.13, .15*p.wind, w.g.gain, nodes); }
-  if (p.water){ const w = band(noiseW, 'bandpass', 1200, .5, .07); lfo(.7, .02, w.g.gain, nodes); lfo(1.9, .015, w.g.gain, nodes);
-    const w2 = band(noiseW, 'bandpass', 2600, .8, .025); lfo(3.3, .012, w2.g.gain, nodes); }
-  if (p.murmur){ const m = band(noiseB, 'bandpass', 420, 1.1, .5*p.murmur); lfo(.35, .2*p.murmur, m.g.gain, nodes);
-    const m2 = band(noiseB, 'bandpass', 720, 1.4, .35*p.murmur); lfo(.23, .15*p.murmur, m2.g.gain, nodes); }
-  if (p.crickets){ const g = tone('sine', 4300, .006); lfo(11, .005, g.gain, nodes); lfo(.17, .003, g.gain, nodes); }
+  const tone = (type,f,a,pan) => { const o = AC.createOscillator(); o.type = type; o.frequency.value = f; const g = AC.createGain(); g.gain.value = a; o.connect(g);
+    if (pan && AC.createStereoPanner){ const sp = AC.createStereoPanner(); sp.pan.value = pan; g.connect(sp); sp.connect(bus); } else g.connect(bus); o.start(); nodes.push(o); return g; };
+  // stereo noise: two reads of the same buffer far apart in time -> uncorrelated left and right
+  const noiseSt = buf => { const m = AC.createChannelMerger(2); [0,1].forEach(ch => { const s = AC.createBufferSource(); s.buffer = buf; s.loop = true; s.start(0, ch*1.9 + Math.random()*.5); s.connect(m, 0, ch); nodes.push(s); }); return m; };
+  const band = (buf, type, f, q, gain) => { const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = AC.createGain(); g.gain.value = gain; noiseSt(buf).connect(fl); fl.connect(g); g.connect(bus); return {fl, g}; };
+  // soft tanpura-like drone on G, spread slightly left/right, each partial breathing at its own slow rate
+  if (p.drone) [[98,.045,-.3],[147,.028,.3],[196,.016,-.15],[294,.007,.15]].forEach(([f,a,pn],i) => { const g = tone('sine', f, a*p.drone, pn); lfo(.06+i*.025, a*p.drone*.35, g.gain, nodes); });
+  if (p.hum) tone('sine', 73.4, .03);
+  if (p.wind){ const w = band(noiseB, 'lowpass', 420, .5, .45*p.wind); lfo(.07, 150, w.fl.frequency, nodes); lfo(.11, .14*p.wind, w.g.gain, nodes); }
+  if (p.water){ const w = band(noiseP, 'bandpass', 700, .7, .22); lfo(.6, .06, w.g.gain, nodes); lfo(1.7, .04, w.g.gain, nodes);
+    const w2 = band(noiseP, 'bandpass', 1500, 1.2, .06); lfo(2.9, .025, w2.g.gain, nodes); lfo(.23, 250, w2.fl.frequency, nodes); }
+  if (p.murmur){ const m = band(noiseB, 'bandpass', 380, 1.2, .42*p.murmur); lfo(.31, .16*p.murmur, m.g.gain, nodes); lfo(.09, 60, m.fl.frequency, nodes);
+    const m2 = band(noiseB, 'bandpass', 640, 1.6, .26*p.murmur); lfo(.19, .1*p.murmur, m2.g.gain, nodes); }
+  if (p.crickets){ const s = AC.createBufferSource(); s.buffer = crickBuf; s.loop = true; const g = AC.createGain(); g.gain.value = .022*p.crickets; s.connect(g); g.connect(bus); s.start(); nodes.push(s); }
   amb = {bus, nodes};
 }
 function stopAmbient(){ if (!amb) return; const a = amb; amb = null; const t = AC.currentTime; a.bus.gain.cancelScheduledValues(t); a.bus.gain.setTargetAtTime(0, t, .5);
   setTimeout(() => a.nodes.forEach(n => { try { n.stop(); } catch (e) {} }), 2500); }
-function setBg(d){ if (bgBus) bgBus.gain.setTargetAtTime(.3 + .65*d, AC.currentTime, .4); }
+const bgLevel = d => .22 + .22*Math.min(1, Math.max(0, d));      // background gain for staircase level d (max .44)
+function setBg(d){ if (bgBus) bgBus.gain.setTargetAtTime(bgLevel(d), AC.currentTime, .4); }
 
-/* output chain for a positioned sound. pos: L, C, R, or B (behind: muffled, softer, more reverberant) */
+/* Output chain for a positioned sound. Returns the input gain node.
+   L / R : near ear full level; far ear -15 dB, 0.6 ms later and shadowed above 1.5 kHz (an interaural level + time cue,
+           so the side is unmistakable without the 'hole in the head' of a hard pan).
+   C     : equal in both ears, drier.
+   B     : behind: darker (low-pass ~1 kHz), roomier (much more reverb), very slightly diffuse. */
 function outFor(pos, vol){
-  const g = AC.createGain(); g.gain.value = vol * (pos === 'B' ? .75 : 1);
-  const p = AC.createStereoPanner ? AC.createStereoPanner() : null;
-  if (p) p.pan.value = pos === 'L' ? -.95 : pos === 'R' ? .95 : 0;
-  let tail = g;
-  if (pos === 'B'){ const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 850; g.connect(lp); tail = lp; }
-  if (p){ tail.connect(p); tail = p; }
-  tail.connect(sfx);
-  const s = AC.createGain(); s.gain.value = pos === 'B' ? .55 : .12; tail.connect(s); s.connect(verb);
+  const g = AC.createGain(); g.gain.value = vol;
+  const m = AC.createChannelMerger(2);
+  const leg = (src, idx, gain, delay, lp) => { let n = src;
+    if (lp){ const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = .5; n.connect(f); n = f; }
+    if (delay){ const dl = AC.createDelay(.01); dl.delayTime.value = delay; n.connect(dl); n = dl; }
+    const a = AC.createGain(); a.gain.value = gain; n.connect(a); a.connect(m, 0, idx); };
+  let send = .1;
+  if (pos === 'L' || pos === 'R'){ const near = pos === 'L' ? 0 : 1; leg(g, near, 1, 0, 0); leg(g, 1 - near, .18, .0006, 1500); }
+  else if (pos === 'B'){ const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1000; lp.Q.value = .4; g.connect(lp);
+    leg(lp, 0, .7, 0, 0); leg(lp, 1, .7, .00025, 0); send = .45; }
+  else { leg(g, 0, .75, 0, 0); leg(g, 1, .75, 0, 0); send = .07; }
+  m.connect(sfx);
+  const s = AC.createGain(); s.gain.value = send; m.connect(s); s.connect(verb);   // post-position send keeps the side in the room
   return g;
 }
 function env(g, t, a, hold, rel, peak){ g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t+a); g.gain.setValueAtTime(peak, t+a+hold); g.gain.exponentialRampToValueAtTime(.0001, t+a+hold+rel); }
+function osc(type, f, dest, t, stop){ const o = AC.createOscillator(); o.type = type; o.frequency.value = f; o.connect(dest); o.start(t); o.stop(stop); return o; }
+function noiseBurst(buf, dest, t, dur){ const n = AC.createBufferSource(); n.buffer = buf; n.connect(dest); n.start(t, Math.random()*2); n.stop(t + dur); return n; }
 const SND = {
-  bell(out, t, f){ f = f || 660; [[1,1],[2.01,.5],[2.76,.45],[4.07,.22],[5.4,.12]].forEach(([r,a],i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f*r;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a*.35, t+.006); g.gain.exponentialRampToValueAtTime(.0001, t + 2.2/(1+i*.55)); o.connect(g); g.connect(out); o.start(t); o.stop(t+2.4); }); },
-  bird(out, t){ const base = 2300 + Math.random()*500; for (let k=0;k<3;k++){ const s = t + k*.14, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine';
-    o.frequency.setValueAtTime(base + k*120, s); o.frequency.exponentialRampToValueAtTime(base*1.5, s+.07); o.frequency.exponentialRampToValueAtTime(base*1.1, s+.11);
-    env(g, s, .01, .05, .06, .28); o.connect(g); g.connect(out); o.start(s); o.stop(s+.2); } },
-  conch(out, t){ const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650; lp.Q.value = 1; lp.connect(out);
-    [196, 197.2].forEach(f => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f*.96, t); o.frequency.linearRampToValueAtTime(f, t+.4); env(g, t, .35, .55, .6, .6); o.connect(g); g.connect(lp); o.start(t); o.stop(t+1.7); });
-    const o2 = AC.createOscillator(), g2 = AC.createGain(); o2.frequency.value = 392; env(g2, t, .4, .4, .5, .1); o2.connect(g2); g2.connect(lp); o2.start(t); o2.stop(t+1.6); },
-  bark(out, t){ [0, .26].forEach(dt => { const s = t + dt, o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter(); o.type = 'sawtooth';
-    o.frequency.setValueAtTime(300, s); o.frequency.exponentialRampToValueAtTime(130, s+.16); lp.type = 'lowpass'; lp.frequency.value = 650; lp.Q.value = 3;
-    env(g, s, .015, .04, .12, .7); o.connect(lp); lp.connect(g); g.connect(out); o.start(s); o.stop(s+.25);
-    const n = AC.createBufferSource(); n.buffer = noiseW; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 1.5; const ng = AC.createGain(); env(ng, s, .005, .02, .08, .25);
-    n.connect(bp); bp.connect(ng); ng.connect(out); n.start(s, Math.random()); n.stop(s+.15); }); },
-  horn(out, t){ const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 780; lp.connect(out);
-    [0, .3].forEach(dt => [220, 277].forEach(f => { const s = t + dt, o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; env(g, s, .04, .14, .1, .5); o.connect(g); g.connect(lp); o.start(s); o.stop(s+.4); })); }
+  /* small bronze bell: inharmonic partials (hum, prime, minor-third tierce, quint, nominal, upper partials), each decaying at
+     its own rate (low ones ring longest), prime and nominal doubled with a slight detune for a living shimmer, plus a soft strike */
+  bell(out, t, f){ f = f || 660;
+    [[.5,.16,3.4],[1,1,3],[1.003,.5,3],[1.19,.32,1.9],[1.5,.2,1.5],[2,.42,1.7],[2.006,.2,1.7],[2.74,.22,1],[3.76,.12,.65],[5.4,.06,.4]].forEach(([r,a,dec]) => {
+      const g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a*.3, t+.004); g.gain.exponentialRampToValueAtTime(.0001, t+dec);
+      g.connect(out); osc('sine', f*r, g, t, t+dec+.05); });
+    const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = Math.min(9000, f*6); bp.Q.value = 2; const ng = AC.createGain(); env(ng, t, .001, .002, .025, .12);
+    bp.connect(ng); ng.connect(out); noiseBurst(noiseW, bp, t, .05); },
+  /* songbird: three quick FM chirps, each an up-then-down sweep with a fast warble, rising slightly through the phrase */
+  bird(out, t){ const base = 2500 + Math.random()*400;
+    for (let k=0;k<3;k++){ const s = t + k*.12, f0 = base*(1 + k*.06), g = AC.createGain();
+      const o = osc('sine', f0*.8, g, s, s+.14); o.frequency.setValueAtTime(f0*.8, s); o.frequency.exponentialRampToValueAtTime(f0*1.35, s+.04); o.frequency.exponentialRampToValueAtTime(f0*.95, s+.09);
+      const mod = AC.createOscillator(), md = AC.createGain(); mod.frequency.value = 55 + k*8; md.gain.value = f0*.05; mod.connect(md); md.connect(o.frequency); mod.start(s); mod.stop(s+.14);
+      env(g, s, .008, .035, .06, .3); g.connect(out); } },
+  /* conch (shankha): a breathy low tone that swells slowly, brightens as it swells, then sighs away */
+  conch(out, t){ const f = 175, lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = .8; lp.connect(out);
+    lp.frequency.setValueAtTime(350, t); lp.frequency.linearRampToValueAtTime(1300, t+.6); lp.frequency.linearRampToValueAtTime(600, t+1.6);
+    const tg = AC.createGain(); env(tg, t, .55, .4, .7, .22); tg.connect(lp);
+    [f, f*1.004].forEach(fr => { const o = osc('sawtooth', fr, tg, t, t+1.8); o.frequency.setValueAtTime(fr*.97, t); o.frequency.linearRampToValueAtTime(fr, t+.5); });
+    osc('sine', f, tg, t, t+1.8);
+    const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f*4; bp.Q.value = 1.5; const bg = AC.createGain(); env(bg, t, .5, .4, .6, .5);
+    bp.connect(bg); bg.connect(out); noiseBurst(noiseP, bp, t, 1.7); },
+  /* distractor: a rounded, distant "wuf-wuf" (noisy pitch drop, low-passed so it is never sharp) */
+  bark(out, t){ [0, .25].forEach((dt, i) => { const s = t + dt, lp = AC.createBiquadFilter(), g = AC.createGain(); lp.type = 'lowpass'; lp.Q.value = 1;
+    lp.frequency.setValueAtTime(1100, s); lp.frequency.exponentialRampToValueAtTime(450, s+.15); lp.connect(g); g.connect(out); env(g, s, .012, .03, .11, .5);
+    const o = osc('sawtooth', 380 - i*30, lp, s, s+.2); o.frequency.exponentialRampToValueAtTime(170, s+.14);
+    const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 650; bp.Q.value = .9; bp.connect(lp); const nb = AC.createGain(); nb.gain.value = .35;
+    noiseBurst(noiseW, nb, s, .16); nb.connect(bp); }); },
+  /* distractor: a cart's squeeze horn: two short nasal "parp" honks (square wave through a nasal formant) */
+  horn(out, t){ [0, .3].forEach(dt => { const s = t + dt, bp = AC.createBiquadFilter(), lp = AC.createBiquadFilter(), g = AC.createGain();
+    bp.type = 'bandpass'; bp.frequency.value = 950; bp.Q.value = 2.2; lp.type = 'lowpass'; lp.frequency.value = 2000; bp.connect(lp); lp.connect(g); g.connect(out); env(g, s, .025, .11, .08, .7);
+    const o = osc('square', 320, bp, s, s+.3); o.frequency.setValueAtTime(320, s); o.frequency.linearRampToValueAtTime(300, s+.2); }); }
 };
-const NORM = {bell:1,bird:1,conch:1,bark:.55,horn:.5};
+/* loudness normalisation per voice (measured offline): targets equal; distractors clearly softer */
+const NORM = {bell:1,bird:.8,conch:.75,bark:.5,horn:.42};
 function voice(name, pos, t, vol, f){ SND[name](outFor(pos, vol*NORM[name]), t, f); }
 const NOTE = {L:392, C:523.25, R:659.25};
-function chime(){ if (!AC) return; const t = AC.currentTime + .02; [[880,.1],[1320,.06]].forEach(([f,a],i) => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t+i*.07);
-  g.gain.linearRampToValueAtTime(a, t+i*.07+.01); g.gain.exponentialRampToValueAtTime(.0001, t+i*.07+1); o.connect(g); g.connect(sfx); o.start(t+i*.07); o.stop(t+i*.07+1.1); }); }
-function tick(t){ const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1760; env(g, t, .005, .02, .1, .07); o.connect(g); g.connect(sfx); o.start(t); o.stop(t+.2); }
-function pad(){ if (!AC) return; const t = AC.currentTime; [196, 294].forEach(f => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05, t+2.2); g.gain.linearRampToValueAtTime(0, t+4.4); o.connect(g); g.connect(sfx); o.start(t); o.stop(t+4.5); }); }
+/* correct-answer feedback: a tiny high glass "ting", shorter, higher and softer than any target bell */
+function chime(){ if (!AC) return; const t = AC.currentTime + .02; [[1760,.08],[2637,.045]].forEach(([f,a],i) => { const s = t + i*.06, g = AC.createGain(); g.gain.setValueAtTime(0, s);
+  g.gain.linearRampToValueAtTime(a, s+.005); g.gain.exponentialRampToValueAtTime(.0001, s+.6); g.connect(sfx); osc('sine', f, g, s, s+.65); }); }
+function tick(t){ const g = AC.createGain(); env(g, t, .003, .01, .06, .12); g.connect(sfx); osc('triangle', 1200, g, t, t+.1); }
+function pad(){ if (!AC) return; const t = AC.currentTime; [196, 294].forEach(f => { const g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.04, t+2.2); g.gain.linearRampToValueAtTime(0, t+4.4); g.connect(sfx); osc('sine', f, g, t, t+4.5); }); }
 
 /* ---------- narrator (Web Speech API with on-screen text fallback) ---------- */
-let narrDone = null, narrTimer = null;
-function pickVoice(){ const vs = window.speechSynthesis ? speechSynthesis.getVoices() : []; return vs.find(v => /en[-_](GB|IN)/i.test(v.lang) && /female|samantha|veena|google/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang)) || null; }
+let narrDone = null, narrTimer = null, VOICES = [];
+/* voices load asynchronously in most browsers: cache them and refresh on voiceschanged */
+function loadVoices(){ try { VOICES = speechSynthesis.getVoices() || []; } catch (e) {} }
+if (window.speechSynthesis){ loadVoices(); try { speechSynthesis.addEventListener('voiceschanged', loadVoices); } catch (e) { speechSynthesis.onvoiceschanged = loadVoices; } }
+function pickVoice(){ if (!VOICES.length) loadVoices(); const en = VOICES.filter(v => /^en/i.test(v.lang));
+  return en.find(v => /en[-_]IN/i.test(v.lang)) || en.find(v => /en[-_]GB/i.test(v.lang) && /female|google|serena|kate|martha|stephanie|libby|sonia/i.test(v.name)) ||
+    en.find(v => /samantha|karen|moira|tessa|veena/i.test(v.name)) || en.find(v => v.default) || en[0] || null; }
+const readMs = text => 1400 + text.length*55;          // time to read the on-screen text when there is no voice
+/* split long text into sentence-sized utterances (Chrome silently stops utterances longer than ~15 s) */
+function chunks(text){ const parts = text.match(/[^.!?]+[.!?]+["']?\s*|[^.!?]+$/g) || [text], out = []; let cur = '';
+  parts.forEach(p => { if ((cur + p).length > 170 && cur){ out.push(cur.trim()); cur = ''; } cur += p; }); if (cur.trim()) out.push(cur.trim()); return out; }
 function say(text){
+  const ss = window.speechSynthesis, wasBusy = !!(ss && (ss.speaking || ss.pending));
   cancelSay();
   return new Promise(res => {
-    let fin = false; const done = () => { if (fin) return; fin = true; clearTimeout(narrTimer); narrDone = null; res(); }; narrDone = done;
-    const ss = window.speechSynthesis;
-    if (!S.voice || !ss || typeof SpeechSynthesisUtterance === 'undefined'){ narrTimer = setTimeout(done, 1200 + text.length*48); return; }
-    try { const u = new SpeechSynthesisUtterance(text); u.rate = .9; u.pitch = .95; u.volume = .9; const v = pickVoice(); if (v) u.voice = v; u.onend = done; u.onerror = done; ss.speak(u);
-      narrTimer = setTimeout(done, text.length*95 + 4000); } catch (e) { narrTimer = setTimeout(done, 1200 + text.length*48); }
+    let fin = false; const t0 = performance.now();
+    const done = () => { if (fin) return; fin = true; clearTimeout(narrTimer); narrDone = null; duck(false); res(); }; narrDone = done;
+    const fallback = () => { if (fin) return; clearTimeout(narrTimer); narrTimer = setTimeout(done, Math.max(0, readMs(text) - (performance.now() - t0))); };
+    if (!S.voice || !ss || typeof SpeechSynthesisUtterance === 'undefined'){ narrTimer = setTimeout(done, readMs(text)); return; }
+    const go = () => { if (fin) return;
+      try { const v = pickVoice(), cs = chunks(text); duck(true); if (ss.paused) ss.resume();
+        cs.forEach((c, i) => { const u = new SpeechSynthesisUtterance(c); u.rate = .9; u.pitch = 1; u.volume = 1; if (v){ u.voice = v; u.lang = v.lang; } else u.lang = 'en-IN';
+          if (i === cs.length - 1) u.onend = done;
+          u.onerror = e => { if (e && (e.error === 'interrupted' || e.error === 'canceled')) return; fallback(); };   // blocked or failed: leave time to read instead
+          ss.speak(u); });
+        narrTimer = setTimeout(done, text.length*95 + 5000); } catch (e) { fallback(); } };
+    // some engines drop a speak() issued in the same tick as cancel(): give the cancel a moment, but only when something was playing
+    if (wasBusy) narrTimer = setTimeout(go, 90); else go();
   });
 }
-function cancelSay(){ clearTimeout(narrTimer); try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} if (narrDone) narrDone(); }
+function cancelSay(){ clearTimeout(narrTimer); try { if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); } catch (e) {} if (narrDone) narrDone(); }
 
 /* ---------- flow control ---------- */
 const ABORT = {};
 let RUN = 0, finishRes = null;
 const input = {accept:false, cb:null};
-function newFlow(){ RUN++; cancelSay(); input.accept = false; input.cb = null; if (finishRes){ const f = finishRes; finishRes = null; f(); } $('zones').classList.remove('on'); document.body.classList.remove('playing'); $('endBtn').style.display = 'none'; return RUN; }
+function newFlow(){ RUN++; cancelSay(); $('cap').classList.remove('on'); input.accept = false; input.cb = null; if (finishRes){ const f = finishRes; finishRes = null; f(); } $('zones').classList.remove('on'); document.body.classList.remove('playing'); $('endBtn').style.display = 'none'; return RUN; }
 function wait(ms){ const tk = RUN; return new Promise((res, rej) => setTimeout(() => tk === RUN ? res() : rej(ABORT), ms)); }
-async function sayW(text){ const tk = RUN; await say(text); if (tk !== RUN) throw ABORT; }
+/* narrate inside a flow, always showing the words: in the open panel, or as a caption over the play screen */
+async function sayW(text){ const tk = RUN, inPanel = $('sSay').classList.contains('on');
+  if (inPanel){ if ($('sayText').textContent.trim() !== text.trim()) $('sayLive').textContent = text; }
+  else { $('cap').textContent = text; $('cap').classList.add('on'); }
+  try { await say(text); } finally { if (!inPanel && $('cap').textContent === text) $('cap').classList.remove('on'); }
+  if (tk !== RUN) throw ABORT; }
 function guard(fn){ return async (...a) => { try { await fn(...a); } catch (e) { if (e !== ABORT) throw e; } }; }
 
 /* ---------- screens, scenes, background ---------- */
@@ -315,7 +404,7 @@ requestAnimationFrame(frame);
 function showSay(o){
   scene = o.scene || null;
   $('sayTitle').textContent = o.title || ''; $('sayTitle').style.display = o.title ? '' : 'none';
-  $('sayText').textContent = o.text || ''; $('sayRule').textContent = o.rule || ''; $('sayRule').style.display = o.rule ? '' : 'none';
+  $('sayText').textContent = o.text || ''; $('sayLive').textContent = ''; $('sayRule').textContent = o.rule || ''; $('sayRule').style.display = o.rule ? '' : 'none';
   const bx = $('sayBtns'); bx.innerHTML = ''; sayPrimary = null;
   (o.btns || []).forEach((b, i) => { const e = document.createElement('button'); e.className = 'btn' + (b.ghost ? ' ghost' : ''); e.textContent = b.label;
     e.onclick = () => { audioInit(); b.fn(); }; bx.appendChild(e); if (i === 0) sayPrimary = b.fn; });
@@ -372,6 +461,25 @@ function askDir(snd, pos, ms){
     if (AC) voice(snd, pos, AC.currentTime + .05, .85);
   });
 }
+/* a short, explicit example of the front / behind cue, heard against the real background, then two practice tries */
+async function behindDemo(){
+  const tk = RUN; if (!AC){ S.fbDemo = true; save(); return; }
+  showSay({title:'In front, and behind', text:'A sound in front of you is clear and close. The same sound behind you is darker, softer and more distant, like a voice from the next room.', rule:'Front: down arrow (or tap the middle). Behind: up arrow (or tap the top of the middle).', pad:true, padB:true, speak:false,
+    btns:[{label:'Skip example',ghost:true,fn:()=>{ S.fbDemo = true; save(); cancelSay(); if (finishRes) finishRes(); skipDemo = true; }}]});
+  skipDemo = false;
+  await sayW('Listen. A bell in front of you.'); if (skipDemo) return; await wait(300); voice('bell', 'C', AC.currentTime + .05, .8); await wait(2600);
+  if (skipDemo) return; await sayW('And the same bell, behind you.'); if (skipDemo) return; await wait(300); voice('bell', 'B', AC.currentTime + .05, .8); await wait(2600);
+  if (skipDemo) return; await sayW('Front, then behind, once more. This time the conch.'); if (skipDemo) return;
+  await wait(300); voice('conch', 'C', AC.currentTime + .05, .8); await wait(2400); voice('conch', 'B', AC.currentTime + .05, .8); await wait(2600);
+  if (skipDemo) return; await sayW('Now you try. Down arrow for front, up arrow for behind.');
+  for (const pos of (Math.random() < .5 ? ['B','C'] : ['C','B'])){
+    for (let k=0;k<2 && !skipDemo;k++){ await wait(800); const d = await askDir('bell', pos, 6000); if (tk !== RUN) throw ABORT; if (skipDemo) break;
+      if (d === pos){ chime(); await wait(600); break; } await sayW(pos === 'B' ? 'That one was behind you: darker and further. The up arrow.' : 'That one was in front: clear and close. The down arrow.'); }
+  }
+  if (!skipDemo) await sayW('Good. Behind is subtle. Take your time with it.');
+  S.fbDemo = true; save();
+}
+let skipDemo = false;
 async function tutorial(){
   const tk = RUN;
   showSay({title:'Learn by listening', text:'About twenty seconds. Listen, and answer with an arrow.', btns:[{label:'Skip tutorial',ghost:true,fn:()=>{ S.tut = true; save(); newFlow(); openModes(); }}], pad:true, speak:false});
@@ -423,6 +531,7 @@ $('mDuel').onclick = () => startDaily(true);
 $('mPractice').onclick = () => startPractice();
 $('tutAgain').onclick = () => { S.tut = false; afterHP(); };
 $('hpAgain').onclick = () => hpOnly();
+$('fbAgain').onclick = guard(async () => { newFlow(); startAmbient('forest'); await behindDemo(); openModes(); });
 $('kulAgain').onclick = openKul;
 
 /* ---------- trial generation ---------- */
@@ -431,11 +540,14 @@ function genTrial(type, r, d, ch){
   const pick = a => a[Math.floor(r()*a.length)], p3 = ['L','C','R'];
   if (type === 'dir') return {type, pos:pick(p3), snd:pick(['bell','bird','conch'])};
   if (type === 'dist') return {type, pos:pick(p3), snd:pick(['bark','horn'])};
-  if (type === 'fb') return {type, pos:pick(['L','R','C','B','C','B']), snd:pick(['bell','bird','conch'])};
+  if (type === 'fb'){ const pos = pick(['L','R','C','B','C','B']); return {type, pos, snd:pick(pos === 'B' ? ['bell','conch'] : ['bell','bird','conch'])}; }
   if (type === 'ovl'){ const p = pick(p3); let q; do q = pick(p3); while (q === p); return {type, pos:p, snd:'bell', comp:{snd:pick(['bird','conch','bark','horn']), pos:q}, delay:r()*.12}; }
   const len = 3 + (ch >= 7 || d > .55 ? 1 : 0) + (d > .85 ? 1 : 0); const seq = []; for (let i=0;i<len;i++) seq.push(pick(p3)); return {type:'mel', seq, pos:seq[0]};
 }
-const P = d => ({tv:.95 - .6*d, bg:.3 + .65*d, gap:2.4 - 1.3*d, win:2.3 - .6*d});
+/* staircase parameters. Harder = softer targets, fuller background, shorter gaps and windows. Floors keep every target
+   comfortably above the loudest bed (measured offline with OfflineAudioContext: >= ~9 dB broadband at d = 1, behind included;
+   more in practice, since the beds sit low in frequency and are decorrelated left/right). */
+const P = d => ({tv:.9 - .25*d, bg:bgLevel(d), gap:2.4 - 1.2*d, win:2.4 - .6*d});
 
 /* ---------- round engine ---------- */
 function playTrialSounds(t, pr){
@@ -450,6 +562,7 @@ const EMO = {hit:'🟩', rej:'🟦', wrong:'🟧', fa:'🟧', miss:'⬛'};
 /* cfg: {mode, ch, n, adaptive, genFn(i, d) | list, d0, amb, key, label, fbOn} */
 async function runRound(cfg){
   const tk = newFlow(); const R = {codes:[], rts:[], stats:newStats(), score:0, hits:0, n:cfg.n};
+  if (cfg.fbOn && !S.fbDemo){ startAmbient(cfg.amb); setBg(cfg.d0); await behindDemo(); }
   let d = cfg.d0; scene = null; show('sPlay'); document.body.classList.add('playing'); $('endBtn').style.display = 'block';
   $('zones').classList.add('on'); $('zones').classList.toggle('fb', !!cfg.fbOn); $('progFill').style.width = '0%';
   startAmbient(cfg.amb); setBg(d);
@@ -457,7 +570,7 @@ async function runRound(cfg){
   if (S.breaths){ $('playHint').textContent = 'breathe'; await sayW('Three slow breaths.'); guide = {t0:performance.now()}; skipFlag = false;
     for (let b=0;b<3 && !skipFlag;b++){ pad(); for (let k=0;k<44 && !skipFlag;k++) await wait(100); }
     guide = null; await wait(900); }
-  $('playHint').textContent = 'listen';
+  $('playHint').textContent = TOUCH ? (cfg.fbOn ? 'tap left · middle · right  ·  top middle: behind' : 'tap left · middle · right') : 'listen';
   await wait(1200);
   for (let i=0;i<cfg.n;i++){
     const t = cfg.list ? cfg.list[i] : cfg.genFn(d); const dd = t.d != null ? t.d : d, pr = P(dd), gapMs = (t.gap != null ? t.gap : pr.gap + Math.random()*.8) * 1000;
@@ -465,7 +578,7 @@ async function runRound(cfg){
     const info = playTrialSounds(t, pr), t0 = performance.now() + 60; let resp = [];
     const need = t.type === 'mel' ? t.seq.length : 1, winMs = t.type === 'mel' ? info.dur + 2200 + need*1300 : pr.win*1000;
     await new Promise(res => { finishRes = res; const to = setTimeout(res, winMs); input.accept = true;
-      input.cb = dir => { const now = performance.now(); if (t.type === 'mel' && now < t0 + info.dur) return; resp.push({dir, rt:now - t0 - (t.type === 'mel' ? info.dur : 0)}); if (t.type === 'mel' ? resp.length >= need : true){ clearTimeout(to); res(); } }; });
+      input.cb = dir => { const now = performance.now(); if (t.type === 'mel' && now < t0 + info.dur) return; resp.push({dir, rt:Math.max(0, now - t0 - (t.type === 'mel' ? info.dur : 0))}); if (t.type === 'mel' ? resp.length >= need : true){ clearTimeout(to); res(); } }; });
     input.accept = false; input.cb = null; finishRes = null; if (tk !== RUN) throw ABORT;
     let code, ok = false;
     if (t.type === 'dist'){ ok = !resp.length; code = ok ? 'rej' : 'fa'; R.stats.X.t++; if (ok) R.stats.X.h++; }
@@ -586,7 +699,8 @@ function toast(m){ const d = document.createElement('div'); d.textContent = m; d
 
 /* ---------- input ---------- */
 const KEYMAP = {ArrowLeft:'L', ArrowRight:'R', ArrowDown:'C', ArrowUp:'B', a:'L', d:'R', s:'C', w:'B'};
-function press(dir){ if (input.accept && input.cb) input.cb(dir); }
+function press(dir){ if (input.accept && input.cb) input.cb(dir); else if (guide) skipFlag = true; }
+const TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 addEventListener('keydown', e => {
   if (e.repeat) return;
   const dir = KEYMAP[e.key];
