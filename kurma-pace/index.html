@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10231f">
+<title>Kurma's Pace · A Steadiness Race</title>
+<style>
+  :root{--ink:#eef3e6;--soft:#c3d3bb;--gold:#ecc96e;--leaf:#7fcfb0;--panel:rgba(13,33,30,.82);--line:rgba(190,230,200,.28)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#10231f;color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  h1,h2,h3,.serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:500;letter-spacing:.02em}
+  .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;z-index:5;pointer-events:none}
+  .screen.on{display:flex}
+  .panel{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:24px 24px 20px;
+    max-width:480px;width:100%;text-align:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    box-shadow:0 20px 60px rgba(0,0,0,.4);animation:rise .7s cubic-bezier(.2,.8,.2,1);max-height:calc(100vh - 32px);overflow:auto}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  body.rm .panel{animation:none}
+  h1{font-size:46px;margin:4px 0 2px;color:var(--gold);text-shadow:0 0 24px rgba(236,201,110,.3)}
+  h2{font-size:26px;margin:2px 0 8px;color:var(--gold)}
+  h3{font-size:19px;margin:4px 0;color:var(--leaf)}
+  p{line-height:1.55;color:var(--soft);margin:8px 0;font-size:16px}
+  .tiny{font-size:13px;color:#9fb59a}
+  button{font:inherit;cursor:pointer;border:none;color:inherit}
+  button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .btn{display:inline-block;background:linear-gradient(180deg,#f3dc92,#d6ad4c);color:#1d2a12;font-weight:600;padding:12px 26px;
+    border-radius:999px;font-size:17px;margin:6px 4px;box-shadow:0 6px 18px rgba(214,173,76,.28);transition:transform .15s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+  .kul{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:14px 8px;transition:background .2s}
+  .kul:hover,.kul.sel{background:rgba(236,201,110,.16);border-color:var(--gold)}
+  .kul b{display:block;font-size:32px;margin-bottom:4px}
+  .kul span{font-size:13px;color:var(--soft)}
+  .mode{display:block;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:13px 16px;margin:8px 0;transition:background .2s}
+  .mode:hover{background:rgba(127,207,176,.14);border-color:var(--leaf)}
+  .mode b{font-family:Georgia,serif;font-weight:500;font-size:19px;color:var(--gold)}
+  .mode small{display:block;color:var(--soft);font-size:14px;margin-top:2px}
+  .chips{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+  .chip{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:8px 15px;font-size:15px}
+  .chip[disabled]{opacity:.45;cursor:default}
+  .chip.sel{background:rgba(236,201,110,.24);border-color:var(--gold)}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;text-align:left}
+  .toggle{min-width:84px;border-radius:999px;padding:8px 14px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:15px}
+  .toggle.on{background:rgba(127,207,176,.25);border-color:var(--leaf)}
+  #topbtns{position:fixed;top:12px;right:12px;z-index:9;display:flex;gap:8px}
+  #topbtns button,#leave{background:rgba(13,33,30,.65);border:1px solid var(--line);border-radius:999px;padding:8px 13px;font-size:15px;backdrop-filter:blur(6px)}
+  body.playing #topbtns{display:none}
+  #leave{position:fixed;top:12px;left:12px;z-index:9;display:none}
+  body.playing #leave{display:block}
+  #hint{position:fixed;left:0;right:0;top:80px;text-align:center;z-index:4;pointer-events:none;padding:0 20px;
+    font-family:Georgia,serif;font-size:21px;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.7);transition:opacity .6s;opacity:0}
+  #hint.on{opacity:1}
+  #pads{position:fixed;left:8px;right:8px;bottom:8px;z-index:6;display:none;gap:8px}
+  #pads.on{display:flex}
+  .pad{flex:1;height:68px;border-radius:18px;background:rgba(13,33,30,.7);border:3px solid;font-size:17px;font-weight:600;touch-action:manipulation}
+  .pad small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+  #skipB{position:fixed;left:50%;bottom:7vh;transform:translateX(-50%);z-index:7;display:none}
+  #skipB.on{display:block}
+  canvas.scene{width:100%;aspect-ratio:2/1;border-radius:14px;display:block;margin:0 0 12px;border:1px solid var(--line)}
+  .story{font-size:17px;text-align:left;color:var(--ink)}
+  table{width:100%;border-collapse:collapse;margin:8px 0;font-size:15px}
+  td,th{padding:5px 6px;text-align:left;border-bottom:1px solid var(--line)}
+  th{color:var(--leaf);font-weight:500;font-size:13px}
+  .stat{display:flex;gap:8px;margin:10px 0}
+  .stat div{flex:1;background:rgba(255,255,255,.05);border-radius:12px;padding:8px 4px}
+  .stat b{display:block;font-size:22px;color:var(--gold);font-family:Georgia,serif;font-weight:500}
+  .stat span{font-size:12px;color:var(--soft)}
+  .badge{display:inline-block;border:1px solid var(--gold);color:var(--gold);border-radius:999px;padding:3px 12px;font-size:14px;margin:4px}
+  #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(13,33,30,.92);border:1px solid var(--line);border-radius:999px;padding:10px 20px;z-index:20;opacity:0;transition:opacity .4s;pointer-events:none;max-width:90vw;text-align:center}
+  #toast.on{opacity:1}
+  @media(max-width:480px){h1{font-size:38px}.panel{padding:20px 16px 16px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint" aria-live="polite"></div>
+<button id="leave" class="chip">Leave race (Esc)</button>
+<div id="pads"></div>
+<button id="skipB" class="btn ghost">Skip breaths</button>
+<div id="topbtns"><button id="sndBtn" aria-label="Toggle sound">Sound: on</button><button id="gearBtn" aria-label="Settings">Settings</button></div>
+<div id="toast"></div>
+
+<!-- Title -->
+<section class="screen" id="sTitle"><div class="panel">
+  <div style="font-size:54px">🐢</div>
+  <h1>Kurma's Pace</h1>
+  <p class="serif" style="font-size:20px;color:var(--ink)">A steadiness race where consistency beats speed.</p>
+  <p>Tap at the same gentle interval, again and again. The metronome speaks for four beats, then falls silent. The pace is yours to keep.</p>
+  <button class="btn" id="beginBtn">Begin</button>
+  <p class="tiny">A playful exercise in keeping a regular rhythm. Space or touch to tap.</p>
+</div></section>
+
+<!-- Kul -->
+<section class="screen" id="sKul"><div class="panel">
+  <h2>Choose your Kul</h2>
+  <p>Your Kul is the family you race for. It appears on your results.</p>
+  <div class="grid" id="kulGrid"></div>
+</div></section>
+
+<!-- Intro story -->
+<section class="screen" id="sIntro"><div class="panel">
+  <canvas class="scene" id="introScene" width="640" height="320"></canvas>
+  <p class="story" id="introText"></p>
+  <div class="tiny" id="introDots"></div>
+  <button class="btn" id="introNext">Next</button>
+</div></section>
+
+<!-- Modes -->
+<section class="screen" id="sModes"><div class="panel">
+  <h2>Where shall we walk?</h2>
+  <div id="modeBadge" class="badge"></div>
+  <button class="mode" id="mStory"><b>Story (solo)</b><small>Seven levels, seven chapters of Kurma's tale. Race the hare, the deer and the peacock, and the ghost of your best run.</small></button>
+  <button class="mode" id="mDaily"><b>Daily Course (solo)</b><small id="dailySub"></small></button>
+  <button class="mode" id="mPractice"><b>Free Practice (solo)</b><small>Pick any tempo and keep your pace, racing only your own ghost.</small></button>
+  <button class="mode" id="mDuel"><b>Pass-and-Play (optional, 2 to 4 players)</b><small>One keyboard: Space, Enter, A, L. Or touch pads. First to the finish through steadiness wins.</small></button>
+  <div class="chips"><button class="chip" id="mProgress">My progress</button><button class="chip" id="mTut">Replay tutorial</button><button class="chip" id="mKul">Change Kul</button></div>
+</div></section>
+
+<!-- Story list -->
+<section class="screen" id="sStory"><div class="panel">
+  <h2>The Seven Chapters</h2>
+  <p class="tiny">Finish a level to unlock its chapter. Winning is lovely, finishing is enough.</p>
+  <div id="storyList"></div>
+  <button class="btn ghost" id="storyBack">Back</button>
+</div></section>
+
+<!-- Chapter -->
+<section class="screen" id="sChapter"><div class="panel">
+  <canvas class="scene" id="chapScene" width="640" height="320"></canvas>
+  <h2 id="chapTitle"></h2>
+  <p class="story" id="chapText"></p>
+  <button class="btn" id="chapNext">Continue</button>
+</div></section>
+
+<!-- Pick (duel / practice) -->
+<section class="screen" id="sPick"><div class="panel">
+  <h2 id="pickTitle"></h2>
+  <div id="pickPlayers"><p>Players</p><div class="chips" id="pickN"></div>
+    <p class="tiny" id="pickKeys"></p></div>
+  <p>Tempo (seconds between taps)</p><div class="chips" id="pickLvl"></div>
+  <button class="btn" id="pickGo">Start</button><button class="btn ghost" id="pickBack">Back</button>
+</div></section>
+
+<!-- Results -->
+<section class="screen" id="sResults"><div class="panel">
+  <h2 id="resTitle"></h2>
+  <div id="resBadge"></div>
+  <p id="resLine"></p>
+  <div class="stat" id="resStats"></div>
+  <table id="resTable"></table>
+  <div id="resExtra"></div>
+  <p style="margin-top:12px">How settled do you feel? (1 to 5)</p>
+  <div class="chips" id="settleChips"></div>
+  <p class="tiny" id="settleNote"></p>
+  <div>
+    <button class="btn" id="resNext">Continue</button>
+    <button class="btn ghost" id="resRetry">Race again</button>
+    <button class="btn ghost" id="resShare">Share</button>
+    <button class="btn ghost" id="resModes">Modes</button>
+  </div>
+</div></section>
+
+<!-- Progress -->
+<section class="screen" id="sProgress"><div class="panel">
+  <h2>Your progress</h2>
+  <div class="stat" id="progStats"></div>
+  <h3>Steadiness over sessions</h3>
+  <canvas id="skillGraph" width="420" height="150" style="width:100%;border-radius:10px;background:rgba(255,255,255,.04)"></canvas>
+  <h3>How settled you felt</h3>
+  <canvas id="settleGraph" width="420" height="110" style="width:100%;border-radius:10px;background:rgba(255,255,255,.04)"></canvas>
+  <p class="tiny" id="progNote"></p>
+  <button class="btn ghost" id="progBack">Back</button>
+</div></section>
+
+<!-- Settings -->
+<section class="screen" id="sSettings" style="z-index:12"><div class="panel">
+  <h2>Settings</h2>
+  <div class="row"><span>Sound (drone, metronome, birds)</span><button class="toggle" id="tgSound"></button></div>
+  <div class="row"><span>Calm motion (less movement)</span><button class="toggle" id="tgRm"></button></div>
+  <div class="row"><span>Timing feedback bar</span><button class="toggle" id="tgFb"></button></div>
+  <div class="row"><span>Three settling breaths before each race</span><button class="toggle" id="tgBr"></button></div>
+  <p class="tiny">Colours follow a colour-blind-safe palette, and every racer also has a number and a name.</p>
+  <button class="btn" id="setClose">Close</button>
+</div></section>
+
+<script>
+'use strict';
+/* =====================================================================
+   Kurma's Pace  -  a steadiness race.
+   Flow: Title > (Kul) > (Story intro) > (Tutorial) > Modes > Race > Results
+   Solo is the default: race the hare, deer and peacock plus your own ghost.
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const GAME_URL = 'https://isha-games.vercel.app/kurma-pace/';
+
+/* ---------- seeded random (daily course) ---------- */
+function seedFrom(str){ let h = 1779033703 ^ str.length; for (let i = 0; i < str.length; i++){ h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return (h ^= h >>> 16) >>> 0; }
+function mulberry(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- persistence (localStorage, always guarded) ---------- */
+const KEY = 'kurma-pace.v1';
+const DEF = { kul: null, intro: false, tut: false, sound: true, fb: true, breaths: true,
+  rm: false, completed: 0, best: {}, dailyBest: {}, board: {}, ghosts: {}, hist: [], streak: 0, lastDay: null, adapt: 0, sessions: 0 };
+let S = load();
+function load(){
+  let o = {};
+  try { o = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { o = {}; }
+  const s = Object.assign({}, DEF, o);
+  if (!('rm' in o)) { try { s.rm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {} }
+  return s;
+}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+/* ---------- static data ---------- */
+const KULS = [
+  { id: 'Nandi',  icon: '🐂', desc: 'Patient devotion' },
+  { id: 'Garuda', icon: '🦅', desc: 'Keen, clear sight' },
+  { id: 'Naga',   icon: '🐍', desc: 'Quiet depth' },
+  { id: 'Gaja',   icon: '🐘', desc: 'Gentle strength' }
+];
+const kulObj = () => KULS.find(k => k.id === S.kul) || KULS[0];
+// Okabe-Ito colour-blind-safe colours + number/name labels for each player
+const PCOL = ['#E69F00', '#56B4E9', '#CC79A7', '#F0E442'];
+const PKEYS = ['Space', 'Enter', 'A', 'L'];
+
+// T = target interval (s), N = course length in steps, th = scenery theme,
+// bv/br = bird distraction volume and rhythm ratio, base = starting window widening (%), k = AI speed factor
+const LEVELS = [
+  { n: 'The Riverbank',   T: 1.5,  N: 14, th: 0, bv: 0,    br: 0,    base: 4, k: .55 },
+  { n: 'The Rice Fields', T: 1.3,  N: 17, th: 1, bv: .025, br: .72,  base: 3, k: .57 },
+  { n: 'The Green Hills', T: 1.1,  N: 20, th: 2, bv: .035, br: 1.35, base: 2, k: .59 },
+  { n: 'The Salt Shore',  T: .95,  N: 24, th: 3, bv: .045, br: .62,  base: 1, k: .61 },
+  { n: 'Sunset Bend',     T: .8,   N: 28, th: 4, bv: .055, br: 1.5,  base: 0, k: .63 },
+  { n: 'The Dusk Path',   T: .7,   N: 32, th: 5, bv: .065, br: .85,  base: 0, k: .65 },
+  { n: 'Mandara Shore',   T: .6,   N: 38, th: 6, bv: .075, br: .7,   base: 0, k: .67 }
+];
+
+const CHAPTERS = [
+  { t: 'The Ocean of Milk', s: 'Long ago, the gods and the demons wished to churn the Ocean of Milk, hoping to bring up a treasure that would bring lasting peace. For a churning rod they chose the great Mount Mandara, and for a rope, the serpent Vasuki. Far upriver, a young tortoise watched the hare dash past and wondered: is fast the only way to get anywhere?' },
+  { t: 'The Mountain Sinks', s: 'Both sides pulled, the mountain began to turn, and then it began to sink, for the ocean floor was soft. A churning needs something beneath it that does not wobble, and there was nothing. The young tortoise tried hurrying too, and tripped over her own feet.' },
+  { t: 'Kurma Rises', s: 'Then Vishnu took the form of Kurma, a vast tortoise, and swam down beneath the mountain. He lifted it onto his broad, patient shell, and at last it rested. The young tortoise noticed that her own shell felt like a quiet home once she stopped rushing.' },
+  { t: 'Back and Forth', s: 'The gods pulled one way and the demons the other, again and again, round and round. Kurma did not hurry when they hurried, nor slow when they tired. Whatever the pull, he kept the very same quiet pace. The young tortoise began to keep time inside, like a small drum.' },
+  { t: 'The Treasures Appear', s: 'As the churning went on, wonders rose from the ocean: the soft moon, a tree heavy with blossoms, and at last a pot of sweet nectar. None of it could have come if the mountain had wavered even once. The young tortoise reached the far bank a little after the hare, and found she was not tired at all.' },
+  { t: 'Steady Is Strong', s: 'People remember the churners, who pulled so hard. But the churning worked only because one being stayed perfectly steady beneath it all. Strength is not always loud; sometimes it is a pace you can keep. The young tortoise smiled: the hare, the deer and the peacock were not rivals, only company on the road.' },
+  { t: "The Tortoise's Own Pace", s: 'At dawn the young tortoise crossed the last finish line without any hurry. She could hear the ocean in her own breath, and a mountain\'s worth of calm in her shell. She was a small echo of Kurma, steady as the tide. And she walked on, at her own pace.' }
+];
+const INTRO = [
+  { sc: 100, s: 'Stories say that long ago, the gods and the demons wished to churn the Ocean of Milk, to bring up a treasure that would grant lasting peace.' },
+  { sc: 101, s: 'They would use a mountain as the churning rod. But a mountain on water cannot stay still on its own, and the whole work depended on something steady underneath.' },
+  { sc: 102, s: 'Far away, beside a river, a young tortoise was about to learn what steadiness means. Her race begins with a quiet beat. Keep it, and the road will carry you.' }
+];
+
+const THEMES = [
+  { sky: ['#f6d9ae', '#cfe8d8'], far: '#9fc7b0', mid: '#7fb399', gr: ['#9bc78a', '#5e9a6a'], f: 'river', water: '#8fd0d6', sun: '#fff2c0' },
+  { sky: ['#bfe4f0', '#f5f0c8'], far: '#a6cf9a', mid: '#82bb79', gr: ['#a8d27a', '#6aa653'], f: 'rice', sun: '#fffbd0' },
+  { sky: ['#a9d6ee', '#eaf1d6'], far: '#8fb8c7', mid: '#6fa27f', gr: ['#8fc07a', '#5a9460'], f: 'hills', sun: '#ffffff' },
+  { sky: ['#9fd3e8', '#f4ecd0'], far: '#8fc0c9', mid: '#6bb0b8', gr: ['#e6d3a0', '#c9b27c'], f: 'sea', water: '#6fb7cf', sun: '#fffbe0' },
+  { sky: ['#f2a96b', '#f7d9a0'], far: '#c58f86', mid: '#a47a80', gr: ['#8aa96b', '#55794f'], f: 'river', water: '#f0b88a', sun: '#fff0c0' },
+  { sky: ['#3a3f78', '#d98f8a'], far: '#4c4f86', mid: '#3b4478', gr: ['#4d7a6a', '#2f5148'], f: 'hills', night: true, sun: '#fff5d0' },
+  { sky: ['#f7d59a', '#cfe6ee'], far: '#b79f8f', mid: '#9ab5b8', gr: ['#e8cf94', '#c7ab6c'], f: 'sea', water: '#7fbdd0', mount: true, sun: '#fff0b8' }
+];
+
+/* =====================================================================
+   AUDIO  (all generated with Web Audio, nothing external)
+   ===================================================================== */
+let AC = null, master = null;
+function audioInit(){
+  if (AC){ if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = S.sound ? 1 : 0; master.connect(AC.destination);
+    startAmbient();
+  } catch (e) { AC = null; }
+}
+function setSound(on){ S.sound = on; save(); if (master) master.gain.setTargetAtTime(on ? 1 : 0, AC.currentTime, .1); refreshSettingsUI(); }
+// A soft drone chord plus gentle wind, always very quiet
+function startAmbient(){
+  const g = AC.createGain(); g.gain.value = .045; g.connect(master);
+  [[110, .5], [164.81, .3], [220.5, .16], [329.6, .06]].forEach(([f, a], i) => {
+    const o = AC.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    const og = AC.createGain(); og.gain.value = a;
+    const lfo = AC.createOscillator(); lfo.frequency.value = .05 + i * .037;
+    const lg = AC.createGain(); lg.gain.value = a * .4; lfo.connect(lg); lg.connect(og.gain);
+    o.connect(og); og.connect(g); o.start(); lfo.start();
+  });
+  const len = AC.sampleRate * 3, buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+  let last = 0; for (let i = 0; i < len; i++){ const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; d[i] = last * 3; }
+  const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = .5;
+  const wg = AC.createGain(); wg.gain.value = .5;
+  const wl = AC.createOscillator(); wl.frequency.value = .09; const wlg = AC.createGain(); wlg.gain.value = .3;
+  wl.connect(wlg); wlg.connect(wg.gain);
+  const out = AC.createGain(); out.gain.value = .3;
+  src.connect(bp); bp.connect(wg); wg.connect(out); out.connect(master); src.start(); wl.start();
+}
+function tone(f, when, dur, vol, type){
+  if (!AC) return;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'sine'; o.frequency.value = f;
+  g.gain.setValueAtTime(.0001, when); g.gain.exponentialRampToValueAtTime(vol, when + .012);
+  g.gain.exponentialRampToValueAtTime(.0001, when + dur);
+  o.connect(g); g.connect(master); o.start(when); o.stop(when + dur + .05);
+}
+const metro = (when, vol) => { tone(520, when, .3, vol); tone(1040, when, .12, vol * .3); };
+function tapSound(pi, perfect){
+  if (!AC) return; const n = AC.currentTime, base = [330, 392, 440, 494][pi] || 330;
+  if (perfect){ tone(base * 2, n, 1, .05); tone(base * 3, n, .7, .025); tone(base * 4, n, .4, .012); }
+  else tone(base, n, .3, .04);
+}
+function chirp(vol){
+  if (!AC) return; const n = AC.currentTime;
+  for (let k = 0; k < 2; k++){
+    const o = AC.createOscillator(), g = AC.createGain(), t = n + k * .11;
+    o.frequency.setValueAtTime(2100 + k * 300, t); o.frequency.exponentialRampToValueAtTime(3000 + k * 300, t + .07);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .09);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + .12);
+  }
+}
+function chime(){ if (!AC) return; const n = AC.currentTime; tone(660, n, .8, .04); tone(990, n + .08, .7, .025); }
+
+/* =====================================================================
+   CANVAS + LAYOUT
+   ===================================================================== */
+const cv = $('c'), ctx = cv.getContext('2d');
+let W = 0, H = 0;
+function layout(){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', layout); layout();
+function rr(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function ell(c, x, y, rx, ry, rot){ c.beginPath(); c.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), rot || 0, 0, 7); }
+
+/* ---------- landscape (parallax layers) ---------- */
+function items(off, sp, cb){ const i0 = Math.floor(off / sp) - 1, i1 = Math.floor((off + W) / sp) + 1; for (let i = i0; i <= i1; i++) cb(i, i * sp - off); }
+function hills(c, base, amp, freq, off, seed, col){
+  c.fillStyle = col; c.beginPath(); c.moveTo(0, H);
+  for (let x = 0; x <= W + 12; x += 12){
+    const u = (x + off) * freq + seed;
+    c.lineTo(x, base - amp * (.5 + .35 * Math.sin(u) + .25 * Math.sin(u * 2.3 + 1.7) + .1 * Math.sin(u * 5.1)));
+  }
+  c.lineTo(W, H); c.closePath(); c.fill();
+}
+function drawLand(c, th, scroll, t){
+  const T = THEMES[th], hz = H * .46;
+  let g = c.createLinearGradient(0, 0, 0, H * .55); g.addColorStop(0, T.sky[0]); g.addColorStop(1, T.sky[1]);
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  if (T.night){ c.fillStyle = '#fff'; for (let i = 0; i < 50; i++){ c.globalAlpha = .4 + .4 * Math.sin(t * .8 + i); c.fillRect(hash(i) * W, hash(i + 9) * H * .4, 2, 2); } c.globalAlpha = 1; }
+  const sx = W * .74, sy = H * .2;     // sun / moon
+  g = c.createRadialGradient(sx, sy, 4, sx, sy, H * .22); g.addColorStop(0, T.sun); g.addColorStop(.25, T.sun + 'cc'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(sx, sy, H * .22, 0, 7); c.fill();
+  if (T.mount){ // Mount Mandara on the horizon
+    c.fillStyle = '#a58f84'; const mx = W * .34 - scroll * .02;
+    c.beginPath(); c.moveTo(mx - W * .2, hz + 6); c.lineTo(mx - W * .05, H * .2); c.lineTo(mx - W * .01, H * .25); c.lineTo(mx + W * .04, H * .17); c.lineTo(mx + W * .2, hz + 6); c.fill();
+  }
+  hills(c, hz - 2, H * .1, .004, scroll * .06, th * 3, T.far);
+  hills(c, hz + H * .03, H * .06, .007, scroll * .16, th * 5 + 2, T.mid);
+  const fb = hz + H * .01, fe = H * .56;
+  if (T.f === 'river' || T.f === 'sea'){
+    g = c.createLinearGradient(0, fb, 0, fe); g.addColorStop(0, T.water); g.addColorStop(1, T.f === 'sea' ? '#4f9bb8' : '#6bb8c4');
+    c.fillStyle = g; c.fillRect(0, fb, W, fe - fb);
+    c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.5;
+    items(scroll * .3, 70, (i, x) => { const y = fb + 8 + hash(i) * (fe - fb - 14); const w = 18 + hash(i + 3) * 22 + Math.sin(t + i) * 4; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.stroke(); });
+    if (T.f === 'sea') items(scroll * .08, 520, (i, x) => { if (hash(i + 40) < .5){ c.fillStyle = '#fff8e8'; c.beginPath(); c.moveTo(x, fb + 6); c.lineTo(x + 16, fb + 6); c.lineTo(x + 6, fb - 22); c.fill(); } });
+  } else if (T.f === 'rice'){
+    const cols = ['#a5d36c', '#86b957', '#9ccc65'];
+    for (let r = 0; r < 4; r++){ c.fillStyle = cols[r % 3]; c.fillRect(0, fb + r * (fe - fb) / 4, W, (fe - fb) / 4 + 1); }
+    c.strokeStyle = 'rgba(60,110,50,.4)'; c.lineWidth = 1;
+    items(scroll * .3, 22, (i, x) => { c.beginPath(); c.moveTo(x, fb); c.lineTo(x - 30, fe); c.stroke(); });
+    items(scroll * .35, 230, (i, x) => { if (hash(i + 5) < .7){ // coconut palm
+      c.strokeStyle = '#7a5a3a'; c.lineWidth = 4; c.beginPath(); c.moveTo(x, fb + 8); c.quadraticCurveTo(x + 8, fb - 25, x + 3, fb - 50); c.stroke();
+      c.strokeStyle = '#3f8a4a'; c.lineWidth = 3; for (let l = -2; l <= 2; l++){ c.beginPath(); c.moveTo(x + 3, fb - 50); c.quadraticCurveTo(x + 3 + l * 14, fb - 66, x + 3 + l * 20, fb - 46 + Math.abs(l) * 5); c.stroke(); } } });
+  } else { // hills: trees and a little temple
+    c.fillStyle = 'rgba(40,90,60,.25)'; c.fillRect(0, fb + 8, W, fe - fb);
+    items(scroll * .35, 120, (i, x) => { const h = 16 + hash(i) * 18; c.fillStyle = '#6b5a3c'; c.fillRect(x, fb + 6 - h * .4, 3, h * .5); c.fillStyle = T.night ? '#2f5a52' : '#4e9a62'; c.beginPath(); c.arc(x + 1, fb - h * .3, h * .45, 0, 7); c.fill(); });
+    items(scroll * .22, 1100, (i, x) => { if (hash(i + 2) < .6){ c.fillStyle = T.night ? '#3a3a68' : '#d8c7a8'; c.fillRect(x, fb - 22, 26, 26); c.beginPath(); c.moveTo(x - 4, fb - 22); c.lineTo(x + 13, fb - 40); c.lineTo(x + 30, fb - 22); c.fill(); } });
+  }
+  const gt = H * .5; // ground
+  g = c.createLinearGradient(0, gt, 0, H); g.addColorStop(0, T.gr[0]); g.addColorStop(1, T.gr[1]);
+  c.fillStyle = g; c.fillRect(0, gt, W, H - gt);
+  c.strokeStyle = 'rgba(30,70,40,.35)'; c.lineWidth = 2;
+  items(scroll, 46, (i, x) => { const y = gt + 8 + hash(i + 77) * (H - gt - 10), h = 4 + hash(i) * 7; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 2, y - h); c.moveTo(x + 3, y); c.lineTo(x + 4, y - h * .8); c.stroke(); });
+  items(scroll, 170, (i, x) => { if (hash(i + 31) < .6){ const y = gt + 10 + hash(i + 12) * (H - gt - 20); c.fillStyle = hash(i) < .5 ? '#fff4f0' : '#f6b8cf'; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); } });
+  if (T.f === 'river'){ c.strokeStyle = '#5b7a3f'; c.lineWidth = 2; items(scroll * .9, 90, (i, x) => { const h = 18 + hash(i) * 14; c.beginPath(); c.moveTo(x, gt + 2); c.lineTo(x + 2, gt - h); c.stroke(); c.fillStyle = '#6b4a2a'; c.fillRect(x - 1, gt - h - 6, 6, 10); }); }
+}
+
+/* =====================================================================
+   CREATURES  (drawn on canvas, facing right, origin at the feet)
+   ===================================================================== */
+function drawTortoise(c, x, y, s, o){
+  c.save(); c.translate(x, y);
+  if (o.alpha != null) c.globalAlpha = o.alpha;
+  if (o.glow > .02){
+    const g = c.createRadialGradient(0, -s * .3, s * .1, 0, -s * .3, s * 1.1);
+    g.addColorStop(0, `rgba(255,232,150,${.6 * o.glow})`); g.addColorStop(1, 'rgba(255,232,150,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(0, -s * .3, s * 1.1, 0, 7); c.fill();
+  }
+  c.fillStyle = 'rgba(0,0,0,.18)'; ell(c, 0, 0, s * .55, s * .07); c.fill();
+  const bob = o.moving ? Math.sin(o.phase * 2) * s * .012 : 0, br = o.breath;
+  c.translate(0, bob);
+  const sw = Math.sin(o.phase) * s * .05;
+  c.fillStyle = '#7f9a58';                                 // legs
+  ell(c, s * .26 + sw, -s * .07, s * .09, s * .08); c.fill();
+  ell(c, -s * .28 - sw, -s * .07, s * .09, s * .08); c.fill();
+  ell(c, s * .08 - sw, -s * .07, s * .08, s * .07); c.fill();
+  c.beginPath(); c.moveTo(-s * .45, -s * .12); c.lineTo(-s * .62, -s * .08); c.lineTo(-s * .45, -s * .05); c.fill();   // tail
+  const tuck = br * s * .12;                                // head draws in while breathing
+  ell(c, s * .46 - tuck, -s * .2, s * .17, s * .07, -.2); c.fill();
+  c.beginPath(); c.arc(s * .6 - tuck, -s * .27, s * .12, 0, 7); c.fill();
+  c.fillStyle = '#1b2a16'; c.beginPath(); c.arc(s * .64 - tuck, -s * .29, s * .02, 0, 7); c.fill();
+  const sc = 1 + br * .04 * Math.sin(o.t * 3);               // shell
+  c.save(); c.translate(0, -s * .1); c.scale(sc, sc);
+  c.fillStyle = o.col; c.strokeStyle = 'rgba(40,30,10,.55)'; c.lineWidth = Math.max(1.5, s * .03);
+  c.beginPath(); c.ellipse(0, 0, s * .48, s * .4, 0, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(-s * .2, -s * .01); c.quadraticCurveTo(-s * .17, -s * .25, 0, -s * .39); c.moveTo(s * .2, -s * .01); c.quadraticCurveTo(s * .17, -s * .25, 0, -s * .39);
+  c.moveTo(-s * .36, -s * .06); c.quadraticCurveTo(-s * .3, -s * .2, -s * .2, -s * .24); c.moveTo(s * .36, -s * .06); c.quadraticCurveTo(s * .3, -s * .2, s * .2, -s * .24);
+  c.moveTo(-s * .2, -s * .24); c.lineTo(s * .2, -s * .24); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.22)'; ell(c, -s * .1, -s * .3, s * .12, s * .05, -.4); c.fill();
+  if (o.num){ c.fillStyle = 'rgba(30,20,5,.85)'; c.font = `bold ${Math.round(s * .24)}px system-ui`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(o.num, 0, -s * .13); c.textBaseline = 'alphabetic'; }
+  c.restore();
+  if (br > .02){ c.strokeStyle = `rgba(255,255,255,${.5 * br})`; c.lineWidth = 2; ell(c, 0, -s * .25, s * (.5 + (1 - br) * .6), s * (.4 + (1 - br) * .5)); c.stroke(); }
+  c.restore();
+}
+function drawHare(c, x, y, s, o){
+  c.save(); c.translate(x, y); const nap = o.mode === 'nap', run = o.mode === 'dash';
+  c.fillStyle = 'rgba(0,0,0,.16)'; ell(c, 0, 0, s * .5, s * .06); c.fill();
+  const hop = run ? Math.abs(Math.sin(o.phase * 1.4)) * s * .22 : 0, ly = nap ? s * .12 : 0;
+  c.translate(0, -hop + ly);
+  c.strokeStyle = '#bda58a'; c.lineWidth = s * .07; c.lineCap = 'round';
+  const l = run ? Math.sin(o.phase * 1.4) * s * .2 : 0;
+  c.beginPath(); c.moveTo(-s * .2, -s * .22); c.lineTo(-s * .3 - l, -s * .02); c.moveTo(s * .2, -s * .2); c.lineTo(s * .3 + l, -s * .02); c.stroke();
+  c.fillStyle = '#d2bda0'; ell(c, 0, -s * .3, s * .36, s * .2, run ? -.1 : 0); c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(-s * .3, -s * .32, s * .08, 0, 7); c.fill();
+  c.fillStyle = '#d2bda0'; c.beginPath(); c.arc(s * .38, -s * .42 + (nap ? s * .1 : 0), s * .14, 0, 7); c.fill();
+  const ex = nap ? -.9 : -.2 - (run ? .3 : 0);
+  for (let i = 0; i < 2; i++){ c.save(); c.translate(s * .34 + i * s * .06, -s * .5 + (nap ? s * .1 : 0)); c.rotate(ex - i * .25); ell(c, 0, -s * .16, s * .05, s * .17); c.fillStyle = i ? '#c4ad90' : '#d2bda0'; c.fill(); c.restore(); }
+  c.fillStyle = '#2a1a10'; if (nap){ c.fillRect(s * .42, -s * .42 + s * .1, s * .06, 2); } else { c.beginPath(); c.arc(s * .44, -s * .44, s * .02, 0, 7); c.fill(); }
+  c.restore();
+  if (nap){ c.fillStyle = '#fff'; c.font = `${Math.round(s * .22)}px Georgia`; c.textAlign = 'left'; const f = (o.t * .6) % 1; c.globalAlpha = 1 - f; c.fillText('z z', x + s * .35, y - s * .6 - f * s * .25); c.globalAlpha = 1; }
+}
+function drawDeer(c, x, y, s, o){
+  c.save(); c.translate(x, y); const run = o.mode === 'flee', st = o.mode === 'startle';
+  c.fillStyle = 'rgba(0,0,0,.16)'; ell(c, 0, 0, s * .5, s * .06); c.fill();
+  const sw = st ? 0 : Math.sin(o.phase * (run ? 1.6 : 1)) * s * (run ? .16 : .08), bob = run ? Math.abs(Math.sin(o.phase * 1.6)) * s * .08 : 0;
+  c.translate(0, -bob);
+  c.strokeStyle = '#8a5a32'; c.lineWidth = s * .05; c.lineCap = 'round';
+  [[-.28, -1], [-.2, 1], [.22, 1], [.3, -1]].forEach(([lx, d]) => { c.beginPath(); c.moveTo(s * lx, -s * .45); c.lineTo(s * lx + sw * d, -s * .02); c.stroke(); });
+  c.fillStyle = '#c28a52'; ell(c, 0, -s * .55, s * .38, s * .17); c.fill();
+  const up = st ? 1 : 0;
+  c.strokeStyle = '#c28a52'; c.lineWidth = s * .11; c.beginPath(); c.moveTo(s * .28, -s * .6); c.lineTo(s * (.46 + up * .02), -s * (.85 + up * .08)); c.stroke();
+  c.fillStyle = '#c28a52'; ell(c, s * (.52 + up * .02), -s * (.9 + up * .08), s * .12, s * .075, .3); c.fill();
+  c.fillStyle = '#2a1a10'; c.beginPath(); c.arc(s * .55, -s * (.92 + up * .08), s * .02, 0, 7); c.fill();
+  c.strokeStyle = '#6a4424'; c.lineWidth = 2; const hx = s * (.48 + up * .02), hy = -s * (.97 + up * .08);
+  c.beginPath(); c.moveTo(hx, hy); c.lineTo(hx - s * .04, hy - s * .14); c.moveTo(hx - s * .02, hy - s * .08); c.lineTo(hx + s * .05, hy - s * .13); c.stroke();
+  c.fillStyle = 'rgba(255,245,225,.8)'; [[-.15, -.6], [0, -.62], [.12, -.58], [-.05, -.52]].forEach(([dx, dy]) => { c.beginPath(); c.arc(s * dx, s * dy, s * .02, 0, 7); c.fill(); });
+  c.restore();
+  if (st){ c.fillStyle = '#fff'; c.font = `bold ${Math.round(s * .3)}px Georgia`; c.textAlign = 'center'; c.fillText('!', x + s * .55, y - s * 1.2); }
+}
+function drawPeacock(c, x, y, s, o){
+  c.save(); c.translate(x, y); const disp = o.mode === 'display';
+  c.fillStyle = 'rgba(0,0,0,.16)'; ell(c, 0, 0, s * .45, s * .06); c.fill();
+  const sw = disp ? 0 : Math.sin(o.phase) * s * .05;
+  c.strokeStyle = '#7a6a50'; c.lineWidth = s * .04; c.beginPath(); c.moveTo(-s * .05, -s * .24); c.lineTo(-s * .05 + sw, -s * .02); c.moveTo(s * .08, -s * .24); c.lineTo(s * .08 - sw, -s * .02); c.stroke();
+  if (disp){      // proud fan
+    const n = 11;
+    for (let i = 0; i < n; i++){
+      const a = Math.PI * (1 + (i + .5) / n), fx = -s * .1 + Math.cos(a) * s * .85, fy = -s * .3 + Math.sin(a) * s * .85;
+      c.strokeStyle = '#1f8a7a'; c.lineWidth = s * .03; c.beginPath(); c.moveTo(-s * .1, -s * .3); c.lineTo(fx, fy); c.stroke();
+      c.fillStyle = '#e8c547'; c.beginPath(); c.arc(fx, fy, s * .055, 0, 7); c.fill();
+      c.fillStyle = '#2764b0'; c.beginPath(); c.arc(fx, fy, s * .03, 0, 7); c.fill();
+    }
+  } else {        // trailing tail
+    c.strokeStyle = '#1f8a7a'; c.lineWidth = s * .035;
+    for (let i = -1; i <= 1; i++){ c.beginPath(); c.moveTo(-s * .2, -s * .3); c.quadraticCurveTo(-s * .5, -s * .3 + i * s * .06, -s * .8, -s * .08 + i * s * .09 + Math.sin(o.t * 2 + i) * 2); c.stroke(); c.fillStyle = '#e8c547'; c.beginPath(); c.arc(-s * .8, -s * .08 + i * s * .09, s * .04, 0, 7); c.fill(); }
+  }
+  c.fillStyle = '#2764b0'; ell(c, 0, -s * .32, s * .26, s * .15, -.1); c.fill();
+  const hy = disp ? .78 : .69;
+  c.strokeStyle = '#2764b0'; c.lineWidth = s * .07; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * .17, -s * .36); c.quadraticCurveTo(s * .3, -s * .5, s * .28, -s * (hy - .03)); c.stroke();
+  c.fillStyle = '#2764b0'; c.beginPath(); c.arc(s * .29, -s * hy, s * .06, 0, 7); c.fill();
+  c.strokeStyle = '#e8c547'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(s * .29, -s * (hy + .06)); c.lineTo(s * .27, -s * (hy + .15)); c.moveTo(s * .3, -s * (hy + .06)); c.lineTo(s * .33, -s * (hy + .14)); c.stroke();
+  c.fillStyle = '#e8c547'; c.beginPath(); c.moveTo(s * .34, -s * hy); c.lineTo(s * .4, -s * (hy - .02)); c.lineTo(s * .34, -s * (hy - .03)); c.fill();
+  c.restore();
+}
+function drawBird(c, x, y, s, pulse, t){
+  c.save(); c.translate(x, y - pulse * 5);
+  c.fillStyle = '#e8734a'; ell(c, 0, 0, s * .6, s * .4); c.fill();
+  c.beginPath(); c.arc(s * .55, -s * .2, s * .3, 0, 7); c.fill();
+  c.fillStyle = '#f6d36a'; c.beginPath(); c.moveTo(s * .8, -s * .22); c.lineTo(s * 1.1, -s * .15 - pulse * s * .1); c.lineTo(s * .8, -s * .12); c.fill();
+  c.fillStyle = '#222'; c.beginPath(); c.arc(s * .62, -s * .26, s * .05, 0, 7); c.fill();
+  c.fillStyle = '#b5532f'; c.beginPath(); c.moveTo(-s * .4, -s * .05); c.lineTo(-s * 1, s * .1 + Math.sin(t * 8) * pulse * 4); c.lineTo(-s * .4, s * .15); c.fill();
+  if (pulse > .1){ c.fillStyle = `rgba(255,255,255,${pulse})`; c.font = `${Math.round(s * 1.6)}px Georgia`; c.textAlign = 'left'; c.fillText('♪', s * 1.2, -s * .6 - (1 - pulse) * 12); }
+  c.restore();
+}
+
+/* =====================================================================
+   STORY SCENES (illustrations on small canvases)
+   ===================================================================== */
+function drawScene(c, w, h, id, t){
+  const night = [100, 101, 3, 4, 5].includes(id);
+  const skies = { 100: ['#10203f', '#4a6a8c'], 101: ['#1b2f55', '#6f8fb0'], 102: ['#f6d9ae', '#cfe8d8'], 0: ['#f4b97a', '#c8d9e6'], 1: ['#c9a0a0', '#9bb4c8'], 2: ['#9fb8d8', '#e4d9b8'], 3: ['#2b3f6b', '#8a93b8'], 4: ['#0e1a3a', '#3a4a78'], 5: ['#0b1230', '#2a2f66'], 6: ['#f6d9ae', '#cfe8d8'] };
+  const wl = h * (id === 102 || id === 6 ? .72 : .6);
+  let g = c.createLinearGradient(0, 0, 0, wl); g.addColorStop(0, skies[id][0]); g.addColorStop(1, skies[id][1]); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  if (night){ c.fillStyle = '#fff'; for (let i = 0; i < 40; i++){ c.globalAlpha = .4 + .4 * Math.sin(t + i * 1.7); c.fillRect(hash(i + id) * w, hash(i + 50) * wl * .8, 2, 2); } c.globalAlpha = 1; }
+  if (id === 100){ g = c.createRadialGradient(w * .8, h * .3, 2, w * .8, h * .3, h * .2); g.addColorStop(0, '#fffbe0'); g.addColorStop(.3, 'rgba(255,250,210,.7)'); g.addColorStop(1, 'rgba(255,250,210,0)'); c.fillStyle = g; c.beginPath(); c.arc(w * .8, h * .3, h * .2, 0, 7); c.fill(); }
+  const mountain = (cx, by, mw, mh, tilt, sink) => {
+    c.save(); c.translate(cx, by); c.rotate(tilt); c.translate(0, sink);
+    c.fillStyle = '#7d6b8c'; c.beginPath(); c.moveTo(-mw / 2, 0); c.lineTo(-mw * .12, -mh * .85); c.lineTo(-mw * .02, -mh * .72); c.lineTo(mw * .1, -mh); c.lineTo(mw / 2, 0); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.moveTo(mw * .02, -mh * .88); c.lineTo(mw * .1, -mh); c.lineTo(mw * .18, -mh * .85); c.lineTo(mw * .1, -mh * .8); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 3; for (let i = 0; i < 4; i++){ const yy = -mh * (.2 + i * .17) + (id === 3 ? Math.sin(t * 2 + i) * 3 : 0); c.beginPath(); c.moveTo(-mw * (.4 - i * .08), yy); c.quadraticCurveTo(0, yy + 8, mw * (.4 - i * .08), yy); c.stroke(); }
+    c.restore();
+  };
+  const ocean = () => { g = c.createLinearGradient(0, wl, 0, h); g.addColorStop(0, '#eef6f4'); g.addColorStop(1, '#9bbfcf'); c.globalAlpha = .93; c.fillStyle = g; c.fillRect(0, wl, w, h - wl); c.globalAlpha = 1;
+    c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; for (let i = 0; i < 14; i++){ const y = wl + 8 + hash(i) * (h - wl - 12); const x = (hash(i + 4) * w + t * 12 * (1 + hash(i))) % (w + 60) - 30; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 15, y - 4, x + 30, y); c.stroke(); } };
+  const figs = (cy, lean) => { for (let side = 0; side < 2; side++) for (let i = 0; i < 4; i++){
+    const x = side ? w * (.64 + i * .08) : w * (.36 - i * .08), pull = Math.sin(t * 1.4 + (side ? 3.14 : 0)) * lean, dir = side ? 1 : -1;
+    c.fillStyle = side ? '#c46a4a' : '#e2b84e'; c.strokeStyle = c.fillStyle; c.lineWidth = 3; c.lineCap = 'round';
+    c.beginPath(); c.arc(x + dir * pull * 2, cy - 22, 5, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(x + dir * pull * 2, cy - 17); c.lineTo(x, cy); c.stroke();
+    c.beginPath(); c.moveTo(x + dir * pull, cy - 14); c.lineTo(x - dir * 8, cy - 22 + pull); c.stroke(); } };
+  const serpent = (my) => { c.strokeStyle = '#4f9a84'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); for (let x = w * .08; x <= w * .92; x += 8){ const y = my + Math.sin(x * .05 + t * 2) * 5; x === w * .08 ? c.moveTo(x, y) : c.lineTo(x, y); } c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.stroke(); };
+  const kurma = (cx, cy, sz, glow) => drawTortoise(c, cx, cy, sz, { t, phase: 0, moving: false, glow, breath: 0, col: '#d8b24c' });
+  const young = (x, y) => drawTortoise(c, x, y, h * .26, { t, phase: t * 4, moving: true, glow: .5 + .3 * Math.sin(t), breath: 0, col: '#a5b84f' });
+  switch (id){
+    case 100: mountain(w * .5, wl + 4, w * .2, h * .12, 0, 0); ocean(); break;
+    case 101: case 0: mountain(w * .5, wl + 2, w * .34, h * .52, 0, 0); serpent(h * .4); ocean(); figs(wl + 20, 3); break;
+    case 1: { const sink = Math.min(30, (t % 8) * 6); mountain(w * .5, wl + 2, w * .34, h * .52, Math.sin(t * 1.2) * .1, sink); ocean(); figs(wl + 20, 6); break; }
+    case 2: ocean(); { const rise = Math.min(1, (t % 10) / 4); kurma(w * .5, h * (1.02 - rise * .12), w * .46, .6); mountain(w * .5, h * (.84 - rise * .12), w * .3, h * .5, 0, 0); } break;
+    case 3: serpent(h * .35); mountain(w * .5, wl + 2, w * .3, h * .45, 0, 0); ocean(); kurma(w * .5, h * .98, w * .42, .5); figs(wl + 20, 4);
+      c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2; for (let i = 0; i < 3; i++){ ell(c, w * .5, wl + 26, w * (.2 + i * .08 + (t * .02 % .08)), 6 + i * 2); c.stroke(); } break;
+    case 4: ocean(); { for (let i = 0; i < 14; i++){ const f = ((t * .12 + hash(i)) % 1); c.fillStyle = `rgba(255,240,170,${1 - f})`; c.beginPath(); c.arc(w * (.2 + hash(i + 3) * .6), h - f * h * .8, 2.5, 0, 7); c.fill(); }
+      c.fillStyle = '#fff6d0'; c.beginPath(); c.arc(w * .26, h * .3, h * .1, 0, 7); c.fill();
+      c.fillStyle = '#6b4a2a'; c.fillRect(w * .5 - 3, h * .42, 6, h * .2); c.fillStyle = '#f6a9c4'; for (let i = 0; i < 9; i++){ c.beginPath(); c.arc(w * .5 + Math.cos(i * 2.1) * 24, h * .36 + Math.sin(i * 2.1) * 18, 9, 0, 7); c.fill(); }
+      g = c.createRadialGradient(w * .76, h * .5, 2, w * .76, h * .5, 50); g.addColorStop(0, 'rgba(255,240,170,.8)'); g.addColorStop(1, 'rgba(255,240,170,0)'); c.fillStyle = g; c.beginPath(); c.arc(w * .76, h * .5, 50, 0, 7); c.fill();
+      c.fillStyle = '#c28a52'; ell(c, w * .76, h * .52, 22, 18); c.fill(); }
+      kurma(w * .5, h * 1.02, w * .4, .3); break;
+    case 5: ocean(); kurma(w * .5, h * .9, w * .62, .8 + .15 * Math.sin(t)); break;
+    case 6: case 102: { g = c.createLinearGradient(0, wl, 0, h); g.addColorStop(0, '#9bc78a'); g.addColorStop(1, '#5e9a6a'); c.fillStyle = g; c.fillRect(0, wl, w, h - wl);
+      c.fillStyle = '#8fd0d6'; c.fillRect(0, h * .6, w, h * .12);
+      c.fillStyle = '#9fc7b0'; c.beginPath(); c.moveTo(0, h * .6); for (let x = 0; x <= w; x += 20) c.lineTo(x, h * .55 - Math.sin(x * .02) * 12); c.lineTo(w, h * .6); c.fill();
+      if (id === 6){ c.fillStyle = '#fff'; c.globalAlpha = .6; for (const [px, py] of [[.2, .1], [.32, .16], [.46, .13], [.58, .2], [.7, .15], [.4, .27]]){ c.beginPath(); c.arc(w * px, h * py, 2.5, 0, 7); c.fill(); } c.globalAlpha = 1; }
+      young(w * (.3 + .12 * Math.sin(t * .4)), h * .95); } break;
+  }
+}
+let scene = null;   // { canvas, id } currently animating
+
+/* =====================================================================
+   UI FLOW
+   ===================================================================== */
+const SCREENS = ['sTitle', 'sKul', 'sIntro', 'sModes', 'sStory', 'sChapter', 'sPick', 'sResults', 'sProgress', 'sSettings'];
+let curScreen = null, prevScreen = null;
+function show(id){
+  SCREENS.forEach(s => $(s).classList.toggle('on', s === id));
+  if (id !== 'sSettings') curScreen = id;
+  if (id !== 'sIntro' && id !== 'sChapter') scene = null;
+}
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2800); }
+let hintT = 0;
+function hint(msg, ms){ const h = $('hint'); clearTimeout(hintT); if (!msg){ h.classList.remove('on'); return; } h.textContent = msg; h.classList.add('on'); if (ms) hintT = setTimeout(() => h.classList.remove('on'), ms); }
+
+function refreshSettingsUI(){
+  [['tgSound', S.sound], ['tgRm', S.rm], ['tgFb', S.fb], ['tgBr', S.breaths]].forEach(([id, v]) => { const b = $(id); b.textContent = v ? 'On' : 'Off'; b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); });
+  document.body.classList.toggle('rm', S.rm); $('sndBtn').textContent = 'Sound: ' + (S.sound ? 'on' : 'off');
+}
+$('tgSound').onclick = () => { audioInit(); setSound(!S.sound); };
+$('sndBtn').onclick = () => { audioInit(); setSound(!S.sound); };
+$('tgRm').onclick = () => { S.rm = !S.rm; save(); refreshSettingsUI(); };
+$('tgFb').onclick = () => { S.fb = !S.fb; save(); refreshSettingsUI(); };
+$('tgBr').onclick = () => { S.breaths = !S.breaths; save(); refreshSettingsUI(); };
+$('gearBtn').onclick = () => { audioInit(); prevScreen = curScreen; refreshSettingsUI(); show('sSettings'); };
+$('setClose').onclick = () => { const p = prevScreen || 'sTitle'; show(p); };
+
+// Title > Kul > Intro > Tutorial > Modes
+$('beginBtn').onclick = () => { audioInit(); chime(); if (!S.kul) openKul(); else afterKul(); };
+function afterKul(){ if (!S.intro) openIntro(); else if (!S.tut) startTutorial(); else openModes(); }
+function openKul(){
+  const grid = $('kulGrid'); grid.innerHTML = '';
+  KULS.forEach(k => { const b = document.createElement('button'); b.className = 'kul' + (S.kul === k.id ? ' sel' : ''); b.innerHTML = `<b>${k.icon}</b>${k.id}<br><span>${k.desc}</span>`;
+    b.onclick = () => { S.kul = k.id; save(); chime(); afterKul(); }; grid.appendChild(b); });
+  show('sKul');
+}
+let introI = 0;
+function openIntro(){ introI = 0; show('sIntro'); renderIntro(); }
+function renderIntro(){
+  const p = INTRO[introI]; $('introText').textContent = p.s; scene = { canvas: $('introScene'), id: p.sc };
+  $('introDots').textContent = INTRO.map((_, i) => i === introI ? '●' : '○').join(' ');
+  $('introNext').textContent = introI === INTRO.length - 1 ? 'Learn to keep the beat' : 'Next';
+}
+$('introNext').onclick = () => { chime(); if (++introI < INTRO.length) renderIntro(); else { S.intro = true; save(); if (!S.tut) startTutorial(); else openModes(); } };
+
+function dayStr(utc){ const d = new Date(); return utc ? d.toISOString().slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function openModes(){
+  const k = kulObj(); $('modeBadge').textContent = `${k.icon} ${k.id} Kul · streak ${S.streak} day${S.streak === 1 ? '' : 's'}`;
+  const dc = dailyConfig(), db = S.dailyBest[dayStr(true)];
+  $('dailySub').textContent = `Today's course: pace ${dc.T.toFixed(1)} s, the same for everyone worldwide. ${db != null ? 'Your best today: ' + db + '%.' : 'Steadiness % leaderboard.'}`;
+  show('sModes');
+}
+$('mStory').onclick = () => { chime(); openStory(); };
+$('mDaily').onclick = () => { chime(); startRace({ mode: 'daily', L: dailyConfig(), n: 1 }); };
+$('mDuel').onclick = () => { chime(); openPick('duel'); };
+$('mPractice').onclick = () => { chime(); openPick('practice'); };
+$('mProgress').onclick = () => openProgress();
+$('mTut').onclick = () => startTutorial();
+$('mKul').onclick = openKul;
+
+/* ---------- story list ---------- */
+function openStory(){
+  const box = $('storyList'); box.innerHTML = '';
+  LEVELS.forEach((L, i) => {
+    const open = i <= S.completed, b = document.createElement('div'); b.className = 'row';
+    const best = S.best['L' + i];
+    b.innerHTML = `<span style="flex:1"><b class="serif" style="color:var(--gold)">${i + 1}. ${open ? CHAPTERS[i].t : 'A chapter waits'}</b><br><span class="tiny">${L.n} · pace ${L.T} s${best != null ? ' · best ' + best + '%' : ''}</span></span>`;
+    const play = document.createElement('button'); play.className = 'chip'; play.textContent = open ? 'Play' : 'Locked'; play.disabled = !open;
+    play.onclick = () => startRace({ mode: 'story', lvl: i, L, n: 1 });
+    b.appendChild(play);
+    if (i < S.completed){ const rd = document.createElement('button'); rd.className = 'chip'; rd.textContent = 'Read'; rd.onclick = () => openChapter(i, 'sStory'); b.appendChild(rd); }
+    box.appendChild(b);
+  });
+  show('sStory');
+}
+$('storyBack').onclick = openModes;
+let chapBack = 'sStory';
+function openChapter(i, back){
+  chapBack = back || 'sStory'; $('chapTitle').textContent = `Chapter ${i + 1}: ${CHAPTERS[i].t}`; $('chapText').textContent = CHAPTERS[i].s;
+  show('sChapter'); scene = { canvas: $('chapScene'), id: i }; chime();
+  $('chapNext').textContent = i === 6 ? 'Finish the tale' : 'Continue';
+}
+$('chapNext').onclick = openStory;
+
+/* ---------- pick screen (duel / practice) ---------- */
+let pick = { kind: 'duel', n: 2, lvl: 0 };
+function openPick(kind){
+  pick.kind = kind; $('pickTitle').textContent = kind === 'duel' ? 'Pass-and-Play' : 'Free Practice';
+  $('pickPlayers').style.display = kind === 'duel' ? 'block' : 'none'; renderPick(); show('sPick');
+}
+function renderPick(){
+  const pn = $('pickN'); pn.innerHTML = '';
+  [2, 3, 4].forEach(n => { const b = document.createElement('button'); b.className = 'chip' + (pick.n === n ? ' sel' : ''); b.textContent = n + ' players'; b.onclick = () => { pick.n = n; renderPick(); }; pn.appendChild(b); });
+  $('pickKeys').textContent = Array.from({ length: pick.n }, (_, i) => `Player ${i + 1}: ${PKEYS[i]}`).join('  ·  ') + '  (or touch pads)';
+  const pl = $('pickLvl'); pl.innerHTML = '';
+  LEVELS.forEach((L, i) => { const b = document.createElement('button'); b.className = 'chip' + (pick.lvl === i ? ' sel' : ''); b.textContent = L.T + ' s'; b.onclick = () => { pick.lvl = i; renderPick(); }; pl.appendChild(b); });
+}
+$('pickGo').onclick = () => { const L = LEVELS[pick.lvl]; startRace(pick.kind === 'duel' ? { mode: 'duel', L, n: pick.n, lvl: pick.lvl } : { mode: 'practice', L: Object.assign({}, L, { N: 24 }), n: 1, lvl: pick.lvl }); };
+$('pickBack').onclick = openModes;
+
+/* =====================================================================
+   DAILY COURSE
+   ===================================================================== */
+function dailyConfig(){
+  const d = dayStr(true), r = mulberry(seedFrom('kurma-pace|' + d));
+  const T = Math.round((.6 + Math.floor(r() * 10) * .1) * 10) / 10;
+  return { n: 'Daily Course', T, N: Math.round(26 / T), th: Math.floor(r() * 7), bv: .05, br: [.65, .75, 1.35, 1.5][Math.floor(r() * 4)], base: 1, k: .62, seed: seedFrom('ai|' + d), date: d };
+}
+
+/* =====================================================================
+   RACE ENGINE
+   ===================================================================== */
+let R = null;
+const ease = p => R.fixedEase != null ? R.fixedEase : clamp(R.L.base + p.adapt, 0, 7);
+const winFrac = p => (8 + ease(p)) / 100;
+
+function ghostKey(cfg){ return cfg.mode === 'story' ? 'L' + cfg.lvl : cfg.mode === 'daily' ? 'D' + cfg.L.date : cfg.mode === 'practice' ? 'P' + cfg.L.T : null; }
+
+function startRace(cfg){
+  audioInit(); hint(null);
+  const L = cfg.L, now = performance.now(), rnd = cfg.mode === 'daily' ? mulberry(L.seed) : Math.random;
+  R = { cfg, L, mode: cfg.mode, T: L.T * 1000, D: L.N, state: 'idle', stT: now, rnd, events: [], over: false, doneAt: 0, scroll: 0,
+        fixedEase: cfg.mode === 'tutorial' ? 7 : cfg.mode === 'duel' ? 1 : null, players: [], ais: [], bird: null, ghost: null, gkey: ghostKey(cfg) };
+  const startAdapt = (cfg.mode === 'story' || cfg.mode === 'practice') ? S.adapt : 0;
+  for (let i = 0; i < cfg.n; i++) R.players.push({ i, name: cfg.n > 1 ? 'Player ' + (i + 1) : 'You', col: PCOL[i], target: 0, disp: 0, phase: 0, lastTap: null, total: 0, valid: 0, perfect: 0, pstreak: 0,
+    seq: '', absErr: 0, adapt: startAdapt, succ: 0, breathT: -1e9, glow: 0, lastErr: null, errT: -1e9, finishT: null, msg: '', msgT: -1e9, moving: false, rec: [], done: false });
+  if (cfg.mode === 'story' || cfg.mode === 'daily'){
+    ['hare', 'deer', 'peacock'].forEach((kind, i) => R.ais.push({ kind, name: ['Hare', 'Deer', 'Peacock'][i], pos: 0, mode: kind === 'hare' ? 'dash' : kind === 'deer' ? 'walk' : 'strut', timer: 1 + rnd() * 2, speed: 1.2, phase: 0, finishT: null }));
+  }
+  // ghost tortoise: replays the player's best run on this very course
+  const gs = R.gkey && S.ghosts[R.gkey];
+  if (gs && gs.taps && gs.taps.length) R.ghost = { kind: 'ghost', name: 'Ghost', taps: gs.taps, fin: gs.fin, pct: gs.pct, pos: 0, phase: 0, moving: false };
+  R.lanes = cfg.n > 1 ? R.players.slice() : [...R.ais, ...(R.ghost ? [R.ghost] : []), R.players[0]];
+  if (L.bv > 0) R.bird = { next: 0, left: 0, pulse: 0 };
+  document.body.classList.add('playing'); show(null);
+  const pads = $('pads'); pads.innerHTML = ''; pads.classList.toggle('on', cfg.n > 1);
+  if (cfg.n > 1) R.players.forEach(p => { const b = document.createElement('button'); b.className = 'pad'; b.style.borderColor = p.col; b.innerHTML = `${p.i + 1}<small>${PKEYS[p.i]}</small>`;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); playerTap(p, performance.now()); }); pads.appendChild(b); });
+  if (document.activeElement) document.activeElement.blur();
+  if (S.breaths && cfg.mode !== 'tutorial'){ R.state = 'breath'; R.stT = now; $('skipB').classList.add('on'); hint(null); }
+  else beginLead(now);
+}
+function beginLead(now){
+  $('skipB').classList.remove('on'); R.state = 'lead'; R.t0 = now + 250; R.runAt = R.t0 + R.T * 3.5; R.stT = now;
+  const vol = Math.max(.05, .085 - Math.max(0, LEVELS.indexOf(R.L)) * .004);
+  if (AC) for (let i = 0; i < 4; i++) metro(AC.currentTime + .25 + i * R.T / 1000, vol);
+  hint(R.mode === 'tutorial' ? 'Listen: four soft beats. Then keep the same gap between your taps.' : 'Listen to the four soft beats...', 0);
+}
+$('skipB').onclick = () => { if (R && R.state === 'breath') beginLead(performance.now()); };
+
+// ---- a tap from player p at time t (ms) ----
+function playerTap(p, t){
+  if (!R || p.done || R.over || R.state !== 'run') return;
+  if (p.lastTap != null && t - p.lastTap < 110) return;       // ignore switch bounce / double touch
+  const first = p.lastTap == null;
+  const lat = AC ? (AC.outputLatency || AC.baseLatency || 0) * 1000 : 0;
+  const ref = first ? R.t0 + R.T * 3 + lat : p.lastTap;
+  const err = (t - ref - R.T) / R.T, win = winFrac(p) * (first ? 1.5 : 1);
+  p.total++; p.absErr += Math.abs(err) * R.T; p.lastErr = err; p.errT = performance.now();
+  if (Math.abs(err) <= win){
+    const perfect = Math.abs(err) <= (first ? .05 : .03);
+    p.valid++; p.target = Math.min(R.D, p.target + (perfect ? 1.35 : 1));
+    p.rec.push([Math.round(t - R.runStart), Math.round(p.target * 100) / 100]);   // for the ghost
+    p.seq += perfect ? 'P' : 'V'; p.pstreak = perfect ? p.pstreak + 1 : 0; if (perfect) p.perfect++;
+    if (++p.succ >= 3){ p.adapt = Math.max(-4, p.adapt - .5); p.succ = 0; }        // staircase: harder after success
+    tapSound(p.i, perfect);
+    if (perfect && p.pstreak >= 2){ p.msg = '✦'; p.msgT = p.errT; }
+    if (R.mode === 'tutorial'){
+      if (p.valid === 1) hint('Steady. The same gap, again and again.', 3500);
+      else if (p.valid === 3) hint('Notice the metronome is gone. The pace now lives in you.', 4500);
+    }
+  } else {
+    p.seq += 'M'; p.pstreak = 0; p.succ = 0; p.breathT = p.errT;
+    p.adapt = Math.min(4, p.adapt + .5);                                            // staircase: easier after a miss
+    p.msg = R.cfg.n > 1 ? 'breathe' : 'Notice, and return. (' + (err < 0 ? 'a little quick' : 'a little slow') + ')'; p.msgT = p.errT;
+    if (R.mode === 'tutorial') hint('Notice, and return. Just find the gap again.', 3500);
+  }
+  p.lastTap = t;
+}
+
+/* ---- AI personalities: they sprint and stall unpredictably ---- */
+function aiNext(a){
+  const r = R.rnd, U = (lo, hi) => lo + (hi - lo) * r();
+  if (a.kind === 'hare'){ if (a.mode === 'dash' && r() < .7){ a.mode = 'nap'; a.speed = 0; a.timer = U(2, 5.5); } else { a.mode = 'dash'; a.speed = 2.4; a.timer = U(1.4, 2.8); } }
+  else if (a.kind === 'deer'){ if (a.mode === 'walk'){ a.mode = 'startle'; a.speed = 0; a.timer = U(.5, 1); } else if (a.mode === 'startle'){ a.mode = 'flee'; a.speed = 1.9; a.timer = U(1, 1.5); } else { a.mode = 'walk'; a.speed = .95; a.timer = U(2, 4); } }
+  else { if (a.mode === 'strut'){ a.mode = 'display'; a.speed = 0; a.timer = U(1.5, 2.5); } else { a.mode = 'strut'; a.speed = 1.25; a.timer = U(3, 5.5); } }
+}
+function aiStep(a, dt, lead){
+  a.timer -= dt; if (a.timer <= 0) aiNext(a);
+  const v0 = 1.1 / (R.T / 1000);
+  let sp = a.speed * v0 * R.L.k; const gap = a.pos - lead;
+  if (gap > R.D * .3) sp *= .8; else if (gap < -R.D * .3) sp *= 1.12;        // gentle rubber band keeps races close
+  a.pos += sp * dt; a.phase += dt * (sp > 0 ? 9 : 0);
+  if (a.pos >= R.D && a.finishT == null){ a.pos = R.D; a.finishT = performance.now(); R.events.push({ t: a.finishT, s: a.name + ' reached the end' }); }
+}
+
+function updateRace(now, dt){
+  const T = R.T;
+  if (R.state === 'breath'){ if (now - R.stT >= 9000) beginLead(now); return; }
+  if (R.state === 'lead' && now >= R.runAt){
+    R.state = 'run'; R.runStart = now;
+    hint(R.mode === 'tutorial' ? 'Silence now. Keep your pace.' : 'The beat is silent. Keep your pace.', 3500);
+    if (R.bird) R.bird.next = now + T * 3;
+  }
+  if (R.state === 'run'){
+    const lead = Math.max(...R.players.map(p => p.disp));
+    R.ais.forEach(a => { if (a.finishT == null) aiStep(a, dt, lead); });
+    // ghost: replay of the best run, eased like a live tortoise
+    const g = R.ghost;
+    if (g){
+      const el = now - R.runStart; let tg = 0; for (const tp of g.taps){ if (tp[0] <= el) tg = tp[1]; else break; }
+      const old = g.pos; g.pos += (tg - g.pos) * (1 - Math.exp(-dt / .28)); g.moving = tg - g.pos > .04; if (g.moving) g.phase += dt * 7; void old;
+    }
+    // bird song with a different rhythm (a gentle distraction)
+    const b = R.bird;
+    if (b){
+      b.pulse = Math.max(0, b.pulse - dt * 3);
+      if (now >= b.next){
+        chirp(R.L.bv); b.pulse = 1;
+        if (b.left <= 0){ b.left = 5 + Math.floor(R.rnd() * 3); b.next = now + 3000 + R.rnd() * 2500; }
+        else { b.left--; b.next = now + T * R.L.br; }
+      }
+    }
+    if (R.mode === 'tutorial' && now - R.runStart > 20000 - T * 3.5) endRace(now);
+  }
+  R.players.forEach(p => {
+    p.disp += (p.target - p.disp) * (1 - Math.exp(-dt / .28));
+    p.moving = p.target - p.disp > .04; if (p.moving) p.phase += dt * 7;
+    if (p.disp >= R.D - .03 && p.finishT == null && R.state === 'run'){ p.finishT = now; p.done = true; p.disp = R.D; R.events.push({ t: now, s: R.cfg.n > 1 ? p.name + ' crossed the finish' : 'You crossed the finish' }); }
+    const want = (p.lastTap != null && now - p.lastTap < T * 1.6 && p.pstreak >= 2) ? Math.min(1, p.pstreak / 5) : 0;
+    p.glow += (want - p.glow) * (1 - Math.exp(-dt / .5));
+  });
+  const lp = Math.max(...R.players.map(p => p.disp));      // scenery drifts with the leader
+  R.scroll = lp / R.D * W * 3 * (S.rm ? .4 : 1);
+  if (R.state === 'run' && !R.over){
+    if (R.cfg.n > 1 ? R.players.some(p => p.done) : (R.players[0].done || (R.ais.length && R.ais.every(a => a.finishT != null) && now - Math.max(...R.ais.map(a => a.finishT)) > 10000))) endRace(now);
+  }
+  if (R.over && now - R.doneAt > (R.mode === 'tutorial' ? 1800 : 2600) && !R.shown){ R.shown = true; finishRace(); }
+}
+function endRace(now){ if (R.over) return; R.over = true; R.doneAt = now; R.state = 'done'; hint(null); if (R.mode !== 'tutorial') chime(); }
+
+/* ---------- standings / results ---------- */
+function standings(r){
+  const rs = [...r.players.map(p => ({ p, name: p.name, fin: p.finishT, prog: p.disp })), ...r.ais.map(a => ({ a, name: a.name, fin: a.finishT, prog: a.pos }))];
+  rs.sort((x, y) => (x.fin != null && y.fin != null) ? x.fin - y.fin : x.fin != null ? -1 : y.fin != null ? 1 : y.prog - x.prog);
+  return rs;
+}
+const steadyPct = p => p.total ? Math.round(100 * p.valid / p.total) : 0;
+let LAST = null;
+function resetPlayUI(){ hint(null); document.body.classList.remove('playing'); $('pads').classList.remove('on'); $('skipB').classList.remove('on'); }
+function finishRace(){
+  resetPlayUI();
+  const r = R; R = null;
+  if (r.mode === 'tutorial'){ S.tut = true; save(); openModes(); toast('Lovely. You are ready for the road.'); return; }
+  const st = standings(r), human = r.players[0], place = st.findIndex(x => x.p === human) + 1, finished = human.finishT != null;
+  LAST = { r, st, place, pct: steadyPct(human), finished, ghostNote: '' };
+  const lvKey = 'L' + r.cfg.lvl, today = dayStr(false), finMs = finished ? Math.round(human.finishT - r.runStart) : null;
+  if (r.mode === 'story' || r.mode === 'practice') S.adapt = clamp(human.adapt, -3, 4);
+  if (r.mode === 'story'){
+    if (finished && r.cfg.lvl === S.completed && S.completed < 7) S.completed++;
+    if (S.best[lvKey] == null || LAST.pct > S.best[lvKey]) S.best[lvKey] = LAST.pct;
+  }
+  if (r.mode === 'daily'){
+    const d = r.L.date; (S.board[d] = S.board[d] || []).push({ kul: S.kul, pct: LAST.pct, place, ts: Date.now() });
+    S.board[d] = S.board[d].sort((a, b) => b.pct - a.pct || a.place - b.place).slice(0, 8);
+    if (S.dailyBest[d] == null || LAST.pct > S.dailyBest[d]) S.dailyBest[d] = LAST.pct;
+    Object.keys(S.board).sort().slice(0, -10).forEach(k => delete S.board[k]);
+  }
+  // ghost: keep the fastest finished run per course (tap timeline = taps and positions)
+  if (r.gkey && finished){
+    const old = S.ghosts[r.gkey];
+    if (r.ghost && old && finMs != null) LAST.ghostNote = finMs < old.fin ? `You beat your ghost by ${((old.fin - finMs) / 1000).toFixed(1)} s. A new ghost is born.` : `Your ghost was ${((finMs - old.fin) / 1000).toFixed(1)} s ahead this time.`;
+    else if (!old) LAST.ghostNote = 'Your run is saved as a ghost. Next time, race it.';
+    if (!old || finMs < old.fin){ S.ghosts[r.gkey] = { fin: finMs, pct: LAST.pct, taps: human.rec }; }
+    const keys = Object.keys(S.ghosts); if (keys.length > 40) delete S.ghosts[keys[0]];
+  }
+  if (human.total >= 3){
+    if (S.lastDay !== today){ const y = new Date(Date.now() - 864e5), ys = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`; S.streak = S.lastDay === ys ? S.streak + 1 : 1; S.lastDay = today; }
+    S.hist.push({ d: today, p: LAST.pct, m: r.mode, s: null }); S.hist = S.hist.slice(-60); S.sessions++;
+  }
+  save(); showResults();
+}
+function showResults(){
+  const { r, st, place, pct, finished } = LAST, human = r.players[0], k = kulObj(), multi = r.cfg.n > 1;
+  const ord = ['1st', '2nd', '3rd', '4th'];
+  let title, line;
+  if (multi){ const w = st.find(x => x.p && x.fin != null) || st[0]; title = `${w.name} wins by steadiness`; line = 'Whoever stays steady, arrives. Steadiness is the share of taps that stayed within the pace window.'; }
+  else if (!finished){ title = 'The river will wait'; line = 'The race ended before you reached the finish. Nothing is lost. Notice, and return, and try again whenever you like.'; }
+  else if (!r.ais.length){ title = 'A steady walk'; line = 'You reached the end at your own pace.'; }
+  else if (place === 1){ title = 'Steadiness wins'; line = 'You arrived first, not by hurrying but by keeping the same beat.'; }
+  else { title = `You arrived ${ord[place - 1]}`; line = 'The hare was quick today. What matters is that you kept your pace, and the road is long enough for another try.'; }
+  $('resTitle').textContent = title; $('resLine').textContent = line;
+  $('resBadge').innerHTML = `<span class="badge">${k.icon} ${k.id} Kul</span>` + (r.mode === 'daily' ? `<span class="badge">Daily ${r.L.date}</span>` : '');
+  const secs = human.finishT != null ? ((human.finishT - r.runStart) / 1000).toFixed(1) + ' s' : '-';
+  const avg = human.total ? Math.round(human.absErr / human.total) + ' ms' : '-';
+  $('resStats').innerHTML = `<div><b>${pct}%</b><span>steadiness</span></div><div><b>${human.perfect}</b><span>perfect taps</span></div><div><b>${avg}</b><span>avg offset</span></div><div><b>${secs}</b><span>time</span></div>`;
+  let rows = '<tr><th>Place</th><th>Racer</th><th>Steadiness</th></tr>';
+  st.forEach((x, i) => { rows += `<tr><td>${i + 1}</td><td>${x.p ? '' : (x.name === 'Hare' ? '🐇 ' : x.name === 'Deer' ? '🦌 ' : '🦚 ')}${x.name}</td><td>${x.p ? steadyPct(x.p) + '%' : '-'}</td></tr>`; });
+  $('resTable').innerHTML = r.mode === 'practice' ? '' : rows;
+  let extra = LAST.ghostNote ? `<p>${LAST.ghostNote}</p>` : '';
+  if (r.mode === 'daily'){
+    extra += '<h3>Today\'s steadiness leaderboard</h3><p class="tiny">Saved on this device only.</p><table><tr><th>#</th><th>Kul</th><th>Steadiness</th></tr>' +
+      (S.board[r.L.date] || []).slice(0, 5).map((e, i) => `<tr><td>${i + 1}</td><td>${(KULS.find(q => q.id === e.kul) || KULS[0]).icon} ${e.kul}</td><td>${e.pct}%</td></tr>`).join('') + '</table>';
+  } else if (r.mode === 'story'){ extra += `<p class="tiny">Personal best on this level: ${S.best['L' + r.cfg.lvl]}%</p>`; }
+  $('resExtra').innerHTML = extra;
+  const sc = $('settleChips'); sc.innerHTML = '';
+  ['1 restless', '2', '3', '4', '5 settled'].forEach((lab, i) => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = lab; b.onclick = () => rateSettle(i + 1); sc.appendChild(b); });
+  $('settleNote').textContent = '';
+  const story = r.mode === 'story' && finished, lvl = r.cfg.lvl;
+  $('resNext').style.display = story ? '' : 'none'; $('resNext').textContent = 'Read chapter ' + (lvl + 1); $('resNext').onclick = () => openChapter(lvl, 'afterRace');
+  $('resRetry').onclick = () => startRace(r.cfg);
+  $('resModes').onclick = openModes;
+  $('resShare').onclick = shareResult;
+  show('sResults');
+}
+function rateSettle(v){
+  const h = S.hist[S.hist.length - 1]; if (h && h.s == null) h.s = v; save();
+  [...$('settleChips').children].forEach((b, i) => b.classList.toggle('sel', i === v - 1));
+  const rs = S.hist.filter(x => x.s != null).map(x => x.s).slice(-7);
+  let t = 'Thank you for noticing. ';
+  if (rs.length >= 3){ const half = Math.floor(rs.length / 2), a = rs.slice(0, half).reduce((x, y) => x + y, 0) / half, b = rs.slice(half).reduce((x, y) => x + y, 0) / (rs.length - half); t += `Your recent answers: ${rs.join(', ')} (${b > a + .3 ? 'trending calmer' : b < a - .3 ? 'a little busier lately' : 'steady'}).`; }
+  else t += `Your answers so far: ${rs.join(', ')}.`;
+  $('settleNote').textContent = t;
+}
+function shareResult(){
+  const { r, place, pct } = LAST, k = kulObj();
+  const seq = r.players[0].seq; let out = '';
+  const chunk = Math.max(1, Math.ceil(seq.length / 24));
+  for (let i = 0; i < seq.length; i += chunk){ const s = seq.slice(i, i + chunk), m = (s.match(/M/g) || []).length, pf = (s.match(/P/g) || []).length; out += m * 2 >= s.length ? '⬜' : pf * 2 >= s.length ? '🟦' : '🟨'; }
+  const label = r.mode === 'daily' ? 'Daily ' + r.L.date : r.mode === 'duel' ? 'Pass-and-Play' : r.mode === 'story' ? 'Story: ' + r.L.n : 'Practice';
+  const text = `🐢 Kurma's Pace · ${label}\nSteadiness ${pct}% · pace ${r.L.T} s${r.ais.length ? ' · ' + ['1st', '2nd', '3rd', '4th'][place - 1] + ' of 4' : ''}\n${k.icon} ${k.id} Kul\n${out}\n🟦 perfect  🟨 steady  ⬜ breathe\n${GAME_URL}`;
+  const done = () => toast('Result copied to clipboard');
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Copy not available'); } ta.remove(); };
+  try { navigator.clipboard.writeText(text).then(done, fallback); } catch (e) { fallback(); }
+}
+
+/* ---------- progress screen (skill graph) ---------- */
+function openProgress(){
+  const hs = S.hist, avg = hs.length ? Math.round(hs.reduce((a, h) => a + h.p, 0) / hs.length) : 0, bestAll = hs.length ? Math.max(...hs.map(h => h.p)) : 0;
+  $('progStats').innerHTML = `<div><b>${S.sessions}</b><span>sessions</span></div><div><b>${S.streak}</b><span>day streak</span></div><div><b>${avg}%</b><span>avg steadiness</span></div><div><b>${bestAll}%</b><span>best</span></div>`;
+  show('sProgress');
+  graph($('skillGraph'), hs.map(h => h.p), 0, 100, '%', hs.map(h => h.d.slice(5)));
+  const ss = hs.filter(h => h.s != null);
+  graph($('settleGraph'), ss.map(h => h.s), 1, 5, '', ss.map(h => h.d.slice(5)));
+  $('progNote').textContent = `The pace window adapts to you: it widens a little after misses and narrows after steady runs. Current adjustment: ${S.adapt >= 0 ? '+' : ''}${S.adapt.toFixed(1)}. Steadiness is the share of taps within the window. This is a game of rhythm, nothing more.`;
+}
+$('progBack').onclick = openModes;
+function graph(cn, vals, lo, hi, unit, labels){
+  const c = cn.getContext('2d'), w = cn.width, h = cn.height; c.clearRect(0, 0, w, h);
+  c.fillStyle = '#c3d3bb'; c.font = '12px system-ui'; c.textAlign = 'left';
+  c.strokeStyle = 'rgba(190,230,200,.2)'; c.lineWidth = 1;
+  for (let i = 0; i <= 2; i++){ const y = 14 + (h - 36) * i / 2; c.beginPath(); c.moveTo(34, y); c.lineTo(w - 8, y); c.stroke(); c.fillText(Math.round(hi - (hi - lo) * i / 2) + unit, 2, y + 4); }
+  if (vals.length < 1){ c.textAlign = 'center'; c.fillText('Play a few sessions to see your graph grow.', w / 2, h / 2); return; }
+  const px = i => vals.length === 1 ? w / 2 : 40 + (w - 56) * i / (vals.length - 1), py = v => 14 + (h - 36) * (1 - (v - lo) / (hi - lo));
+  c.strokeStyle = '#7fcfb0'; c.lineWidth = 2.5; c.beginPath(); vals.forEach((v, i) => i ? c.lineTo(px(i), py(v)) : c.moveTo(px(i), py(v))); c.stroke();
+  c.fillStyle = '#ecc96e'; vals.forEach((v, i) => { c.beginPath(); c.arc(px(i), py(v), 3.5, 0, 7); c.fill(); });
+  c.fillStyle = '#9fb59a'; c.textAlign = 'center'; c.fillText(labels[0], 40, h - 6); if (labels.length > 1) c.fillText(labels[labels.length - 1], w - 24, h - 6);
+}
+
+/* ---------- tutorial (about 20 seconds, learn by doing) ---------- */
+function startTutorial(){ chime(); startRace({ mode: 'tutorial', L: { n: 'Tutorial', T: 1.2, N: 8, th: 0, bv: 0, br: 0, base: 7, k: 0 }, n: 1 }); }
+
+/* =====================================================================
+   INPUT
+   ===================================================================== */
+const KEYMAP = { Space: 0, Enter: 1, KeyA: 2, KeyL: 3 };
+function evTime(e){ const n = performance.now(); return Math.abs(e.timeStamp - n) < 1000 ? e.timeStamp : n; }
+addEventListener('keydown', e => {
+  if (R){
+    if (e.code === 'Escape'){ leaveRace(); return; }
+    if (e.code in KEYMAP){ e.preventDefault(); if (e.repeat) return; const i = KEYMAP[e.code]; if (i < R.players.length) playerTap(R.players[i], evTime(e)); else if (R.cfg.n === 1 && e.code === 'Enter') playerTap(R.players[0], evTime(e)); }
+  } else if (e.code === 'Escape' && curScreen === 'sSettings'){ $('setClose').click(); }
+});
+cv.addEventListener('pointerdown', e => { if (R && R.cfg.n === 1){ e.preventDefault(); playerTap(R.players[0], evTime(e)); } });
+function leaveRace(){
+  if (!R) return;
+  const r = R;
+  if (r.over) return;
+  if (r.state !== 'run' || !r.players[0].total || r.mode === 'tutorial'){ R = null; resetPlayUI(); openModes(); return; }
+  endRace(performance.now()); r.doneAt = 0;     // ends the race and shows results right away
+}
+$('leave').onclick = leaveRace;
+document.addEventListener('visibilitychange', () => { if (document.hidden && R && R.state === 'run') leaveRace(); });
+
+/* =====================================================================
+   RENDERING
+   ===================================================================== */
+function drawBar(c, x, y, w, p, big, now){
+  const win = winFrac(p), full = .25, a = clamp(1 - (now - p.errT) / 2600, 0, 1);
+  c.save(); c.globalAlpha = .85; c.fillStyle = 'rgba(10,25,22,.55)'; rr(c, x, y - 7, w, 14, 7); c.fill();
+  const wx = x + w / 2 - w / 2 * win / full, ww = w * win / full;
+  c.fillStyle = 'rgba(127,207,176,.45)'; rr(c, wx, y - 7, ww, 14, 7); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(x + w / 2 - 1, y - 9, 2, 18);
+  if (p.lastErr != null && a > 0){ const mx = x + w / 2 + clamp(p.lastErr / full, -1, 1) * w / 2; c.globalAlpha = a; c.fillStyle = Math.abs(p.lastErr) <= win ? '#ecc96e' : '#f0b86a'; c.beginPath(); c.arc(mx, y, big ? 7 : 5, 0, 7); c.fill(); }
+  c.restore();
+  if (big){ c.fillStyle = 'rgba(255,255,255,.9)'; c.font = '12px system-ui'; c.textAlign = 'left'; c.fillText('quick', x, y - 14); c.textAlign = 'right'; c.fillText('slow', x + w, y - 14); }
+}
+let menuScroll = 0, lastT = performance.now();
+function frame(){
+  const now = performance.now(), dt = Math.min(.05, (now - lastT) / 1000); lastT = now; const t = now / 1000;
+  if (R){ updateRace(now, dt); }
+  if (R) renderRace(now, t); else renderMenu(dt, t);
+  if (scene){ drawScene(scene.canvas.getContext('2d'), scene.canvas.width, scene.canvas.height, scene.id, S.rm ? 1 : t); }
+  requestAnimationFrame(frame);
+}
+function renderMenu(dt, t){
+  menuScroll += dt * (S.rm ? 8 : 26);
+  drawLand(ctx, 0, menuScroll, t);
+  drawTortoise(ctx, W * .22, H * .86, Math.min(110, H * .16), { t, phase: t * 3, moving: !S.rm, glow: .3, breath: 0, col: '#c9a84a' });
+}
+function renderRace(now, t){
+  const L = R.L, n = R.lanes.length, multi = R.cfg.n > 1;
+  drawLand(ctx, L.th, R.scroll, t);
+  const gT = H * .5, gB = H - (multi ? 84 : 70), laneH = (gB - gT) / Math.max(n, 2.4), s = Math.min(laneH * 1.05, W * .12, 120);
+  const sx = Math.max(W * .14, 92), ex = W - Math.max(W * .1, 72), span = ex - sx;
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.moveTo(ex + s * .38, gT + 4); ctx.lineTo(ex + s * .38, gB + 6); ctx.stroke(); ctx.setLineDash([]);   // finish gate
+  for (let i = 0; i < 12; i++){ ctx.fillStyle = i % 2 ? '#f6b8cf' : '#ecc96e'; ctx.beginPath(); ctx.arc(ex + s * .38 + Math.sin(i + t) * 2, gT + 4 + i * (gB - gT + 2) / 11, 4, 0, 7); ctx.fill(); }
+  R.lanes.forEach((rc, i) => {
+    const isP = rc.col !== undefined, isG = rc.kind === 'ghost', fy = gT + laneH * (i + .92) + 4, pos = isP ? rc.disp : rc.pos, x = sx + span * pos / R.D;
+    if (isP){
+      const br = clamp(1 - (now - rc.breathT) / 1600, 0, 1) * (S.rm ? .6 : 1);
+      drawTortoise(ctx, x, fy, s, { t, phase: rc.phase, moving: rc.moving, glow: rc.glow, breath: br, col: rc.col, num: multi ? String(rc.i + 1) : '' });
+      if (now - rc.msgT < 1800 && rc.msg){
+        const a = clamp(1 - (now - rc.msgT) / 1800, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.font = (rc.msg === '✦' ? 24 : 15) + 'px Georgia'; ctx.textAlign = 'center';
+        ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 6; ctx.fillText(rc.msg, clamp(x, 130, W - 130), fy - s * 1.05 - (1 - a) * 12); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      }
+    } else if (isG){
+      drawTortoise(ctx, x, fy, s, { t, phase: rc.phase, moving: rc.moving, glow: 0, breath: 0, col: '#cfe4ee', alpha: .5 });
+    } else {
+      (rc.kind === 'hare' ? drawHare : rc.kind === 'deer' ? drawDeer : drawPeacock)(ctx, x, fy, s, { t, phase: rc.phase, mode: rc.mode });
+    }
+    // lane label
+    ctx.font = '600 13px system-ui'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(10,25,22,.6)';
+    const lab = isP ? (multi ? `${rc.i + 1} · ${rc.name} (${PKEYS[rc.i]})` : 'You') : isG ? 'Your ghost' : rc.name, ly = fy - laneH * .8; const lw = ctx.measureText(lab).width + 14;
+    rr(ctx, 6, ly, lw, 22, 11); ctx.fill(); ctx.fillStyle = isP ? rc.col : '#fff'; ctx.fillText(lab, 13, ly + 15);
+    if (isP && multi && S.fb && R.state === 'run') drawBar(ctx, 8, ly + 36, 78, rc, false, now);
+  });
+  if (R.bird && R.state === 'run') drawBird(ctx, W * (.12 + .08 * Math.sin(t * .3)), H * .15 + Math.sin(t * .6) * 6, 11, R.bird.pulse, t);   // bird distraction
+  // HUD
+  const hudT = `${L.n}  ·  pace ${L.T} s`; ctx.font = '600 14px system-ui'; ctx.textAlign = 'center';
+  const hw = ctx.measureText(hudT).width + 26; ctx.fillStyle = 'rgba(10,25,22,.6)'; rr(ctx, W / 2 - hw / 2, 14, hw, 28, 14); ctx.fill(); ctx.fillStyle = '#eef3e6'; ctx.fillText(hudT, W / 2, 33);
+  if (!multi && R.state === 'run'){
+    const p = R.players[0], txt = `Steadiness ${p.total ? steadyPct(p) : 100}%  ·  window ±${(winFrac(p) * 100).toFixed(0)}%`; ctx.font = '13px system-ui'; const tw = ctx.measureText(txt).width + 24;
+    ctx.fillStyle = 'rgba(10,25,22,.6)'; rr(ctx, W / 2 - tw / 2, 46, tw, 24, 12); ctx.fill(); ctx.fillStyle = '#c3d3bb'; ctx.fillText(txt, W / 2, 63);
+    if (S.fb) drawBar(ctx, W / 2 - Math.min(150, W * .35), H - 34, Math.min(300, W * .7), p, true, now);
+  }
+  if (R.state === 'lead'){   // four soft beats, shown as pulses
+    for (let i = 0; i < 4; i++){
+      const age = (now - (R.t0 + i * R.T)) / 1000, cx = W / 2 + (i - 1.5) * 34, cy = H * .3, on = age >= 0;
+      ctx.fillStyle = on ? '#ecc96e' : 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(cx, cy, on ? 9 : 6, 0, 7); ctx.fill();
+      if (on && age < .9 && !S.rm){ ctx.strokeStyle = `rgba(255,240,170,${1 - age / .9})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 9 + age * 40, 0, 7); ctx.stroke(); }
+    }
+    if (now > R.t0 + R.T * 3 + 100){ ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.font = '600 17px Georgia'; ctx.textAlign = 'center'; ctx.fillText('Your turn...', W / 2, H * .3 + 44); }
+  }
+  if (R.state === 'breath'){   // three settling breaths
+    const el = (now - R.stT) / 1000, ph = (el % 3) / 3, inh = ph < .5, e = inh ? ph * 2 : 2 - ph * 2, sm = e * e * (3 - 2 * e);
+    ctx.fillStyle = 'rgba(10,30,28,.45)'; ctx.fillRect(0, 0, W, H);
+    const r = S.rm ? 60 : 50 + sm * 70; ctx.fillStyle = `rgba(127,207,176,${.25 + sm * .25})`; ctx.beginPath(); ctx.arc(W / 2, H * .38, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '24px Georgia'; ctx.textAlign = 'center'; ctx.fillText(inh ? 'Breathe in' : 'Breathe out', W / 2, H * .38 + 8);
+    ctx.font = '15px system-ui'; ctx.fillText(`Breath ${Math.min(3, Math.floor(el / 3) + 1)} of 3`, W / 2, H * .38 + 130);
+  }
+  R.events.forEach((ev, k) => { const a = clamp(1 - (now - ev.t) / 3200, 0, 1); if (a > 0){ ctx.globalAlpha = a; ctx.font = '600 16px Georgia'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 8; ctx.fillText(ev.s, W / 2, H * .22 + (k % 3) * 24); ctx.shadowBlur = 0; ctx.globalAlpha = 1; } });
+  if (R.over && R.mode !== 'tutorial'){ ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.font = '22px Georgia'; ctx.textAlign = 'center'; ctx.fillText('Rest. Breathe.', W / 2, H * .3); }
+}
+
+/* ---------- boot ---------- */
+refreshSettingsUI();
+show('sTitle');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

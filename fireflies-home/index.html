@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#06100e">
+<title>Fireflies Home · Steady Attention</title>
+<style>
+  :root{--ink:#e8f1dc;--soft:#a9c4ad;--gold:#ffc94a;--moss:#7fd1a0;--blue:#8fb2ff;--panel:rgba(7,22,20,.8);--line:rgba(255,201,74,.28)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#06100e;color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:17px;user-select:none;-webkit-user-select:none}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  h1,h2,h3,.serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:500;letter-spacing:.02em}
+  button{font:inherit;cursor:pointer;border:none}
+  button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:14px;z-index:5;pointer-events:none}
+  .screen.on{display:flex}
+  .panel{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:24px 24px 20px;
+    max-width:480px;width:100%;text-align:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    box-shadow:0 20px 60px rgba(0,0,0,.5);animation:rise .8s cubic-bezier(.2,.8,.2,1);max-height:calc(100vh - 28px);overflow:auto}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  body.rm .panel{animation:none}
+  h1{font-size:46px;margin:4px 0 2px;color:var(--gold);text-shadow:0 0 26px rgba(255,201,74,.35)}
+  h2{font-size:27px;margin:2px 0 10px;color:var(--gold)}
+  p{line-height:1.5;color:var(--soft);margin:8px 0}
+  .sub{font-size:17px}.tiny{font-size:14px;color:#86a38c}
+  .story{font-size:18px;color:var(--ink);line-height:1.55}
+  .btn{display:inline-block;background:linear-gradient(180deg,#ffd467,#e2a52b);color:#2a1c05;font-weight:700;padding:12px 26px;
+    border-radius:999px;font-size:17px;margin:6px 4px;box-shadow:0 6px 18px rgba(226,165,43,.3);transition:transform .2s,box-shadow .2s,opacity .2s}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(226,165,43,.45)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+  .btn:disabled{opacity:.35;cursor:default;transform:none}
+  .chip{background:rgba(255,255,255,.06);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:14px;margin:3px}
+  .chip.on{background:rgba(255,201,74,.2);border-color:var(--gold)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+  .kul{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:14px 8px;color:var(--ink);transition:background .2s,border-color .2s}
+  .kul:hover,.kul.sel{background:rgba(255,201,74,.14);border-color:var(--gold)}
+  .kul b{display:block;font-size:30px;margin-bottom:4px}.kul span{font-size:14px;color:var(--soft)}
+  .mode{display:block;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;
+    padding:12px 16px;margin:8px 0;color:var(--ink);transition:background .2s,border-color .2s}
+  .mode:hover{background:rgba(255,201,74,.12);border-color:var(--gold)}
+  .mode b{display:block;font-size:19px;font-family:"Iowan Old Style",Georgia,serif;font-weight:500}
+  .mode span{font-size:14px;color:var(--soft)}
+  .scene{width:100%;border-radius:14px;border:1px solid var(--line);margin:0 0 12px;display:block;aspect-ratio:9/5;background:#06100e}
+  .stats{display:flex;justify-content:space-around;margin:10px 0;gap:6px}
+  .stats div{font-size:13px;color:var(--soft)}.stats b{display:block;font-size:24px;color:var(--gold);font-family:Georgia,serif}
+  .badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 14px;font-size:15px;color:var(--gold);margin:4px 0}
+  .rate button{width:46px;height:46px;border-radius:50%;margin:3px;background:rgba(255,255,255,.07);color:var(--ink);border:1px solid var(--line);font-size:19px}
+  .rate button:hover,.rate button.sel{background:rgba(255,201,74,.25);border-color:var(--gold)}
+  svg.chart{width:100%;height:auto;display:block;margin:4px 0}
+  .dots{display:flex;justify-content:center;gap:8px;margin:6px 0 2px}.dots i{width:9px;height:9px;border-radius:50%;background:#3b5a4a}.dots i.on{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+  #tools{position:fixed;top:8px;right:8px;z-index:20;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:90vw}
+  #tools .chip{background:rgba(6,16,14,.7);padding:6px 11px}
+  #hud{position:fixed;inset:0;z-index:6;pointer-events:none;display:none}
+  #hud.on{display:block}
+  #path{position:absolute;top:12px;left:12px;display:flex;gap:6px}
+  #path i{width:11px;height:11px;border-radius:50%;background:#2c4638;border:1px solid #4d7060}
+  #path i.done{background:var(--gold);border-color:var(--gold);box-shadow:0 0 8px var(--gold)}
+  #path i.cur{border-color:var(--gold);box-shadow:0 0 6px var(--gold)}
+  #hudTop{position:absolute;top:42px;left:0;right:0;text-align:center;font-size:15px;color:var(--soft);text-shadow:0 1px 6px #000}
+  #hint{position:absolute;top:66px;left:50%;transform:translateX(-50%);width:min(560px,94vw);text-align:center;font-size:19px;
+    font-family:"Iowan Old Style",Georgia,serif;color:var(--ink);text-shadow:0 1px 8px #000,0 0 18px #000;min-height:52px;line-height:1.3}
+  #bar{position:absolute;bottom:14px;left:0;right:0;display:none;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;pointer-events:auto}
+  #bar.on{display:flex}
+  #selCount{font-size:16px;color:var(--ink);background:rgba(6,16,14,.7);border:1px solid var(--line);border-radius:999px;padding:8px 14px}
+  #leaveBtn{position:absolute;left:12px;bottom:14px;pointer-events:auto;background:rgba(6,16,14,.7)}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:rgba(6,16,14,.9);border:1px solid var(--line);border-radius:999px;padding:10px 20px;z-index:30;opacity:0;transition:opacity .5s;pointer-events:none;font-size:15px}
+  .toast.on{opacity:1}
+  @media (max-width:420px){h1{font-size:38px}.panel{padding:18px 16px 16px}.story{font-size:17px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Forest at night with drifting fireflies"></canvas>
+
+<div id="tools">
+  <button class="chip" id="tSound" aria-pressed="true">Sound: on</button>
+  <button class="chip" id="tMotion" aria-pressed="false">Reduced motion: off</button>
+  <button class="chip" id="tBreath" aria-pressed="true">Settling breaths: on</button>
+</div>
+
+<!-- Title -->
+<section class="screen" id="sTitle"><div class="panel">
+  <div class="dots" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+  <h1>Fireflies Home</h1>
+  <p class="sub serif">Many lights will call you. Follow the few that are true.</p>
+  <p class="tiny">A calming game of multiple-object tracking. It exercises sustained and selective attention. Play alone, at your own pace.</p>
+  <button class="btn" id="beginBtn">Begin</button>
+  <p class="tiny">Best with sound on and headphones. Tap or click to play.</p>
+</div></section>
+
+<!-- Kul -->
+<section class="screen" id="sKul"><div class="panel">
+  <h2>Choose your Kul</h2>
+  <p>Your Kul travels with you and appears on your results.</p>
+  <div class="grid" id="kulGrid"></div>
+</div></section>
+
+<!-- Story intro -->
+<section class="screen" id="sIntro"><div class="panel">
+  <canvas class="scene" id="introCv" width="450" height="250"></canvas>
+  <p class="story" id="introTxt"></p>
+  <div class="dots" id="introDots"></div>
+  <button class="btn" id="introNext">Next</button>
+  <button class="btn ghost" id="introSkip">Skip</button>
+</div></section>
+
+<!-- Modes -->
+<section class="screen" id="sModes"><div class="panel">
+  <h2>Choose your path</h2>
+  <span class="badge" id="modeBadge"></span>
+  <button class="mode" id="mStory"><b>Story: Meera's way home</b><span id="mStoryS"></span></button>
+  <button class="mode" id="mDaily"><b>Daily Forest</b><span id="mDailyS"></span></button>
+  <button class="mode" id="mRace"><b>Race your ghost</b><span id="mRaceS"></span></button>
+  <button class="mode" id="mFree"><b>Free practice</b><span>Gentle, endless rounds that adapt to you.</span></button>
+  <button class="mode" id="mDuel"><b>Pass and play (optional)</b><span>Two players, same forest, same fireflies. Higher accuracy wins.</span></button>
+  <div class="stats"><div><b id="stStreak">0</b>day streak</div><div><b id="stBest">0</b>best story</div><div><b id="stDaily">0</b>best daily</div></div>
+  <div class="tiny" style="text-align:left">Steady-attention level by day</div>
+  <div id="modeChart"></div>
+  <div>
+    <button class="chip" id="tutAgain">Tutorial</button><button class="chip" id="introAgain">Story intro</button>
+    <button class="chip" id="kulAgain">Change Kul</button><button class="chip" id="storyReset">Restart journey</button>
+  </div>
+</div></section>
+
+<!-- Chapter -->
+<section class="screen" id="sChap"><div class="panel">
+  <canvas class="scene" id="chapCv" width="450" height="250"></canvas>
+  <h2 id="chapTitle"></h2>
+  <p class="story" id="chapTxt"></p>
+  <button class="btn" id="chapNext">Continue the path</button>
+  <button class="btn ghost" id="chapRest">Rest here</button>
+</div></section>
+
+<!-- Pass to player 2 -->
+<section class="screen" id="sPass"><div class="panel">
+  <h2 id="passTitle">Pass the device</h2>
+  <p class="story" id="passTxt"></p>
+  <button class="btn" id="passGo">I am ready</button>
+</div></section>
+
+<!-- Results -->
+<section class="screen" id="sRes"><div class="panel">
+  <h2 id="resTitle">Results</h2>
+  <span class="badge" id="resBadge"></span>
+  <p class="story" id="resMsg"></p>
+  <div class="stats" id="resStats"></div>
+  <div id="rateBox">
+    <p class="serif" style="color:var(--ink)">How settled do you feel? (1-5)</p>
+    <div class="rate" id="rate"></div>
+  </div>
+  <div id="trendBox" style="display:none">
+    <div class="tiny" style="text-align:left">Your settled feeling over time (1 to 5)</div>
+    <div id="moodChart"></div>
+    <div class="tiny" style="text-align:left">Steady-attention level by day</div>
+    <div id="skillChart"></div>
+  </div>
+  <button class="btn" id="shareBtn">Share result</button>
+  <button class="btn ghost" id="againBtn">Play again</button>
+  <button class="btn ghost" id="menuBtn">Menu</button>
+  <p class="tiny">Fireflies Home exercises sustained and selective attention. It is a calm practice game, not a medical tool.</p>
+</div></section>
+
+<!-- Game HUD -->
+<div id="hud">
+  <div id="path" aria-hidden="true"></div>
+  <div id="hudTop"></div>
+  <div id="hint" role="status" aria-live="polite"></div>
+  <button class="chip" id="leaveBtn">Leave</button>
+  <div id="bar">
+    <span id="selCount"></span>
+    <button class="btn ghost" id="clearBtn">Clear</button>
+    <button class="btn" id="confirmBtn">Confirm</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   FIREFLIES HOME: a multiple-object-tracking game.
+   Sections: utils/save, seeded sim, audio, scenes, renderer, game flow, UI
+   Solo first: Story, Daily (with a ghost of your best run), Race your ghost
+   and Free practice are all single-player. Pass and play is optional.
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const GAME_URL = 'https://isha-games.vercel.app/fireflies-home/';
+
+/* ---------- seeded random + noise (deterministic motion) ---------- */
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+// 1D gradient (Perlin-style) noise, table seeded from rng; output about -1..1
+function makeNoise(rng){
+  const p = new Float32Array(256); for(let i=0;i<256;i++) p[i] = rng()*2-1;
+  return x => { const i = Math.floor(x), f = x-i, a = p[i&255], b = p[(i+1)&255];
+    const u = f*f*f*(f*(f*6-15)+10); return ((a*f)*(1-u) + (b*(f-1))*u) * 2; };
+}
+
+/* ---------- save data ---------- */
+const KEY = 'fireflies-home:save';
+const DEF = {kul:null,intro:false,tut:false,sound:true,rm:false,settle:true,chapter:1,adj:0,freeTier:0,storyDone:0,
+  best:{story:0,daily:0,free:0,race:0,duel:0},streak:0,lastDaily:null,daily:{},hist:[],mood:[],sessions:0,
+  ghost:{daily:{},race:null}};   // ghost: best run's correct-count per round
+let S = JSON.parse(JSON.stringify(DEF)), fresh = true;
+try { const raw = localStorage.getItem(KEY); if (raw){ fresh = false; S = Object.assign(S, JSON.parse(raw)); }
+  S.best = Object.assign({}, DEF.best, S.best); S.ghost = Object.assign({daily:{},race:null}, S.ghost); } catch(e){}
+try { if (fresh && window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) S.rm = true; } catch(e){}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function todayStr(){ return new Date().toISOString().slice(0,10); }   // UTC: same day for everyone
+function dayShift(ds,n){ const d = new Date(ds+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
+
+const KULS = [{id:'Nandi',icon:'🐂',note:'Patient devotion'},{id:'Garuda',icon:'🦅',note:'Clear far sight'},
+              {id:'Naga',icon:'🐍',note:'Quiet awareness'},{id:'Gaja',icon:'🐘',note:'Steady strength'}];
+const kulObj = () => KULS.find(k => k.id === S.kul) || KULS[0];
+
+/* ---------- difficulty tiers (level = tier + 1) ---------- */
+// guides 2 -> 6, fireflies 10 -> 16, speed (world units/s) and duration 8 -> 12 s all rise with tier
+const TIERS = [
+  {g:2,n:10,sp:52,du:8},{g:2,n:10,sp:64,du:8.7},{g:3,n:11,sp:76,du:9.4},{g:3,n:12,sp:88,du:10},
+  {g:4,n:13,sp:100,du:10.7},{g:5,n:14,sp:112,du:11.4},{g:6,n:16,sp:124,du:12}];
+const WORLD = 800, SHOW = 2.0, STEP = 1/60, SEP = 64, FF_R = 11;
+
+/* ---------- the simulation ---------- */
+function makeEvents(seed,cfg){            // distractions: visual only, need no response
+  const r = mulberry32((seed ^ 0x51ed270b)>>>0), ev = [];
+  if (cfg.tier < 3 || cfg.tutorial) return ev;
+  const t0 = SHOW+1.5, t1 = Math.max(t0+1, SHOW+cfg.du-3);
+  ev.push({k:'star', t:t0+r()*(t1-t0), y:.08+r()*.18, dir:r()<.5?1:-1, done:false});
+  if (cfg.tier >= 4) ev.push({k:'owl', t:t0+r()*(t1-t0), side:r()<.5?-1:1, done:false});
+  if (cfg.tier >= 6) ev.push({k:'star', t:t0+r()*(t1-t0), y:.1+r()*.15, dir:r()<.5?1:-1, done:false});
+  return ev;
+}
+function makeRound(seed,cfg){
+  const rng = mulberry32(seed>>>0), noise = makeNoise(rng), ff = [];
+  for(let i=0;i<cfg.n;i++){
+    let x,y,tries=0;
+    do { x = 70+rng()*660; y = 70+rng()*660; tries++; } while (tries<80 && ff.some(f => Math.hypot(f.x-x,f.y-y) < SEP*1.15));
+    ff.push({x,y,px:x,py:y,vx:0,vy:0,o:rng()*170,fr:.17+rng()*.15,ph:rng()*6.283,guide:false});
+  }
+  const idx = [...Array(cfg.n).keys()];
+  for(let i=idx.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); [idx[i],idx[j]]=[idx[j],idx[i]]; }
+  idx.slice(0,cfg.g).forEach(i => ff[i].guide = true);
+  return {seed,cfg,noise,ff,t:0,endT:cfg.idle?1e9:SHOW+cfg.du,ev:makeEvents(seed,cfg),phase:'idle',pt:0,sel:[],focus:-1,result:null,rt:0,ghostC:null,revealed:0};
+}
+// One fixed 1/60 s step: the same seed gives the same paths on every device.
+function stepRound(R){
+  const dt = STEP, t = R.t, left = R.endT - t, ff = R.ff, sp = R.cfg.sp * (left < .9 ? Math.max(0,left/.9) : 1);
+  for(const f of ff){
+    f.px = f.x; f.py = f.y;
+    let nx = R.noise(t*f.fr+f.o)*1.9, ny = R.noise(t*f.fr+f.o+71.3)*1.9, m = Math.hypot(nx,ny);
+    if (m < 1e-4){ nx = .5; ny = 0; m = .5; }
+    if (m < .5){ nx *= .5/m; ny *= .5/m; } else if (m > 1.25){ nx *= 1.25/m; ny *= 1.25/m; }
+    const k = Math.min(1, (left < .9 ? 8 : 2)*dt);
+    f.vx += (nx*sp - f.vx)*k; f.vy += (ny*sp - f.vy)*k;
+  }
+  // light separation force so lights never sit on top of each other for long
+  for(let i=0;i<ff.length;i++) for(let j=i+1;j<ff.length;j++){
+    const a=ff[i], b=ff[j]; let dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy);
+    if (d < SEP){ if (d < 1e-3){ dx = Math.cos(i*2.4+j); dy = Math.sin(i*2.4+j); d = 1; }
+      const push = 520*(1-d/SEP)*dt, ux = dx/d, uy = dy/d;
+      a.vx -= ux*push; a.vy -= uy*push; b.vx += ux*push; b.vy += uy*push; }
+  }
+  const M = 34, cap = R.cfg.sp*1.6+20;
+  for(const f of ff){
+    const v = Math.hypot(f.vx,f.vy); if (v > cap){ f.vx *= cap/v; f.vy *= cap/v; }
+    if (f.x < M+60) f.vx += (M+60-f.x)*2.2*dt;
+    if (f.x > WORLD-M-60) f.vx -= (f.x-(WORLD-M-60))*2.2*dt;   // soft edge steering
+    if (f.y < M+60) f.vy += (M+60-f.y)*2.2*dt;
+    if (f.y > WORLD-M-60) f.vy -= (f.y-(WORLD-M-60))*2.2*dt;
+    f.x += f.vx*dt; f.y += f.vy*dt;
+    if (f.x < M){ f.x = M; f.vx = Math.abs(f.vx); } if (f.x > WORLD-M){ f.x = WORLD-M; f.vx = -Math.abs(f.vx); }   // soft bounce
+    if (f.y < M){ f.y = M; f.vy = Math.abs(f.vy); } if (f.y > WORLD-M){ f.y = WORLD-M; f.vy = -Math.abs(f.vy); }
+  }
+  R.t += dt;
+}
+
+/* ---------- audio (all synthesised) ---------- */
+let AC=null, master=null, ambStarted=false;
+function audioInit(){
+  if (AC){ if (AC.state==='suspended') AC.resume(); return; }
+  try { AC = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){ AC=null; return; }
+  master = AC.createGain(); master.gain.value = S.sound ? .8 : 0; master.connect(AC.destination);
+  startAmbient();
+}
+function setSound(){ if (master) master.gain.setTargetAtTime(S.sound?.8:0, AC.currentTime, .15); }
+function startAmbient(){
+  if (ambStarted) return; ambStarted = true;
+  // wind: looped soft noise through a low-pass whose level breathes slowly
+  const len = AC.sampleRate*3, buf = AC.createBuffer(1,len,AC.sampleRate), d = buf.getChannelData(0); let last=0;
+  for(let i=0;i<len;i++){ last = (last + (Math.random()*2-1)*.04)/1.02; d[i] = last*3; }
+  const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+  const lp = AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 420;
+  const wg = AC.createGain(); wg.gain.value = .07;
+  const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = .07; lg.gain.value = .035; lfo.connect(lg); lg.connect(wg.gain); lfo.start();
+  src.connect(lp); lp.connect(wg); wg.connect(master); src.start();
+  // soft drone pad
+  [98,147,196.5].forEach((f,i) => { const o = AC.createOscillator(), g = AC.createGain(), fl = AC.createBiquadFilter();
+    o.type='triangle'; o.frequency.value = f; fl.type='lowpass'; fl.frequency.value = 500; g.gain.value = .022/(i+1);
+    const l2 = AC.createOscillator(), lg2 = AC.createGain(); l2.frequency.value = .05+i*.03; lg2.gain.value = .01; l2.connect(lg2); lg2.connect(g.gain); l2.start();
+    o.connect(fl); fl.connect(g); g.connect(master); o.start(); });
+  cricketLoop();
+}
+function cricketLoop(){   // a few distant crickets, quiet chirp triplets
+  if (AC && S.sound && !document.hidden){
+    const base = 4200 + Math.random()*700, t0 = AC.currentTime + .02;
+    for(let k=0;k<3;k++){ const o = AC.createOscillator(), g = AC.createGain(), t = t0 + k*.055;
+      o.type='sine'; o.frequency.value = base; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.012,t+.012); g.gain.linearRampToValueAtTime(0,t+.04);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t+.05); }
+  }
+  setTimeout(cricketLoop, 350 + Math.random()*1100);
+}
+function bell(f,delay=0,v=.15){
+  if (!AC || !S.sound) return; const t = AC.currentTime + delay;
+  [[1,1,2.2],[2.76,.3,1.2],[5.4,.1,.6]].forEach(([m,a,dur]) => { const o = AC.createOscillator(), g = AC.createGain();
+    o.type='sine'; o.frequency.value = f*m; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v*a,t+.015); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+.05); });
+}
+function flute(f,delay,dur,v=.09){
+  if (!AC || !S.sound) return; const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(), vib = AC.createOscillator(), vg = AC.createGain();
+  o.type='sine'; o.frequency.value = f; vib.frequency.value = 5; vg.gain.value = f*.006; vib.connect(vg); vg.connect(o.frequency);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+.18); g.gain.linearRampToValueAtTime(v*.7,t+dur*.7); g.gain.linearRampToValueAtTime(0,t+dur);
+  o.connect(g); g.connect(master); o.start(t); vib.start(t); o.stop(t+dur+.05); vib.stop(t+dur+.05);
+}
+const PENT = [261.6,293.7,329.6,392,440,523.3,587.3,659.3];
+const sfx = {
+  pick:()=>bell(523.3,0,.1), unpick:()=>bell(392,0,.06), show:()=>{ bell(440,0,.08); bell(659.3,.15,.07); },
+  good:i=>bell(PENT[Math.min(i,PENT.length-1)]*1.5,0,.14), soft:()=>flute(196,0,1.1,.07),
+  hoot:()=>{ flute(330,0,.5,.05); flute(294,.6,.8,.05); }, star:()=>{ bell(1318,0,.04); bell(1568,.12,.03); },
+  chapter:()=>{ [392,440,523.3,587.3,523.3].forEach((f,i)=>flute(f,i*.5,.9,.08)); },
+  breathIn:()=>flute(261.6,0,2.4,.05), breathOut:()=>flute(196,0,2.6,.05)
+};
+
+/* ---------- story text ---------- */
+const INTRO = [
+  {scene:'dusk',t:'At dusk, Meera ran after a paper kite and followed it past the edge of her field. When she looked up, the path was gone, and the trees had grown tall and quiet.'},
+  {scene:'oldfly',t:'Soft lights drifted out of the dark. The oldest firefly, dimmer than the rest, settled on her hand. "Many lights will call you," it said. "Follow the few that are true."'},
+  {scene:'trust',t:'A few lights will glow gold for a moment, then look like all the others. Watch them, keep them in mind, and tap the ones you believe are the guides. Each true light you find lights a stone toward home.'}];
+const CHAPTERS = [
+  {n:'The First Stone',scene:'stones',t:'A pale stone glowed under Meera\'s foot, then another. The forest was still large, but it no longer felt endless. She kept her eyes on the few that were true.'},
+  {n:'The Singing Stream',scene:'stream',t:'The stones led to a stream that sang over smooth rocks. Lights called from both banks, but Meera slowed her breathing and followed the steady ones. She crossed without wetting her feet.'},
+  {n:'The Old Banyan',scene:'banyan',t:'An ancient banyan tree stood before her, its roots hanging like curtains. Hundreds of lights flickered in its branches, each calling in a different voice. She waited, let the noise pass, and the true lights glowed on.'},
+  {n:'Star and Owl',scene:'owl',t:'A shooting star slid across the sky, and an owl turned its great round eyes toward her. Meera smiled at both and did not follow either. Some wonders are meant only to be noticed.'},
+  {n:'The Sleeping Elephant',scene:'elephant',t:'On the path lay a sleeping elephant, her breath slow as the tide. Meera tiptoed past, quiet and careful. The old firefly hummed, "Even the lights you pass deserve gentleness."'},
+  {n:'The Far Glow',scene:'hill',t:'Beyond the hill, a faint orange glow trembled between the trees. It smelled of woodsmoke and warm rice. Her tired legs found a new strength.'},
+  {n:'Home',scene:'village',t:'The last stone lit at the edge of her village. Her family stood at the gate with lamps lit, calling her name. Meera ran into their arms, and the old firefly blinked once and drifted back to the trees. In a world of many lights, steady attention leads home.'}];
+const LANDMARKS = ['Stones','Stream','Banyan','Owl','Elephant','Hill','Home'];
+
+/* ---------- scene illustrations (canvas) ---------- */
+function glow(c,x,y,r,rgb,a){ const g = c.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,`rgba(${rgb},${a})`); g.addColorStop(1,`rgba(${rgb},0)`); c.fillStyle=g; c.fillRect(x-r,y-r,r*2,r*2); }
+function girl(c,x,y,s){ c.fillStyle='#1c3a32'; c.beginPath(); c.arc(x,y-s*1.55,s*.34,0,7); c.fill(); c.beginPath(); c.moveTo(x-s*.1,y-s*1.25); c.lineTo(x+s*.1,y-s*1.25); c.lineTo(x+s*.45,y); c.lineTo(x-s*.45,y); c.closePath(); c.fill(); }
+function treeRow(c,w,y,h,col,seed,n){ const r = mulberry32(seed); c.fillStyle = col; for(let i=0;i<n;i++){ const x=r()*w, th=h*(.6+r()*.8), tw=th*.28; c.beginPath(); c.moveTo(x-tw,y); c.lineTo(x,y-th); c.lineTo(x+tw,y); c.fill(); c.fillRect(x-2,y,4,h*.2); } }
+function scene(cv,kind,t){
+  const c = cv.getContext('2d'), w = cv.width, h = cv.height; c.clearRect(0,0,w,h);
+  const dusk = kind==='dusk', g = c.createLinearGradient(0,0,0,h);
+  if (dusk){ g.addColorStop(0,'#2b2a55'); g.addColorStop(.6,'#a85a62'); g.addColorStop(1,'#e2985a'); }
+  else if (kind==='village'){ g.addColorStop(0,'#0c1c30'); g.addColorStop(1,'#2a4a44'); }
+  else { g.addColorStop(0,'#050d18'); g.addColorStop(1,'#10302b'); }
+  c.fillStyle = g; c.fillRect(0,0,w,h);
+  if (!dusk){ const r = mulberry32(7); for(let i=0;i<45;i++){ c.globalAlpha = .4+.5*Math.sin(t*1.3+i); c.fillStyle='#fff'; c.fillRect(r()*w,r()*h*.6,1.5,1.5); } c.globalAlpha=1;
+    glow(c,w*.8,h*.2,h*.35,'230,240,255',.35); c.fillStyle='#f2f6e8'; c.beginPath(); c.arc(w*.8,h*.2,h*.07,0,7); c.fill(); }
+  c.fillStyle = dusk ? '#241a2e' : '#081a17'; c.beginPath(); c.moveTo(0,h*.7); c.quadraticCurveTo(w*.4,h*.55,w,h*.68); c.lineTo(w,h); c.lineTo(0,h); c.fill();
+  treeRow(c,w,h*.72,h*.5,dusk?'#1c1426':'#06130f',3,16);
+  c.fillStyle = dusk ? '#150f1c' : '#04100d'; c.fillRect(0,h*.86,w,h*.14);
+  const fly = (x,y,r,gold)=>{ glow(c,x,y,r*5,gold?'255,196,60':'200,245,160',gold?.9:.7); c.fillStyle=gold?'#fff2b0':'#f3ffd8'; c.beginPath(); c.arc(x,y,r*.5,0,7); c.fill(); };
+  const stones = (n,lit,y0)=>{ for(let i=0;i<n;i++){ const x=w*.1+i*(w*.8/(n-1)), y=y0+Math.sin(i*1.1)*h*.04; if(i<lit) glow(c,x,y,22,'255,201,74',.55); c.fillStyle=i<lit?'#ffe08a':'#2a3d36'; c.beginPath(); c.ellipse(x,y,15,6,0,0,7); c.fill(); } };
+  if (kind==='dusk'){ girl(c,w*.25,h*.9,h*.16); c.fillStyle='#e2a36b'; c.beginPath(); c.moveTo(w*.6,h*.2); c.lineTo(w*.64,h*.3); c.lineTo(w*.6,h*.4); c.lineTo(w*.56,h*.3); c.fill(); }
+  else if (kind==='oldfly'){ girl(c,w*.3,h*.92,h*.2); fly(w*.43,h*.55,10+Math.sin(t*3),true); for(let i=0;i<9;i++) fly(w*(.55+.4*((i*37)%10)/10),h*(.25+.5*((i*53)%10)/10)+Math.sin(t+i)*5,4,false); }
+  else if (kind==='trust'){ const r = mulberry32(11); for(let i=0;i<14;i++) fly(w*(.08+.84*r()),h*(.15+.6*r())+Math.sin(t*1.2+i)*6,5+r()*2,i===3||i===9); girl(c,w*.5,h*.97,h*.14); }
+  else if (kind==='stones'){ stones(6,Math.floor(1+(t*1.2)%6),h*.88); girl(c,w*.12,h*.84,h*.15); fly(w*.5,h*.4,6,true); fly(w*.7,h*.5,6,true); }
+  else if (kind==='stream'){ c.fillStyle='#0d3a44'; c.fillRect(0,h*.72,w,h*.14); c.fillStyle='rgba(230,240,255,.35)'; for(let i=0;i<10;i++) c.fillRect((i*47+t*20)%w,h*.74+(i%3)*10,22,2); stones(6,6,h*.79); girl(c,w*.62,h*.77,h*.13); fly(w*.3,h*.5,6,true); fly(w*.8,h*.45,5,false); }
+  else if (kind==='banyan'){ c.fillStyle='#030b09'; c.beginPath(); c.ellipse(w*.5,h*.28,w*.42,h*.26,0,0,7); c.fill(); for(let i=0;i<22;i++){ const x=w*.15+i*w*.7/21; c.fillRect(x,h*.4,2,h*.46+Math.sin(i)*8); } c.fillRect(w*.47,h*.4,w*.06,h*.5);
+    const r = mulberry32(5); for(let i=0;i<24;i++) fly(w*(.15+.7*r()),h*(.1+.5*r())+Math.sin(t+i)*4,3.5,i===5||i===15); girl(c,w*.2,h*.94,h*.13); }
+  else if (kind==='owl'){ c.fillStyle='#030b09'; c.fillRect(w*.55,h*.1,w*.05,h*.8); c.fillRect(w*.3,h*.46,w*.35,6); c.beginPath(); c.ellipse(w*.45,h*.4,15,22,0,0,7); c.fill();
+    c.fillStyle='#ffd77a'; const blink = Math.sin(t*1.5)>.92 ? 1 : 5; c.beginPath(); c.ellipse(w*.425,h*.36,4,blink,0,0,7); c.ellipse(w*.475,h*.36,4,blink,0,0,7); c.fill();
+    const sx = (t*60)%(w*1.2); c.strokeStyle='rgba(255,255,255,.8)'; c.lineWidth=2; c.beginPath(); c.moveTo(sx,h*.1+sx*.1); c.lineTo(sx-40,h*.1+(sx-40)*.1); c.stroke(); girl(c,w*.15,h*.94,h*.13); }
+  else if (kind==='elephant'){ c.fillStyle='#22383e'; c.beginPath(); c.ellipse(w*.5,h*.72,w*.26,h*.16,0,0,7); c.fill(); c.beginPath(); c.arc(w*.28,h*.7,h*.1,0,7); c.fill();
+    c.beginPath(); c.moveTo(w*.22,h*.74); c.quadraticCurveTo(w*.15,h*.88,w*.2,h*.9); c.lineWidth=9; c.strokeStyle='#22383e'; c.stroke(); c.beginPath(); c.ellipse(w*.3,h*.66,14,20,.3,0,7); c.fill();
+    c.fillStyle='rgba(180,200,220,.6)'; c.font='18px serif'; c.fillText('z',w*.22+Math.sin(t)*3,h*.55-(t*10)%20); stones(6,5,h*.92); girl(c,w*.78,h*.9,h*.12); }
+  else if (kind==='hill'){ c.fillStyle='#0a241d'; c.beginPath(); c.moveTo(0,h); c.quadraticCurveTo(w*.5,h*.35,w,h); c.fill(); for(let i=0;i<5;i++){ glow(c,w*(.58+i*.04),h*.55+i*2,16,'255,160,60',.7+.2*Math.sin(t*2+i)); } stones(5,5,h*.9); girl(c,w*.3,h*.8,h*.12); }
+  else if (kind==='village'){ for(let i=0;i<4;i++){ const x=w*(.12+i*.2), y=h*.62; c.fillStyle='#08171a'; c.fillRect(x,y,w*.13,h*.2); c.beginPath(); c.moveTo(x-6,y); c.lineTo(x+w*.065,y-h*.1); c.lineTo(x+w*.136,y); c.fill(); glow(c,x+w*.065,y+h*.1,24,'255,190,80',.8); }
+    for(let i=0;i<4;i++){ const x=w*(.55+i*.07); girl(c,x,h*.93,h*.09); glow(c,x+12,h*.84,26,'255,190,80',.8+.1*Math.sin(t*3+i)); }
+    girl(c,w*.4+Math.min(t*8,20),h*.94,h*.11); }
+}
+let sceneLive = null;  // {cv, kind}
+
+/* ---------- canvas, layout, background ---------- */
+const cv = $('c'), ctx = cv.getContext('2d');
+let W=0, H=0, DPR=1, L={x0:0,y0:0,S:300,k:.4}, bg=null, trees=[];
+const SP = {};
+function mkSprite(rgb){ const s=document.createElement('canvas'); s.width=s.height=128; const g=s.getContext('2d'), gr=g.createRadialGradient(64,64,0,64,64,64);
+  gr.addColorStop(0,`rgba(${rgb},1)`); gr.addColorStop(.16,`rgba(${rgb},.6)`); gr.addColorStop(.5,`rgba(${rgb},.14)`); gr.addColorStop(1,`rgba(${rgb},0)`); g.fillStyle=gr; g.fillRect(0,0,128,128); return s; }
+SP.n = mkSprite('205,245,165'); SP.g = mkSprite('255,196,60'); SP.s = mkSprite('170,200,255');
+function layout(){
+  W = innerWidth; H = innerHeight; DPR = Math.min(2, devicePixelRatio||1);
+  cv.width = W*DPR; cv.height = H*DPR;
+  const topR = 126, botR = 112, S = Math.max(200, Math.min(W-16, H-topR-botR, 760));
+  L.S = S; L.k = S/WORLD; L.x0 = (W-S)/2; L.y0 = topR + Math.max(0,(H-topR-botR-S)/2);
+  buildBg(); buildTrees();
+}
+function buildBg(){
+  bg = document.createElement('canvas'); bg.width = Math.ceil(W); bg.height = Math.ceil(H); const g = bg.getContext('2d');
+  const sky = g.createLinearGradient(0,0,0,H); sky.addColorStop(0,'#040b16'); sky.addColorStop(.55,'#0a2220'); sky.addColorStop(1,'#07150f'); g.fillStyle=sky; g.fillRect(0,0,W,H);
+  const r = mulberry32(42); for(let i=0;i<90;i++){ g.globalAlpha = .25+r()*.6; g.fillStyle='#fff'; g.fillRect(r()*W,r()*H*.55,1+r()*1.2,1+r()*1.2); } g.globalAlpha = 1;
+  const mx = W*.82, my = Math.min(110,H*.16);
+  glow(g,mx,my,Math.max(W,H)*.35,'170,200,235',.22); glow(g,mx,my,90,'210,230,255',.5);
+  g.fillStyle='#f1f5e6'; g.beginPath(); g.arc(mx,my,24,0,7); g.fill(); g.fillStyle='rgba(180,195,200,.35)'; g.beginPath(); g.arc(mx-7,my-4,6,0,7); g.arc(mx+8,my+7,4,0,7); g.fill();
+  g.save(); g.globalCompositeOperation='lighter'; for(let i=0;i<4;i++){ g.fillStyle='rgba(150,190,220,.03)'; g.beginPath(); g.moveTo(mx-6,my); g.lineTo(mx+6,my); g.lineTo(mx-W*.5+i*W*.18,H); g.lineTo(mx-W*.5+i*W*.18-120,H); g.fill(); } g.restore();
+  const gr = g.createLinearGradient(0,H*.7,0,H); gr.addColorStop(0,'rgba(6,18,14,0)'); gr.addColorStop(1,'rgba(3,10,8,.95)'); g.fillStyle=gr; g.fillRect(0,H*.7,W,H*.3);
+}
+function buildTrees(){
+  const r = mulberry32(99); trees = [];
+  for(let layer=0;layer<2;layer++){ const n = Math.round(W/(layer?120:70));
+    for(let i=0;i<n;i++){ const x = (i+r()*.8)*(W/n), edge = x < W*.14 || x > W*.86;
+      if (layer===1 && !edge) continue;
+      const h = (layer?H*.8:H*.5)*(.7+r()*.5);
+      trees.push({layer,x,h,w:(layer?60:36)*(.8+r()*.5),ph:r()*6.28,c:[...Array(4)].map(()=>({dx:(r()-.5)*1.2,dy:r()*.5,rr:.55+r()*.5}))}); } }
+}
+addEventListener('resize', layout);
+
+/* ---------- game state ---------- */
+let R = null;           // current round (or idle background sim)
+let G = null;           // current game / session
+let inGame = false, acc = 0, lastT = performance.now(), now = 0;
+const SETTLE_T = 9;
+
+function newIdle(){ R = makeRound((Math.random()*1e9)|0,{n:10,g:0,sp:42,du:1,tier:0,idle:true}); R.phase='idle'; }
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on')); if (id) $(id).classList.add('on'); sceneLive = null; $('hud').classList.toggle('on', !id && inGame); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove('on'),2200); }
+
+/* ---------- planning rounds ---------- */
+function cfgFor(tier,level,extra){ const T = TIERS[clamp(tier,0,6)]; return Object.assign({g:T.g,n:T.n,sp:T.sp,du:T.du,tier:clamp(tier,0,6),level},extra||{}); }
+function curRounds(){ return G.mode==='duel' ? G.players[G.pi].rounds : G.rounds; }
+function planRound(){
+  let tier, level, seed, extra = {};
+  switch(G.mode){
+    case 'story': level = G.ch; tier = clamp(G.ch-1+G.adj,0,6); seed = (Math.random()*1e9)|0; break;
+    case 'daily': level = G.ri+2; tier = level-1; seed = hashStr('fireflies-home|'+G.date+'|'+G.ri); break;
+    case 'race': case 'duel': level = G.ri+2; tier = level-1; seed = (G.base + G.ri*7919)>>>0; break;
+    case 'free': tier = G.tier; level = tier+1; seed = (Math.random()*1e9)|0; break;
+    default: tier = 0; level = 1; seed = 12345; extra = {g:1,n:5,sp:44,du:6,tutorial:true};
+  }
+  return {seed,cfg:cfgFor(tier,level,extra)};
+}
+function startMode(mode){
+  audioInit(); inGame = true; document.body.classList.add('playing');
+  G = {mode,rounds:[],ri:0,adj:S.adj||0,lv:0,ghost:null,ghostName:''};
+  if (mode==='story') G.ch = S.chapter||1;
+  if (mode==='daily'){ G.date = todayStr(); G.ghost = S.ghost.daily[G.date] || null; G.ghostName = 'Your best'; }
+  if (mode==='race'){ G.base = (Math.random()*1e9)|0; G.total = 3; G.ghost = S.ghost.race || null; G.ghostName = G.ghost ? 'Your best' : 'Forest spirit'; }
+  if (mode==='duel'){ G.base = (Math.random()*1e9)|0; G.players=[{name:'Player 1',rounds:[]},{name:'Player 2',rounds:[]}]; G.pi=0; }
+  if (mode==='free') G.tier = S.freeTier||0;
+  show(null); nextRound();
+}
+function nextRound(){
+  const p = planRound(); R = makeRound(p.seed,p.cfg);
+  // ghost for this round: your best run on this seed, or a gentle AI "forest spirit" (about 70%)
+  if (G.ghost && G.ghost[G.ri]!==undefined) R.ghostC = Math.min(G.ghost[G.ri], p.cfg.g);
+  else if (G.mode==='race') R.ghostC = Math.max(1,Math.round(p.cfg.g*.7));
+  R.phase = (S.settle && !p.cfg.tutorial) ? 'settle' : 'show'; R.pt = 0; R.breath = -1;
+  if (R.phase==='show') sfx.show();
+  $('bar').classList.remove('on'); updateHud();
+}
+function updateHud(){
+  const c = R.cfg; let title = '';
+  if (G.mode==='story') title = `Chapter ${G.ch}: ${CHAPTERS[G.ch-1].n}`;
+  else if (G.mode==='daily') title = `Daily Forest ${G.date}`;
+  else if (G.mode==='race') title = `Race ${G.ri+1} of 3`;
+  else if (G.mode==='duel') title = `Pass and play: ${G.players[G.pi].name}`;
+  else if (G.mode==='free') title = 'Free practice';
+  else title = 'Tutorial';
+  const sc = curRounds().reduce((a,r)=>a+r.score,0);
+  $('hudTop').textContent = c.tutorial ? 'Learn by doing' : `${title} · Level ${c.level} · ${c.g} guides · Score ${sc}`;
+  const p = $('path'); p.innerHTML = '';
+  if (G.mode==='story'){ for(let i=1;i<=7;i++){ const e=document.createElement('i'); if(i<G.ch) e.className='done'; else if(i===G.ch) e.className='cur'; e.title=LANDMARKS[i-1]; p.appendChild(e); } }
+  updateSel(); setHint();
+}
+function setHint(){
+  const c = R.cfg, g = c.g, word = g===1?'light':'lights'; let h = '';
+  switch(R.phase){
+    case 'settle': h = 'Settle. Breathe in, breathe out. (Tap to skip)'; break;
+    case 'show': h = c.tutorial ? 'These golden fireflies know the way home. Watch them.' : `Watch the ${g} golden ${word}. They know the way home.`; break;
+    case 'wander': h = c.tutorial ? 'Now they all look alike. Keep following the guides.' : 'Many lights will call you. Keep the true ones in mind.'; break;
+    case 'pick': h = `Tap the ${g} ${word} you believe are true, then confirm.`; break;
+    case 'reveal': h = R.result.msg; break;
+  }
+  if ($('hint').textContent !== h) $('hint').textContent = h;
+}
+function updateSel(){
+  const g = R.cfg.g; $('selCount').textContent = R.phase==='reveal' ? `${R.result.c} of ${g} found` : `${R.sel.length} of ${g} chosen`;
+  $('confirmBtn').textContent = R.phase==='reveal' ? 'Continue' : 'Confirm';
+  $('confirmBtn').disabled = R.phase==='pick' && R.sel.length !== g;
+  $('clearBtn').style.display = R.phase==='reveal' ? 'none' : '';
+  $('clearBtn').disabled = R.sel.length===0;
+}
+function toPick(){ R.phase='pick'; R.focus = -1; $('bar').classList.add('on'); updateSel(); setHint(); }
+function confirmPicks(){
+  const g = R.cfg.g; if (R.sel.length !== g) return;
+  const c = R.sel.filter(i => R.ff[i].guide).length;
+  let msg = c===g ? 'Every light was true. The path glows.' : (c===0 ? 'Notice, and return. The path will wait for you.' : `Notice, and return. You found ${c} of ${g}.`);
+  if (R.ghostC!==null && c>=g) msg = 'Every light was true. The path glows.';
+  R.result = {lvl:R.cfg.level,g,c,gc:R.ghostC===null?0:R.ghostC,score:c*R.cfg.level,tier:R.cfg.tier,msg};
+  R.phase='reveal'; R.rt = 0; R.revealed = 0; updateSel(); setHint();
+}
+function finishRound(){
+  const res = R.result, rs = curRounds(); if (!R.cfg.tutorial) rs.push(res);
+  const ratio = res.c/res.g;
+  // staircase: perfect = a step harder, under half = a step gentler (story and free practice adapt; seeded modes stay fixed)
+  const d = ratio===1 ? 1 : (ratio<.5 ? -1 : 0);
+  if (G.mode==='story') G.adj = clamp(G.adj+d,-2,2);
+  if (G.mode==='free'){ G.tier = clamp(G.tier+d,0,6); S.freeTier = G.tier; }
+  G.ri++; $('bar').classList.remove('on');
+  switch(G.mode){
+    case 'tutorial': S.tut = true; save(); toMenu(); toast('Well done. You are ready.'); break;
+    case 'story': G.lv++; if (G.lv>=2){ G.lv=0; showChapter(); } else nextRound(); break;
+    case 'daily': if (G.ri>=5) endSession(); else nextRound(); break;
+    case 'race': if (G.ri>=3) endSession(); else nextRound(); break;
+    case 'duel': if (G.ri>=3){ if (G.pi===0){ G.pi=1; G.ri=0; showPass(); } else endSession(); } else nextRound(); break;
+    default: nextRound();
+  }
+}
+function toMenu(){ inGame=false; document.body.classList.remove('playing'); newIdle(); openModes(); }
+
+/* ---------- screens: title, kul, intro, modes, chapter, pass, results ---------- */
+function openTitle(){ inGame=false; document.body.classList.remove('playing'); show('sTitle'); }
+$('beginBtn').onclick = () => { audioInit(); bell(523.3); if (!S.kul) openKul(); else if (!S.intro) openIntro(); else if (!S.tut) startMode('tutorial'); else openModes(); };
+function openKul(){
+  const grid = $('kulGrid'); grid.innerHTML = '';
+  KULS.forEach(k => { const b = document.createElement('button'); b.className = 'kul'+(S.kul===k.id?' sel':''); b.innerHTML = `<b>${k.icon}</b>${k.id}<br><span>${k.note}</span>`;
+    b.onclick = () => { S.kul = k.id; save(); bell(523.3); if (!S.intro) openIntro(); else if (!S.tut) startMode('tutorial'); else openModes(); }; grid.appendChild(b); });
+  show('sKul');
+}
+let introIdx = 0;
+function openIntro(){ introIdx = 0; show('sIntro'); renderIntro(); }
+function renderIntro(){
+  const p = INTRO[introIdx]; $('introTxt').textContent = p.t; sceneLive = {cv:$('introCv'),kind:p.scene};
+  $('introDots').innerHTML = INTRO.map((_,i)=>`<i class="${i<=introIdx?'on':''}"></i>`).join(''); $('introNext').textContent = introIdx===INTRO.length-1 ? 'Try it' : 'Next';
+}
+function endIntro(){ S.intro = true; save(); if (!S.tut) startMode('tutorial'); else openModes(); }
+$('introNext').onclick = () => { bell(440); if (introIdx < INTRO.length-1){ introIdx++; renderIntro(); } else endIntro(); };
+$('introSkip').onclick = endIntro;
+
+function chart(vals,min,max,color){
+  if (!vals.length) return '<p class="tiny">Play a session to start your graph.</p>';
+  const w=300,h=96,p=18, pts = vals.map((v,i)=>[vals.length===1?w/2:p+i*(w-2*p)/(vals.length-1), h-p-(v-min)/(max-min)*(h-2*p)]);
+  let s = `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Progress chart"><line x1="${p}" y1="${h-p}" x2="${w-p}" y2="${h-p}" stroke="#3b5a4a"/><line x1="${p}" y1="${p}" x2="${w-p}" y2="${p}" stroke="#25382f" stroke-dasharray="3 4"/>`;
+  s += `<text x="2" y="${h-p+4}" fill="#86a38c" font-size="11">${min}</text><text x="2" y="${p+4}" fill="#86a38c" font-size="11">${max}</text>`;
+  if (pts.length>1) s += `<polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(q=>q.join(',')).join(' ')}"/>`;
+  s += pts.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="${color}"/>`).join('') + '</svg>'; return s;
+}
+function openModes(){
+  inGame=false; document.body.classList.remove('playing'); const k = kulObj(); $('modeBadge').textContent = `${k.icon} ${k.id} Kul`;
+  $('mStoryS').textContent = S.chapter>1 ? `Continue: chapter ${S.chapter} of 7, ${CHAPTERS[S.chapter-1].n}` : (S.storyDone ? 'Walk the path again. Chapter 1 of 7.' : 'Seven chapters. Follow the true lights home.');
+  const t = todayStr(), done = S.daily[t];
+  $('mDailyS').textContent = done!==undefined ? `Today's forest: best ${done}. A ghost of that run shows what to beat.` : `Seeded for ${t}. Same forest for everyone, 5 rounds.`;
+  $('mRaceS').textContent = S.ghost.race ? 'Beat the ghost of your best run. 3 rounds.' : 'Race a gentle forest spirit. 3 rounds. Your best run becomes your ghost.';
+  $('stStreak').textContent = S.streak; $('stBest').textContent = S.best.story; $('stDaily').textContent = S.best.daily;
+  $('modeChart').innerHTML = chart(S.hist.slice(-14).map(h=>h.lvl),1,7,'#ffc94a');
+  $('storyReset').style.display = S.chapter>1 ? '' : 'none';
+  show('sModes');
+}
+$('mStory').onclick = () => startMode('story'); $('mDaily').onclick = () => startMode('daily');
+$('mRace').onclick = () => startMode('race'); $('mDuel').onclick = () => startMode('duel'); $('mFree').onclick = () => startMode('free');
+$('tutAgain').onclick = () => startMode('tutorial'); $('introAgain').onclick = openIntro; $('kulAgain').onclick = openKul;
+$('storyReset').onclick = () => { S.chapter=1; S.adj=0; save(); openModes(); toast('Your journey begins again.'); };
+
+function showChapter(){
+  const ch = CHAPTERS[G.ch-1]; sfx.chapter();
+  $('chapTitle').textContent = `Chapter ${G.ch}: ${ch.n}`; $('chapTxt').textContent = ch.t;
+  show('sChap'); sceneLive = {cv:$('chapCv'),kind:ch.scene};
+  const last = G.ch >= 7; $('chapNext').textContent = last ? 'Finish the journey' : 'Continue the path'; $('chapRest').style.display = last ? 'none' : '';
+}
+$('chapNext').onclick = () => { bell(440); if (G.ch>=7){ S.chapter=1; S.adj=0; S.storyDone++; save(); G.ch = 8; endSession(); return; }
+  G.ch++; S.chapter = G.ch; S.adj = G.adj; save(); show(null); nextRound(); };
+$('chapRest').onclick = () => { G.ch++; S.chapter = G.ch; S.adj = G.adj; save(); endSession(); };
+
+function showPass(){
+  $('passTitle').textContent = 'Pass the device to Player 2';
+  $('passTxt').textContent = 'The same forest and the same fireflies await. Results are shown after both have played.';
+  show('sPass');
+}
+$('passGo').onclick = () => { bell(440); show(null); nextRound(); };
+
+/* ---------- results & sharing ---------- */
+let lastShare = '', lastMode = 'story', moodDone = false;
+function sum(rs,f){ return rs.reduce((a,r)=>a+f(r),0); }
+function endSession(){
+  inGame = false; document.body.classList.remove('playing'); $('bar').classList.remove('on'); show(null); lastMode = G.mode; moodDone = false;
+  const k = kulObj(), t = todayStr(); let title='', msg='', stats=[], shareLines=[], score=0, accu=0, lvl=1;
+  const all = G.mode==='duel' ? G.players[0].rounds.concat(G.players[1].rounds) : G.rounds;
+  if (!all.length){ toMenu(); return; }
+  const rowOf = rs => rs.map(r => 'L'+r.lvl+' '+'✨'.repeat(r.c)+'▫️'.repeat(r.g-r.c)).join('\n');
+  if (G.mode==='duel'){
+    const P = G.players.map(p => ({n:p.name,c:sum(p.rounds,r=>r.c),g:sum(p.rounds,r=>r.g),s:sum(p.rounds,r=>r.score)}));
+    P.forEach(p => p.a = p.g ? Math.round(100*p.c/p.g) : 0);
+    const win = P[0].a!==P[1].a ? (P[0].a>P[1].a?0:1) : (P[0].s!==P[1].s ? (P[0].s>P[1].s?0:1) : -1);
+    title = 'Pass and play results'; msg = win<0 ? 'A calm tie. Two steady minds.' : `${P[win].n} wins with ${P[win].a}% accuracy. Well tracked, both of you.`;
+    stats = P.map(p => [p.a+'%', `${p.n} · score ${p.s}`]); score = Math.max(P[0].s,P[1].s); accu = Math.max(P[0].a,P[1].a);
+    S.best.duel = Math.max(S.best.duel, accu);
+    shareLines = ['P1 '+P[0].a+'% vs P2 '+P[1].a+'%', rowOf(G.players[0].rounds), '--', rowOf(G.players[1].rounds)];
+  } else {
+    score = sum(G.rounds,r=>r.score); accu = Math.round(100*sum(G.rounds,r=>r.c)/sum(G.rounds,r=>r.g)); lvl = Math.max(...G.rounds.map(r=>r.lvl));
+    const cs = G.rounds.map(r=>r.c);
+    if (G.mode==='story'){ title = G.ch>7 ? 'Meera is home' : 'A rest on the path'; msg = G.ch>7 ? 'In a world of many distractions, steady attention leads home.' : `Meera rests at chapter ${S.chapter}. The stones will wait.`; S.best.story = Math.max(S.best.story,score); }
+    else if (G.mode==='daily'){
+      const prevBest = S.daily[t]; title = 'Daily Forest';
+      const ghostSum = G.ghost ? G.ghost.reduce((a,b)=>a+b,0) : null, mine = cs.reduce((a,b)=>a+b,0);
+      msg = ghostSum===null ? 'Your first walk through today\'s forest. Next time, a ghost of this run will light the way.' :
+        (mine>ghostSum ? 'You passed your own ghost. Steady lights, steady mind.' : (mine===ghostSum ? 'You matched your ghost step for step.' : 'Notice, and return. Your ghost keeps its place for now.'));
+      S.best.daily = Math.max(S.best.daily,score); S.daily[t] = Math.max(prevBest||0,score);
+      if (prevBest===undefined || score>prevBest) S.ghost.daily[t] = cs;   // the best run becomes tomorrow's... today's ghost
+      const keys = Object.keys(S.ghost.daily).sort().slice(-10), ng = {}; keys.forEach(x=>ng[x]=S.ghost.daily[x]); S.ghost.daily = ng;
+      if (S.lastDaily !== t){ S.streak = S.lastDaily===dayShift(t,-1) ? S.streak+1 : 1; S.lastDaily = t; } }
+    else if (G.mode==='race'){
+      const gs = G.rounds.map(r => r.gc), ghostSum = gs.reduce((a,b)=>a+b,0), mine = cs.reduce((a,b)=>a+b,0);
+      title = 'Race your ghost'; msg = mine>ghostSum ? `You beat ${G.ghostName.toLowerCase()} by ${mine-ghostSum}. Well tracked.` : (mine===ghostSum ? 'A calm tie with your ghost.' : 'Notice, and return. The ghost was a little ahead this time.');
+      S.best.race = Math.max(S.best.race,score);
+      if (!S.ghost.race || mine >= S.ghost.race.reduce((a,b)=>a+b,0)) S.ghost.race = cs;
+      stats = [[score,'score'],[accu+'%','accuracy'],[mine+' vs '+ghostSum,'lights found, you vs ghost']]; }
+    else { title = 'Free practice'; msg = 'Every round is a small return to the present.'; S.best.free = Math.max(S.best.free,score); }
+    if (!stats.length) stats = [[score,'score'],[accu+'%','accuracy'],['L'+lvl,'highest level']];
+    shareLines = [rowOf(G.rounds)];
+  }
+  // skill graph data: average level reached per day
+  const h = S.hist.find(x=>x.d===t), avgL = Math.round(10*sum(all,r=>r.lvl)/all.length)/10;
+  if (h){ h.lvl = Math.round(10*(h.lvl*h.n+avgL*all.length)/(h.n+all.length))/10; h.n += all.length; } else S.hist.push({d:t,lvl:avgL,n:all.length});
+  S.hist = S.hist.slice(-60); S.sessions++; save();
+  const modeName = {story:'Story',daily:'Daily '+t,duel:'Pass and play',race:'Ghost race',free:'Practice'}[G.mode];
+  lastShare = `🪔 Fireflies Home · ${modeName}\n${shareLines.join('\n')}\nScore ${score} · ${accu}% · ${k.icon} ${k.id} Kul\n${GAME_URL}`;
+  $('resTitle').textContent = title; $('resMsg').textContent = msg; $('resBadge').textContent = `${k.icon} ${k.id} Kul`;
+  $('resStats').innerHTML = stats.map(s=>`<div><b>${s[0]}</b>${s[1]}</div>`).join('');
+  $('rateBox').style.display = ''; $('trendBox').style.display = 'none'; $('rateBox').querySelector('p').textContent = 'How settled do you feel? (1-5)';
+  const rate = $('rate'); rate.innerHTML = '';
+  for(let i=1;i<=5;i++){ const b=document.createElement('button'); b.textContent=i; b.setAttribute('aria-label','Settled '+i+' of 5');
+    b.onclick=()=>{ if(moodDone) return; moodDone=true; b.classList.add('sel'); S.mood.push({d:t,v:i}); S.mood=S.mood.slice(-60); save(); bell(PENT[i]); showTrend(); }; rate.appendChild(b); }
+  show('sRes');
+}
+function showTrend(){
+  const m = S.mood.slice(-14); $('trendBox').style.display = ''; $('moodChart').innerHTML = chart(m.map(x=>x.v),1,5,'#7fd1a0');
+  $('skillChart').innerHTML = chart(S.hist.slice(-14).map(x=>x.lvl),1,7,'#ffc94a');
+  $('rateBox').querySelector('p').textContent = m.length>1 ? `Thank you. Your recent average is ${(m.reduce((a,x)=>a+x.v,0)/m.length).toFixed(1)} of 5.` : 'Thank you. We will keep your trend.';
+}
+async function copyText(t){ try { await navigator.clipboard.writeText(t); return true; } catch(e){ try { const a=document.createElement('textarea'); a.value=t; document.body.appendChild(a); a.select(); const ok=document.execCommand('copy'); a.remove(); return ok; } catch(e2){ return false; } } }
+$('shareBtn').onclick = () => copyText(lastShare).then(ok => toast(ok ? 'Result copied. Share the light.' : 'Could not copy, sorry.'));
+$('againBtn').onclick = () => startMode(lastMode); $('menuBtn').onclick = toMenu;
+$('leaveBtn').onclick = () => {
+  if (!G) return; $('bar').classList.remove('on');
+  if (G.mode==='tutorial'){ S.tut = true; save(); toMenu(); return; }
+  if (G.mode==='story'){ S.adj = G.adj; save(); }
+  if (G.mode==='duel' && G.pi===0){ toMenu(); return; }
+  endSession();
+};
+
+/* ---------- toggles ---------- */
+function syncTools(){
+  $('tSound').textContent = 'Sound: '+(S.sound?'on':'off'); $('tSound').setAttribute('aria-pressed',S.sound); $('tSound').classList.toggle('on',S.sound);
+  $('tMotion').textContent = 'Reduced motion: '+(S.rm?'on':'off'); $('tMotion').setAttribute('aria-pressed',S.rm); $('tMotion').classList.toggle('on',S.rm);
+  $('tBreath').textContent = 'Settling breaths: '+(S.settle?'on':'off'); $('tBreath').setAttribute('aria-pressed',S.settle); $('tBreath').classList.toggle('on',S.settle);
+  document.body.classList.toggle('rm',S.rm);
+}
+$('tSound').onclick = () => { S.sound=!S.sound; audioInit(); setSound(); save(); syncTools(); };
+$('tMotion').onclick = () => { S.rm=!S.rm; save(); syncTools(); };
+$('tBreath').onclick = () => { S.settle=!S.settle; save(); syncTools(); };
+
+/* ---------- input: tap/click selection with generous hit radius ---------- */
+function ffScreen(f){ return [L.x0+f.x*L.k, L.y0+f.y*L.k]; }
+function toggleSel(i){
+  const g = R.cfg.g, at = R.sel.indexOf(i);
+  if (at>=0){ R.sel.splice(at,1); sfx.unpick(); }
+  else { if (R.sel.length >= g) R.sel.shift(); R.sel.push(i); sfx.pick(); }   // the oldest choice is released if you pick one more
+  updateSel();
+}
+cv.addEventListener('pointerdown', e => {
+  audioInit(); if (!R || !inGame) return;
+  if (R.phase==='settle'){ beginShow(); return; }
+  if (R.phase!=='pick') return;
+  const r = cv.getBoundingClientRect(), px = e.clientX-r.left, py = e.clientY-r.top;
+  const reach = Math.max(38, 78*L.k); let best=-1, bd=1e9;
+  R.ff.forEach((f,i) => { const [sx,sy] = ffScreen(f), d = Math.hypot(sx-px,sy-py); if (d<bd){ bd=d; best=i; } });
+  if (best>=0 && bd<=reach){ R.focus = best; toggleSel(best); }
+});
+$('confirmBtn').onclick = () => { audioInit(); if (R.phase==='pick') confirmPicks(); else if (R.phase==='reveal') finishRound(); };
+$('clearBtn').onclick = () => { R.sel = []; updateSel(); };
+function moveFocus(dx,dy){
+  if (R.focus<0){ R.focus = 0; return; }
+  const [fx,fy] = ffScreen(R.ff[R.focus]); let best=-1, bs=1e9;
+  R.ff.forEach((f,i) => { if (i===R.focus) return; const [sx,sy]=ffScreen(f), vx=sx-fx, vy=sy-fy, d=Math.hypot(vx,vy), dot=(vx*dx+vy*dy)/(d||1);
+    if (dot>.3){ const s = d*(1+(1-dot)*2); if (s<bs){ bs=s; best=i; } } });
+  if (best>=0) R.focus = best;
+}
+addEventListener('keydown', e => {
+  if (!R || !inGame) return;
+  if (R.phase==='settle' && (e.key==='Enter'||e.key===' ')){ beginShow(); e.preventDefault(); return; }
+  if (R.phase==='pick'){
+    const m = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if (m){ moveFocus(m[0],m[1]); e.preventDefault(); }
+    else if (e.key===' '){ if (R.focus<0) R.focus=0; toggleSel(R.focus); e.preventDefault(); }
+    else if (e.key==='Enter'){ confirmPicks(); e.preventDefault(); }
+  } else if (R.phase==='reveal' && e.key==='Enter'){ finishRound(); e.preventDefault(); }
+});
+function beginShow(){ R.phase='show'; R.pt=0; sfx.show(); setHint(); }
+
+/* ---------- frame update ---------- */
+function update(dt){
+  if (!R) return;
+  if (R.phase==='idle'){ acc += dt; while(acc>=STEP){ stepRound(R); acc-=STEP; } return; }
+  if (R.phase==='settle'){
+    R.pt += dt; const b = Math.floor(R.pt/3);
+    if (b !== R.breath && b<3){ R.breath = b; sfx.breathIn(); setTimeout(()=>{ if (R && R.phase==='settle') sfx.breathOut(); },1500); }
+    if (R.pt >= SETTLE_T) beginShow(); return;
+  }
+  if (R.phase==='show' || R.phase==='wander'){
+    acc += dt;
+    while (acc >= STEP && R.t < R.endT){ stepRound(R); acc -= STEP; }
+    if (R.phase==='show' && R.t >= SHOW){ R.phase='wander'; setHint(); }
+    for(const e of R.ev){ if (!e.done && R.t >= e.t){ e.done = true; e.t0 = now; if (e.k==='owl') sfx.hoot(); else sfx.star(); } }
+    if (R.t >= R.endT){ acc = 0; R.ff.forEach(f=>{f.px=f.x;f.py=f.y;}); toPick(); }
+  } else if (R.phase==='reveal'){
+    R.rt += dt;
+    const nf = R.sel.filter(i=>R.ff[i].guide).length;
+    while (R.revealed < nf && R.rt > .5 + R.revealed*.6){ sfx.good(R.revealed); R.revealed++; }
+    if (!R.softDone && R.rt>.4 && R.result.c < R.result.g){ R.softDone = true; sfx.soft(); }
+  }
+}
+
+/* ---------- rendering ---------- */
+function drawTrees(layer,time){
+  const sway = S.rm ? 0 : 1;
+  for(const t of trees){ if (t.layer!==layer) continue;
+    const sw = Math.sin(time*.45+t.ph)*t.h*.012*sway, base = H+10; ctx.fillStyle = layer ? '#030a08' : '#071a16';
+    ctx.fillRect(t.x-t.w*.12,base-t.h,t.w*.24,t.h);
+    for(const c of t.c){ ctx.beginPath(); ctx.ellipse(t.x+c.dx*t.w+sw*(1+c.dy),base-t.h*(.75+c.dy*.45),t.w*c.rr*1.5,t.h*.12*c.rr+t.w*.4,0,0,7); ctx.fill(); } }
+}
+function drawEvents(time){
+  if (!R || !R.ev) return;
+  for(const e of R.ev){ if (!e.done) continue; const p = (now-e.t0)/(e.k==='owl'?4.5:1.6); if (p>1) continue;
+    if (e.k==='star'){ const x = W*(e.dir>0?-.1+p*1.2:1.1-p*1.2), y = H*e.y + p*H*.18, a = Math.sin(p*Math.PI), len = 110*(S.rm?.4:1);
+      const grd = ctx.createLinearGradient(x,y,x-e.dir*len,y-18); grd.addColorStop(0,`rgba(255,255,255,${a})`); grd.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.strokeStyle = grd; ctx.lineWidth = 2.5; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x-e.dir*len,y-18*(S.rm?.4:1)); ctx.stroke(); }
+    else { const a = Math.sin(p*Math.PI)*.85, x = W*(e.side<0?.07:.93), y = H*.3 + (S.rm?0:Math.sin(p*3)*8);
+      ctx.globalAlpha = a; ctx.fillStyle='#02070a'; ctx.beginPath(); ctx.ellipse(x,y,26,38,0,0,7); ctx.fill(); ctx.fillRect(x-4,y,8,H);
+      const open = Math.sin(time*2.2)>.9 ? 1 : 6; ctx.fillStyle='#ffd77a'; ctx.beginPath(); ctx.ellipse(x-9,y-8,5,open,0,0,7); ctx.ellipse(x+9,y-8,5,open,0,0,7); ctx.fill(); ctx.globalAlpha=1; } }
+}
+function drawPath(time){
+  if (!inGame || !R || R.phase==='idle') return;
+  const n = R.cfg.g, y0 = L.y0+L.S+30, x0 = L.x0+26, x1 = L.x0+L.S-34, lit = R.phase==='reveal' ? Math.min(R.revealed||0,n) : 0;
+  const sx = i => x0 + (n===1?.5:i/(n-1))*(x1-x0);
+  // ghost stones: a faint silver row showing how many lights your best run found
+  if (R.ghostC!==null){
+    for(let i=0;i<n;i++){ const on = i<R.ghostC; ctx.save(); ctx.globalAlpha = on?.7:.25;
+      if (on){ ctx.globalCompositeOperation='lighter'; ctx.drawImage(SP.s,sx(i)-16,y0+22-16,32,32); ctx.globalCompositeOperation='source-over'; }
+      ctx.fillStyle = on ? '#b9cdf5' : '#27364a'; ctx.beginPath(); ctx.ellipse(sx(i),y0+22,9,4,0,0,7); ctx.fill(); ctx.restore(); }
+    ctx.fillStyle='rgba(185,205,245,.7)'; ctx.font='12px system-ui'; ctx.textAlign='left'; ctx.fillText((G.ghostName||'Ghost')+': '+R.ghostC+' of '+n, x0-14, y0+42);
+  }
+  for(let i=0;i<n;i++){
+    const x = sx(i), y = y0 + Math.sin(i*1.3)*6, on = i<lit;
+    if (on){ ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.drawImage(SP.g,x-30,y-30,60,60); ctx.restore(); }
+    ctx.fillStyle = on ? '#ffe39a' : '#2c4a3f'; ctx.beginPath(); ctx.ellipse(x,y,15,6.5,0,0,7); ctx.fill();
+  }
+  // Meera waits at the last lit stone (or just before the first)
+  const mi = Math.max(0,lit-1), mx = sx(mi) - (lit===0?30:0);
+  girl(ctx,mx,y0-6,13);
+  // home: a lit window in the distance
+  const hx = x1+20; glow(ctx,hx,y0-4,30,'255,190,80',lit===n&&n>0?.9:.35); ctx.fillStyle='#1c3a32'; ctx.fillRect(hx-9,y0-14,18,14); ctx.beginPath(); ctx.moveTo(hx-12,y0-14); ctx.lineTo(hx,y0-26); ctx.lineTo(hx+12,y0-14); ctx.fill();
+  ctx.fillStyle = lit===n&&n>0?'#ffe39a':'#6b5a30'; ctx.fillRect(hx-3,y0-9,6,6);
+}
+function drawFF(f,i,alpha,interp,time){
+  const x = L.x0 + (f.px+(f.x-f.px)*interp)*L.k, y = L.y0 + (f.py+(f.y-f.py)*interp)*L.k, r = Math.max(5, FF_R*L.k*1.15);
+  const pulse = S.rm ? 1 : .8+.2*Math.sin(time*2.3+f.ph);
+  let goldA = 0;
+  if (R.phase==='show' || (R.phase==='wander' && R.t < SHOW+.8)) goldA = R.t<SHOW ? 1 : Math.max(0,1-(R.t-SHOW)/.8);
+  const isG = f.guide && goldA>0, revealG = R.phase==='reveal' && f.guide;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.globalCompositeOperation='lighter';
+  ctx.drawImage(SP.n, x-r*3.6, y-r*3.6, r*7.2, r*7.2);
+  if (isG||revealG){ const a = revealG ? Math.min(1,R.rt*2) : goldA; ctx.globalAlpha = alpha*a*(.75+.25*pulse); ctx.drawImage(SP.g, x-r*5, y-r*5, r*10, r*10); }
+  ctx.restore();
+  ctx.save(); ctx.globalAlpha = alpha; const fl = S.rm ? 0 : Math.sin(time*18+f.ph)*.35;
+  ctx.fillStyle = 'rgba(220,240,255,.28)'; ctx.beginPath(); ctx.ellipse(x-r*.5,y-r*.5,r*.6,r*.22,-.7+fl,0,7); ctx.ellipse(x+r*.5,y-r*.5,r*.6,r*.22,.7-fl,0,7); ctx.fill();
+  ctx.fillStyle = (isG||revealG) ? '#fff0b0' : '#f4ffd9'; ctx.beginPath(); ctx.arc(x,y,r*.42*pulse+r*.18,0,7); ctx.fill(); ctx.restore();
+  // rings: shapes as well as colours, for colour-blind safety
+  ctx.save(); ctx.lineWidth = 2.5; ctx.globalAlpha = alpha;
+  const picked = R.sel.includes(i);
+  if (isG){ ctx.strokeStyle='#ffc94a'; ctx.globalAlpha=alpha*goldA; ctx.beginPath(); ctx.arc(x,y,r*(2.2+(S.rm?0:.2*Math.sin(time*4))),0,7); ctx.stroke(); }
+  if (R.phase==='pick'){
+    if (picked){ ctx.strokeStyle='#bff5e0'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(x,y,r*2.3,0,7); ctx.stroke(); ctx.fillStyle='#bff5e0'; ctx.beginPath(); ctx.moveTo(x,y-r*3.1); ctx.lineTo(x+r*.45,y-r*2.65); ctx.lineTo(x,y-r*2.2); ctx.lineTo(x-r*.45,y-r*2.65); ctx.fill(); }
+    if (R.focus===i){ ctx.setLineDash([4,5]); ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,r*2.9,0,7); ctx.stroke(); }
+  } else if (R.phase==='reveal'){
+    if (f.guide && picked){ ctx.strokeStyle='#ffc94a'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(x,y,r*2.4,0,7); ctx.stroke();
+      ctx.strokeStyle='#fff6c8'; ctx.beginPath(); ctx.moveTo(x-r*.6,y-r*3.3); ctx.lineTo(x-r*.15,y-r*2.85); ctx.lineTo(x+r*.7,y-r*3.8); ctx.stroke(); }          // found: ring + tick
+    else if (f.guide){ ctx.setLineDash([5,5]); ctx.strokeStyle='#ffc94a'; ctx.beginPath(); ctx.arc(x,y,r*2.4,0,7); ctx.stroke(); }                           // missed: dashed gold ring
+    else if (picked){ ctx.strokeStyle='#8fb2ff'; ctx.beginPath(); ctx.arc(x,y,r*2.2,0,7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x-r*.6,y-r*2.9); ctx.lineTo(x+r*.6,y-r*2.9); ctx.stroke(); }  // not a guide: blue ring + dash
+  }
+  ctx.restore();
+}
+function frame(ts){
+  const dt = Math.min(.1,(ts-lastT)/1000); lastT = ts; now = ts/1000;
+  update(dt);
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.clearRect(0,0,W,H); ctx.drawImage(bg,0,0,W,H);
+  drawTrees(0,now);
+  ctx.save(); ctx.globalCompositeOperation='lighter';   // drifting mist
+  for(let i=0;i<3;i++){ const mx = ((now*(S.rm?0:6)+i*W*.4)%(W*1.4))-W*.2; ctx.fillStyle='rgba(120,170,160,.035)'; ctx.beginPath(); ctx.ellipse(mx,H*(.72+i*.07),W*.35,26,0,0,7); ctx.fill(); }
+  ctx.restore();
+  drawEvents(now);
+  if (R){
+    // soft clearing and boundary so players see where the lights can roam
+    ctx.save(); ctx.globalCompositeOperation='lighter'; glow(ctx,L.x0+L.S/2,L.y0+L.S/2,L.S*.7,'60,110,90',.12); ctx.restore();
+    ctx.strokeStyle='rgba(160,210,190,.1)'; ctx.lineWidth=1.5; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(L.x0,L.y0,L.S,L.S,28); else ctx.rect(L.x0,L.y0,L.S,L.S); ctx.stroke();
+    drawPath(now);
+    const live = R.phase==='show' || R.phase==='wander';
+    const interp = live ? clamp(acc/STEP,0,1) : 1;
+    const alpha = R.phase==='settle' ? .35 + .2*Math.sin(now*1.5) : (R.phase==='idle' ? .85 : 1);
+    if (R.phase==='settle'){ // breathing ring
+      const ph = (R.pt%3)/3, rr = L.S*(.12 + .1*(.5-.5*Math.cos(ph*Math.PI*2))), cx = L.x0+L.S/2, cy = L.y0+L.S/2;
+      ctx.save(); ctx.globalCompositeOperation='lighter'; glow(ctx,cx,cy,rr*2.4,'255,201,74',.25); ctx.strokeStyle='rgba(255,220,140,.6)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(cx,cy,rr,0,7); ctx.stroke(); ctx.restore();
+      ctx.fillStyle='rgba(255,240,200,.85)'; ctx.font='22px Georgia,serif'; ctx.textAlign='center'; ctx.fillText(ph<.5?'Breathe in':'Breathe out',cx,cy+8);
+      ctx.font='14px system-ui'; ctx.fillText(`Breath ${Math.min(3,Math.floor(R.pt/3)+1)} of 3`,cx,cy+rr+34);
+    }
+    R.ff.forEach((f,i) => drawFF(f,i,alpha,interp,now));
+  }
+  drawTrees(1,now);
+  ctx.fillStyle='#020806'; ctx.beginPath(); ctx.moveTo(0,H);   // grass at the very bottom
+  for(let x=0;x<=W;x+=14){ const sw = S.rm?0:Math.sin(now*.8+x*.05)*2; ctx.lineTo(x+sw,H-10-((x*7)%13)); } ctx.lineTo(W,H); ctx.fill();
+  if (sceneLive) scene(sceneLive.cv,sceneLive.kind,S.rm?0:now);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- boot ---------- */
+document.addEventListener('visibilitychange', () => { if (AC){ if (document.hidden) AC.suspend(); else AC.resume(); } });
+syncTools(); layout(); newIdle(); openTitle(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

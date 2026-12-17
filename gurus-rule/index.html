@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#2a1a10">
+<title>The Guru's Rule · A Quiet Game of Noticing</title>
+<style>
+  /* Verandah palette: teak wood, moss, parchment, lamp gold */
+  :root{--ink:#f6ecd4;--soft:#d6c6a0;--gold:#e9bd62;--moss:#8fb07a;--wood:#4a2f1c;--panel:rgba(38,24,14,.84);--line:rgba(233,189,98,.3);--fs:18px}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#2a1a10;color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:var(--fs);user-select:none;-webkit-user-select:none}
+  body.big{--fs:21px}
+  canvas#bg{position:fixed;inset:0;width:100%;height:100%;display:block}
+  h1,h2,h3,.serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;font-weight:500;letter-spacing:.02em}
+  h1{font-size:2.5em;margin:.1em 0;color:var(--gold);text-shadow:0 0 24px rgba(233,189,98,.3)}
+  h2{font-size:1.45em;margin:.1em 0 .4em;color:var(--gold)}
+  p{line-height:1.5;color:var(--soft);margin:.5em 0}
+  .tiny{font-size:.72em;color:#b9a47c}
+  button{font:inherit;cursor:pointer;border:none;color:inherit}
+  button:focus-visible,.hand:focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:14px;z-index:5}
+  .screen.on{display:flex}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:24px;max-width:520px;width:100%;
+    text-align:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 20px 60px rgba(0,0,0,.5);
+    animation:rise .8s cubic-bezier(.2,.8,.2,1);max-height:calc(100vh - 28px);overflow:auto}
+  .panel.wide{max-width:640px}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  body.rm .panel,body.rm *{animation:none!important;transition:none!important}
+  .pill{display:inline-block;background:linear-gradient(180deg,#eec36c,#c98f3c);color:#2a170b;font-weight:600;padding:.6em 1.5em;
+    border-radius:999px;margin:6px 4px;box-shadow:0 6px 18px rgba(201,143,60,.3);transition:transform .2s}
+  .pill:hover{transform:translateY(-1px)}
+  .pill.alt{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+  .pill.sm{font-size:.8em;padding:.4em 1em}
+  .grid4{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+  .kul{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:14px 8px}
+  .kul:hover,.kul.sel{background:rgba(233,189,98,.16);border-color:var(--gold)}
+  .kul b{display:block;font-size:30px}.kul span{font-size:.7em;color:var(--soft)}
+  .mode{display:block;width:100%;text-align:left;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:12px 16px;margin:8px 0}
+  .mode:hover{background:rgba(233,189,98,.13);border-color:var(--gold)}
+  .mode b{font-family:Georgia,serif;font-weight:500;color:var(--gold)}
+  .mode small{display:block;color:var(--soft);font-size:.72em;margin-top:2px}
+  .mode.lock{opacity:.45;pointer-events:none}
+  .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
+  #gear{position:fixed;top:10px;right:10px;z-index:30;background:rgba(38,24,14,.75);border:1px solid var(--line);border-radius:999px;padding:.35em .8em;font-size:.8em}
+  .scene{width:100%;height:240px;border-radius:14px;display:block;margin:0 0 10px;background:#000}
+  .story{font-family:Georgia,serif;font-size:1.05em;line-height:1.55;color:var(--ink);text-align:left}
+  .dots{display:flex;gap:6px;justify-content:center;margin:8px 0}.dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25)}.dots i.on{background:var(--gold)}
+  /* ---- Game ---- */
+  #sGame{flex-direction:column;justify-content:flex-start;padding:8px 10px 10px}
+  #hud{width:100%;max-width:760px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 74px 6px 6px;font-size:.78em}
+  #hud .pillbox{background:rgba(38,24,14,.72);border:1px solid var(--line);border-radius:999px;padding:.3em .9em}
+  #mala{display:flex;gap:5px;align-items:center;background:rgba(38,24,14,.72);border:1px solid var(--line);border-radius:999px;padding:.4em .8em}
+  #mala i{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.2);transition:background .5s,transform .5s}
+  #mala i.on{background:var(--gold);transform:scale(1.15)}
+  #note{min-height:2.6em;max-width:640px;text-align:center;font-family:Georgia,serif;color:#fff7e0;text-shadow:0 2px 10px #000;margin:2px 0;font-size:.95em;transition:opacity .8s}
+  #teachers{display:flex;gap:2.2vw;justify-content:center;margin-top:4px}
+  .teacher{position:relative;background:none;padding:0;width:min(21vw,128px);transition:transform .5s,filter .5s;filter:drop-shadow(0 8px 6px rgba(0,0,0,.45))}
+  .teacher svg{width:100%;display:block}
+  .teacher .key{position:absolute;left:50%;bottom:-1.8em;transform:translateX(-50%);font-size:.7em;background:rgba(38,24,14,.8);border:1px solid var(--line);border-radius:999px;padding:.05em .7em}
+  .teacher.hover{transform:translateY(-6px) scale(1.05);filter:drop-shadow(0 0 14px rgba(255,235,170,.9))}
+  .teacher.ready{animation:glow 2.4s ease-in-out infinite}
+  @keyframes glow{50%{filter:drop-shadow(0 0 10px rgba(255,235,170,.7))}}
+  .teacher.yes{filter:drop-shadow(0 0 18px rgba(255,226,130,1));transform:translateY(-4px)}
+  .teacher.no{filter:drop-shadow(0 4px 6px rgba(0,0,0,.5)) brightness(.78);transform:translateY(3px)}
+  #word{height:2.4em;margin-top:2.2em;font-family:Georgia,serif;font-size:1.9em;text-align:center;color:#fff3c8;text-shadow:0 3px 14px #000;opacity:0;transition:opacity .5s}
+  #word.on{opacity:1}#word.no{color:#d9bf94}
+  #word small{display:block;font-size:.4em;color:var(--soft);font-style:italic}
+  #deckArea{display:flex;align-items:center;justify-content:center;gap:5vw;margin-top:auto;padding-bottom:1.2em;width:100%}
+  #pile{position:relative;width:min(21vw,108px);aspect-ratio:120/160}
+  #pile div{position:absolute;inset:0;border-radius:9px;background:repeating-linear-gradient(45deg,#6e4a2b 0 6px,#5a3a20 6px 12px);border:2px solid #cfae6b;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+  #pile div:nth-child(2){transform:translate(3px,-3px)}#pile div:nth-child(3){transform:translate(6px,-6px)}
+  #slot{width:min(30vw,150px);aspect-ratio:120/160;position:relative}
+  .hand{position:absolute;inset:0;touch-action:none;cursor:grab;filter:drop-shadow(0 10px 10px rgba(0,0,0,.55));outline-offset:6px}
+  .hand svg{width:100%;height:100%;display:block;pointer-events:none}
+  .hand.drag{cursor:grabbing;z-index:20;filter:drop-shadow(0 18px 14px rgba(0,0,0,.5))}
+  .hand.sel{transform:translateY(-12px) scale(1.05);box-shadow:0 0 0 4px rgba(255,235,170,.85);border-radius:12px}
+  #how{font-size:.7em;color:var(--soft);text-align:center;text-shadow:0 1px 6px #000;margin-bottom:.5em}
+  #leave{position:fixed;top:10px;left:10px;z-index:30;background:rgba(38,24,14,.75);border:1px solid var(--line);border-radius:999px;padding:.35em .8em;font-size:.8em;display:none}
+  /* breath */
+  #breathC{width:150px;height:150px;border-radius:50%;margin:24px auto;background:radial-gradient(circle,#fff0c0,#e9bd62 60%,rgba(233,189,98,.2));box-shadow:0 0 50px rgba(233,189,98,.6);transition:transform 3.2s ease-in-out}
+  #breathC.in{transform:scale(1.5)}
+  /* results */
+  .stats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+  .stat{background:rgba(255,255,255,.06);border-radius:14px;padding:.5em 1em;min-width:5.5em}.stat b{display:block;font-size:1.5em;color:var(--gold);font-family:Georgia,serif}.stat span{font-size:.7em;color:var(--soft)}
+  .letgo{font-family:Georgia,serif;font-size:1.15em;color:var(--ink);margin:.7em 0}
+  .grid-em{display:flex;flex-direction:column;gap:3px;align-items:center;margin:8px 0}.grid-em div{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
+  .grid-em i{width:13px;height:13px;border-radius:3px;background:#6f9a5a}.grid-em i.p{background:#e08a34}.grid-em i.o{background:#e6cd6a}
+  .settle button{width:2.4em;height:2.4em;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid var(--line);margin:3px;font-weight:600}
+  .settle button.sel{background:var(--gold);color:#2a170b}
+  canvas.chart{width:100%;height:150px;background:rgba(0,0,0,.25);border-radius:12px;margin:6px 0}
+  .badge{display:inline-block;background:rgba(233,189,98,.16);border:1px solid var(--gold);border-radius:999px;padding:.15em .9em;font-size:.8em;margin:2px}
+  input.nm{font:inherit;background:rgba(255,255,255,.08);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:.5em .8em;width:100%;margin:5px 0;user-select:text}
+  #modal{position:fixed;inset:0;background:rgba(10,6,3,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+  #modal.on{display:flex}#modal .panel{max-width:420px}
+  label.tg{display:flex;justify-content:space-between;align-items:center;padding:.5em 0;border-bottom:1px solid rgba(255,255,255,.08);text-align:left}
+  label.tg input{width:1.3em;height:1.3em;accent-color:#e9bd62}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}.cols>div{background:rgba(255,255,255,.05);border-radius:14px;padding:10px}
+  .winner{border:2px solid var(--gold)}
+  @media (max-height:640px){.scene{height:170px}#word{font-size:1.5em;margin-top:1.8em}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<button id="gear" aria-label="Settings">Settings</button>
+<button id="leave">Leave</button>
+
+<!-- Title -->
+<section class="screen on" id="sTitle"><div class="panel">
+  <div style="font-size:42px">🪷</div>
+  <h1>The Guru's Rule</h1>
+  <p class="serif" style="font-size:1.1em">A quiet game of noticing.</p>
+  <p>Four teacher cards. One hidden rule. It will change, and you will notice.</p>
+  <button class="pill" id="beginBtn">Enter the verandah</button>
+  <p class="tiny">A rule-discovery card game inspired by the Wisconsin Card Sorting Task. It gently exercises attention and mental flexibility. It is a game, not a medical test.</p>
+</div></section>
+
+<!-- Kul -->
+<section class="screen" id="sKul"><div class="panel">
+  <h2>Choose your Kul</h2><p>Your Kul travels with you on every result.</p>
+  <div class="grid4" id="kulGrid"></div>
+</div></section>
+
+<!-- Story intro -->
+<section class="screen" id="sIntro"><div class="panel wide">
+  <canvas class="scene" id="introCv"></canvas>
+  <div class="story" id="introText"></div>
+  <div class="dots" id="introDots"></div>
+  <button class="pill" id="introNext">Continue</button>
+</div></section>
+
+<!-- Modes -->
+<section class="screen" id="sModes"><div class="panel">
+  <h2>The Verandah</h2>
+  <div class="badge" id="modeBadge"></div> <div class="badge" id="modeStreak"></div>
+  <button class="mode" id="mStory"><b>Story</b><small id="mStoryS">Seven chapters of Kavi's learning</small></button>
+  <button class="mode" id="mDaily"><b>Daily Deck</b><small id="mDailyS"></small></button>
+  <button class="mode" id="mDuel"><b>Duel (pass and play)</b><small>Two players, same seeded deck. Fewer errors wins.</small></button>
+  <button class="mode" id="mFree"><b>Free practice</b><small id="mFreeS"></small></button>
+  <button class="mode" id="mProg"><b>Your progress</b><small>Skill graph and settledness over days</small></button>
+  <div class="row"><button class="pill alt sm" id="tutAgain">Replay tutorial</button><button class="pill alt sm" id="kulAgain">Change Kul</button><button class="pill alt sm" id="introAgain">Story prologue</button></div>
+</div></section>
+
+<!-- Chapters list -->
+<section class="screen" id="sChapters"><div class="panel">
+  <h2>Kavi's Story</h2><div id="chList"></div>
+  <button class="pill alt" data-back>Back</button>
+</div></section>
+
+<!-- Free practice -->
+<section class="screen" id="sFree"><div class="panel">
+  <h2>Free practice</h2><p id="freeSug"></p><div id="freeList"></div>
+  <button class="pill alt" data-back>Back</button>
+</div></section>
+
+<!-- Duel setup -->
+<section class="screen" id="sDuelSetup"><div class="panel">
+  <h2>Duel</h2>
+  <p>Both players meet the same deck and the same rule changes. Pass the device between turns. Fewer errors wins; fewer perseverative errors breaks a tie.</p>
+  <input class="nm" id="p1" maxlength="14" placeholder="Player 1" value="Player 1">
+  <input class="nm" id="p2" maxlength="14" placeholder="Player 2" value="Player 2">
+  <button class="pill" id="duelGo">Begin the duel</button> <button class="pill alt" data-back>Back</button>
+</div></section>
+
+<section class="screen" id="sPass"><div class="panel">
+  <h2 id="passT"></h2><p id="passP"></p><button class="pill" id="passGo">I am ready</button>
+</div></section>
+
+<!-- Breath -->
+<section class="screen" id="sBreath"><div class="panel">
+  <p class="serif" id="breathT" style="font-size:1.3em;color:var(--ink)">Settle.</p>
+  <div id="breathC"></div>
+  <button class="pill alt sm" id="breathSkip">Skip</button>
+</div></section>
+
+<!-- Game -->
+<section class="screen" id="sGame">
+  <div id="hud"><span class="pillbox" id="hLevel"></span><span id="mala"></span><span class="pillbox" id="hStats"></span></div>
+  <div id="note"></div>
+  <div id="teachers"></div>
+  <div id="word"></div>
+  <div id="deckArea"><div id="pile"><div></div><div></div><div></div></div><div id="slot"><div class="hand" id="hand" tabindex="0" role="button" aria-label="Drawn card"></div></div></div>
+  <div id="how">Drag the card to a teacher, or tap the card then a teacher, or press 1, 2, 3, 4.</div>
+</section>
+
+<!-- Chapter -->
+<section class="screen" id="sChap"><div class="panel wide">
+  <canvas class="scene" id="chCv"></canvas>
+  <div class="badge" id="chNum"></div>
+  <h2 id="chTitle"></h2>
+  <div class="story" id="chText"></div>
+  <button class="pill" id="chNext">Continue</button>
+</div></section>
+
+<!-- Results -->
+<section class="screen" id="sRes"><div class="panel wide" id="resPanel"></div></section>
+
+<!-- Progress -->
+<section class="screen" id="sProg"><div class="panel wide">
+  <h2>Your progress</h2><div id="progBody"></div>
+  <button class="pill alt" data-back>Back</button>
+</div></section>
+
+<div id="modal"><div class="panel"><div id="mBody"></div><div id="mBtns"></div></div></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   THE GURU'S RULE
+   A rule-discovery card game inspired by the Wisconsin Card Sorting Task.
+   Sections: data, storage, rng, audio, card art, background, scenes,
+   story, game engine, UI flow, results, progress.
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const GAME_URL = 'https://isha-games.vercel.app/gurus-rule/';
+
+/* ---------- Data ---------- */
+const KULS = [
+  {id:'Nandi', icon:'🐂', note:'Patient devotion'},
+  {id:'Garuda', icon:'🦅', note:'Clear far sight'},
+  {id:'Naga', icon:'🐍', note:'Quiet awareness'},
+  {id:'Gaja', icon:'🐘', note:'Steady strength'}
+];
+// Colour-blind-safe (Okabe-Ito based) card colours
+const COLORS = [{n:'saffron',c:'#E69F00'},{n:'blue',c:'#0072B2'},{n:'rose',c:'#CC79A7'},{n:'green',c:'#009E73'}];
+const SHAPES = ['lotus','leaf','star','moon'];
+const BORDERS = ['solid','dashed','dotted','double'];
+const RULE_NAME = {colour:'Colour',shape:'Shape',count:'Count',border:'Border',opposite:'Shares nothing'};
+const DIM_IDX = {colour:0,shape:1,count:2,border:3};
+const ALL3 = ['colour','shape','count'], ALL4 = ['colour','shape','count','border'];
+// Seven levels = seven chapters. Shorter streaks before a switch = harder.
+const LEVELS = [
+  {id:1,name:'First Cards',dims:3,pool:ALL3,must:[],streak:6,switches:2},
+  {id:2,name:'Not Yet',dims:3,pool:ALL3,must:[],streak:6,switches:3},
+  {id:3,name:'The Card That Shares Nothing',dims:3,pool:ALL3.concat('opposite'),must:['opposite'],streak:5,switches:3,note:'New: sometimes the teacher wants the card that shares nothing with yours.'},
+  {id:4,name:'A Fourth Thing',dims:4,pool:ALL4,must:['border'],streak:5,switches:3,note:'New: cards now carry a border pattern too.'},
+  {id:5,name:'Better Questions',dims:4,pool:ALL4.concat('opposite'),must:['border','opposite'],streak:5,switches:4},
+  {id:6,name:'Light Hands',dims:4,pool:ALL4.concat('opposite'),must:['border','opposite'],streak:4,switches:4},
+  {id:7,name:"What's True Today",dims:4,pool:ALL4.concat('opposite'),must:['border','opposite'],streak:4,switches:5}
+].map(l => Object.assign({adaptive:true}, l));
+const DAILY_CFG = {id:'daily',name:'Daily Deck',dims:4,pool:ALL4.concat('opposite'),must:['border','opposite'],streak:5,switches:4,adaptive:false};
+const DUEL_CFG  = {id:'duel',name:'Duel',dims:4,pool:ALL4.concat('opposite'),must:['border','opposite'],streak:5,switches:3,adaptive:false};
+const TUT_CFG   = {id:'tut',name:'Learning',dims:3,pool:['colour','shape'],fixed:['colour','shape'],streak:3,switches:1,adaptive:false};
+const KIND = ['Notice, and return.','Look again, gently.','Let the last answer rest.','Not yet is only a pause.','Breathe. Look afresh.'];
+
+/* ---------- Storage ---------- */
+const DEF = {kul:null,sound:true,rm:false,breath:true,big:false,tut:false,intro:false,story:0,skill:1,best:{},hist:[],settle:[],streak:0,lastDay:null,daily:{}};
+let S = Object.assign({}, DEF);
+try { const raw = localStorage.getItem('gurus-rule.v1'); if (raw) S = Object.assign({}, DEF, JSON.parse(raw)); } catch (e) {}
+function save(){ try { localStorage.setItem('gurus-rule.v1', JSON.stringify(S)); } catch (e) {} }
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function applyPrefs(){ document.body.classList.toggle('rm', !!S.rm); document.body.classList.toggle('big', !!S.big); if (master) master.gain.setTargetAtTime(S.sound?0.9:0, AC.currentTime, .1); bgInit(); }
+
+/* ---------- Seeded random (same deck worldwide) ---------- */
+function hash(str){ let h = 1779033703 ^ str.length; for (let i=0;i<str.length;i++){ h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return (h ^ h >>> 16) >>> 0; }
+function mulberry32(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffle(arr, rng){ const a = arr.slice(); for (let i=a.length-1;i>0;i--){ const j = Math.floor(rng()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+const rndSeed = () => Math.random().toString(36).slice(2,8);
+
+/* ---------- Audio (all synthesised) ---------- */
+let AC = null, master = null, ambTimer = null;
+function audioInit(){
+  if (AC){ if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = S.sound ? 0.9 : 0; master.connect(AC.destination);
+    startAmbient();
+  } catch (e) { AC = null; }
+}
+function tone(f, t0, dur, type, vol, dest){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.value = f; o.connect(g); g.connect(dest || master);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.start(t0); o.stop(t0 + dur + 0.05); return o;
+}
+function noiseBuf(sec){ const b = AC.createBuffer(1, AC.sampleRate*sec, AC.sampleRate), d = b.getChannelData(0); let l = 0;
+  for (let i=0;i<d.length;i++){ const w = Math.random()*2-1; l = (l + 0.02*w)/1.02; d[i] = l*3.5; } return b; }
+function startAmbient(){
+  // soft drone
+  [110, 164.81, 220.5].forEach((f,i) => { const o = AC.createOscillator(), g = AC.createGain(), l = AC.createOscillator(), lg = AC.createGain();
+    o.type = 'sine'; o.frequency.value = f; g.gain.value = 0.028 / (i+1); l.frequency.value = 0.07 + i*0.03; lg.gain.value = g.gain.value*0.6;
+    l.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(master); o.start(); l.start(); });
+  // forest wind
+  const n = AC.createBufferSource(); n.buffer = noiseBuf(4); n.loop = true;
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 0.6;
+  const wg = AC.createGain(); wg.gain.value = 0.05; const lfo = AC.createOscillator(), lg2 = AC.createGain();
+  lfo.frequency.value = 0.09; lg2.gain.value = 0.03; lfo.connect(lg2); lg2.connect(wg.gain); n.connect(bp); bp.connect(wg); wg.connect(master); n.start(); lfo.start();
+  // occasional wooden-flute phrase (pentatonic)
+  const pent = [392, 440, 523.25, 587.33, 659.25, 783.99];
+  (function next(){ ambTimer = setTimeout(() => { if (AC && S.sound){ const t = AC.currentTime, k = 2 + Math.floor(Math.random()*3);
+      let p = Math.floor(Math.random()*pent.length);
+      for (let i=0;i<k;i++){ p = Math.max(0, Math.min(pent.length-1, p + Math.floor(Math.random()*3)-1)); const o = tone(pent[p], t + i*0.9, 1.6, 'sine', 0.025);
+        const v = AC.createOscillator(), vg = AC.createGain(); v.frequency.value = 5; vg.gain.value = 4; v.connect(vg); vg.connect(o.frequency); v.start(t+i*.9); v.stop(t+i*.9+1.7); } }
+    next(); }, 9000 + Math.random()*9000); })();
+}
+function bell(){ if (!AC) return; const t = AC.currentTime, b = 660;
+  [[1,.32,2.6],[2.76,.14,1.8],[5.4,.07,1.1],[8.93,.03,.7]].forEach(p => tone(b*p[0], t, p[2], 'sine', p[1])); }
+function wood(){ if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(100, t+0.14);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.28, t+0.01); g.gain.exponentialRampToValueAtTime(0.0001, t+0.4);
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600; o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t+0.45); }
+function slide(){ if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(); n.buffer = noiseBuf(1); const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400;
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t+0.08); g.gain.exponentialRampToValueAtTime(0.0001, t+0.3); n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t+0.35); }
+function chime(){ if (!AC) return; const t = AC.currentTime; [523.25,659.25,783.99,1046.5].forEach((f,i) => tone(f, t+i*0.18, 1.6, 'sine', 0.09)); }
+function softTick(){ if (!AC) return; tone(880, AC.currentTime, .4, 'sine', 0.05); }
+
+/* ---------- Card art (SVG) ---------- */
+function starPts(){ let s = ''; for (let i=0;i<10;i++){ const r = i%2 ? 0.45 : 1, a = -Math.PI/2 + i*Math.PI/5; s += (Math.cos(a)*r).toFixed(3)+','+(Math.sin(a)*r).toFixed(3)+' '; } return s; }
+const STAR = starPts();
+const PETAL = 'M0 .9C-.38 .45 -.34 -.5 0 -.95C.34 -.5 .38 .45 0 .9Z';
+function symbolSVG(shape){
+  if (shape === 'star') return `<polygon points="${STAR}"/>`;
+  if (shape === 'moon') return `<g transform="translate(.22 0)"><path d="M.55 -.835A1 1 0 1 0 .55 .835A1 1 0 0 1 .55 -.835Z"/></g>`;
+  if (shape === 'leaf') return `<g transform="rotate(35)"><path d="M0 -1C.95 -.5 .95 .5 0 1C-.95 .5 -.95 -.5 0 -1Z"/><path d="M0 -.85L0 .95" fill="none" stroke-width=".07"/></g>`;
+  // lotus: five petals fanned from the base
+  return '<g transform="translate(0 -.1) scale(.78)">' + [-58,58,-30,30,0].map(a => `<path d="${PETAL}" transform="rotate(${a} 0 .9)"/>`).join('') + '</g>';
+}
+const LAYOUT = {1:[[60,80,34]],2:[[60,50,25],[60,110,25]],3:[[60,44,22],[36,104,22],[84,104,22]],4:[[37,50,21],[83,50,21],[37,108,21],[83,108,21]]};
+function borderSVG(b){
+  const ink = '#3b2a1a';
+  if (b === 0) return `<rect x="9" y="9" width="102" height="142" rx="6" fill="none" stroke="${ink}" stroke-width="4"/>`;
+  if (b === 1) return `<rect x="9" y="9" width="102" height="142" rx="6" fill="none" stroke="${ink}" stroke-width="4" stroke-dasharray="12 8"/>`;
+  if (b === 2) return `<rect x="9" y="9" width="102" height="142" rx="6" fill="none" stroke="${ink}" stroke-width="5" stroke-dasharray="0.1 8" stroke-linecap="round"/>`;
+  return `<rect x="8" y="8" width="104" height="144" rx="6" fill="none" stroke="${ink}" stroke-width="2.4"/><rect x="15" y="15" width="90" height="130" rx="4" fill="none" stroke="${ink}" stroke-width="2.4"/>`;
+}
+// v = [colour, shape, count-1, border]
+function cardSVG(v, dims){
+  const col = COLORS[v[0]].c, shape = SHAPES[v[1]], n = v[2]+1;
+  const label = `${COLORS[v[0]].n} ${n} ${shape}${n>1?'s':''}` + (dims===4 ? `, ${BORDERS[v[3]]} border` : '');
+  let s = `<svg viewBox="0 0 120 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${label}">`;
+  s += `<rect x="2" y="2" width="116" height="156" rx="10" fill="#fbf3dc" stroke="#6a4a2a" stroke-width="1.6"/>`;
+  s += dims === 4 ? borderSVG(v[3]) : `<rect x="8" y="8" width="104" height="144" rx="6" fill="none" stroke="#e0cfa4" stroke-width="1"/>`;
+  const sym = symbolSVG(shape);
+  LAYOUT[n].forEach(p => { s += `<g transform="translate(${p[0]} ${p[1]}) scale(${p[2]})" fill="${col}" stroke="#2b1c10" stroke-width=".09" stroke-linejoin="round">${sym}</g>`; });
+  return s + '</svg>';
+}
+
+/* ---------- Rule logic ---------- */
+// Teacher i is [i,i,i,i]. Cards are generated so every dimension points at a DIFFERENT
+// teacher (no ambiguity), and so each teacher matches a card on at most one dimension.
+function answer(rule, v, dims){
+  if (rule === 'opposite'){ for (let t=0;t<4;t++){ let share = false; for (let d=0;d<dims;d++) if (v[d] === t) share = true; if (!share) return t; } return -1; }
+  return v[DIM_IDX[rule]];
+}
+function genCard(seed, k, dims, dupBorder, prev){
+  let v = null;
+  for (let a=0;a<6;a++){
+    const rng = mulberry32(hash(seed+'|card|'+k+'|'+a));
+    const p = shuffle([0,1,2,3], rng); v = p.slice();
+    if (dims === 3) v[3] = 0;
+    else if (dupBorder) v[3] = v[Math.floor(rng()*3)];   // leaves exactly one teacher sharing nothing
+    if (!prev || prev.join() !== v.join()) break;
+  }
+  return v;
+}
+function makeRules(cfg, seed){
+  if (cfg.fixed) return cfg.fixed.slice();
+  const rng = mulberry32(hash(seed+'|rules')), n = cfg.switches + 1, seq = [];
+  for (let i=0;i<n;i++){ let r; do { r = cfg.pool[Math.floor(rng()*cfg.pool.length)]; } while (i && r === seq[i-1]); seq.push(r); }
+  // make sure each newly-introduced rule really appears
+  cfg.must.forEach(m => { if (seq.indexOf(m) >= 0) return;
+    for (let i=n-1;i>=1;i--){ if (cfg.must.indexOf(seq[i]) >= 0) continue; if (seq[i-1] === m || seq[i+1] === m) continue; seq[i] = m; break; } });
+  return seq;
+}
+
+/* ---------- Verandah background (static layer + gentle motes, leaves, light) ---------- */
+const bgc = $('bg'), bx = bgc.getContext('2d');
+let BW = 0, BH = 0, bgStatic = null, motes = [], leaves = [], bgRaf = 0;
+function bgInit(){
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  BW = window.innerWidth; BH = window.innerHeight; bgc.width = BW*dpr; bgc.height = BH*dpr; bx.setTransform(dpr,0,0,dpr,0,0);
+  bgStatic = document.createElement('canvas'); bgStatic.width = BW*dpr; bgStatic.height = BH*dpr;
+  const c = bgStatic.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); paintVerandah(c, BW, BH);
+  const r = mulberry32(7);
+  motes = Array.from({length:34}, () => ({x:r()*BW, y:r()*BH*.8, s:1+r()*2, v:.1+r()*.25, p:r()*6}));
+  leaves = Array.from({length:6}, () => ({x:r()*BW, y:r()*BH, a:r()*6, v:.2+r()*.25, s:6+r()*5}));
+  cancelAnimationFrame(bgRaf); frameBg(0);
+}
+function paintVerandah(c, w, h){
+  const horizon = h*.46;
+  const g = c.createLinearGradient(0,0,0,horizon); g.addColorStop(0,'#cfe3a8'); g.addColorStop(1,'#86a874'); c.fillStyle = g; c.fillRect(0,0,w,horizon);
+  const r = mulberry32(3);
+  [['#7a9d68',.55],['#5f8656',.7],['#3f6a46',.85]].forEach((L,li) => { c.fillStyle = L[0];
+    for (let i=0;i<26;i++){ const x = r()*w, y = horizon*(L[1]+r()*.3), rr = 30+r()*60+li*12; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); c.fillRect(x-4, y, 8, horizon-y); } });
+  c.fillStyle = '#2f5438'; c.fillRect(0, horizon-14, w, 14);
+  const rg = c.createLinearGradient(0,0,0,60); rg.addColorStop(0,'#2b1a0d'); rg.addColorStop(1,'#4d311c'); c.fillStyle = rg; c.fillRect(0,0,w,56);
+  c.fillStyle = 'rgba(0,0,0,.25)'; for (let x=0;x<w;x+=70) c.fillRect(x,0,10,56);
+  [w*.04, w*.96].forEach(x => { const pg = c.createLinearGradient(x-22,0,x+22,0); pg.addColorStop(0,'#3a2412'); pg.addColorStop(.5,'#68452a'); pg.addColorStop(1,'#3a2412');
+    c.fillStyle = pg; c.fillRect(x-20, 40, 40, h); });
+  const fg = c.createLinearGradient(0,horizon,0,h); fg.addColorStop(0,'#a8754a'); fg.addColorStop(1,'#5b391f'); c.fillStyle = fg; c.fillRect(0,horizon,w,h-horizon);
+  c.fillStyle = '#3e2713'; c.fillRect(0,horizon,w,5);
+  c.strokeStyle = 'rgba(40,22,10,.35)'; c.lineWidth = 1.4; let y = horizon+5, gap = 12;
+  while (y < h){ c.beginPath(); c.moveTo(0,y); c.lineTo(w,y); c.stroke();
+    const off = ((Math.floor(y)*37) % 160); for (let x=-off; x<w; x+=160){ c.beginPath(); c.moveTo(x,y); c.lineTo(x,y+gap); c.stroke(); } y += gap; gap *= 1.12; }
+  c.strokeStyle = 'rgba(255,230,190,.06)'; for (let i=0;i<140;i++){ const yy = horizon + r()*(h-horizon), xx = r()*w; c.beginPath(); c.moveTo(xx,yy); c.lineTo(xx+40+r()*90,yy+r()*2); c.stroke(); }
+  const vg = c.createRadialGradient(w/2,h*.55,h*.3,w/2,h*.55,h*.95); vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(20,10,4,.55)'); c.fillStyle = vg; c.fillRect(0,0,w,h);
+}
+function frameBg(t){
+  bx.drawImage(bgStatic, 0, 0, BW, BH);
+  if (!S.rm){
+    const s = t/1000;
+    bx.save(); bx.globalCompositeOperation = 'lighter';
+    for (let i=0;i<3;i++){ const a = .05 + .03*Math.sin(s*.3+i*2), x = BW*(.2+i*.28); bx.fillStyle = `rgba(255,236,170,${a})`;
+      bx.beginPath(); bx.moveTo(x,0); bx.lineTo(x+BW*.09,0); bx.lineTo(x+BW*.3,BH); bx.lineTo(x+BW*.18,BH); bx.fill(); }
+    motes.forEach(m => { m.y -= m.v*.3; m.x += Math.sin(s*.4+m.p)*.2; if (m.y < 0) m.y = BH*.85; bx.fillStyle = `rgba(255,240,190,${.25+.2*Math.sin(s+m.p)})`; bx.beginPath(); bx.arc(m.x,m.y,m.s,0,7); bx.fill(); });
+    bx.restore();
+    leaves.forEach(l => { l.y += l.v; l.x += Math.sin(s*.5+l.a)*.6; l.a += .01; if (l.y > BH){ l.y = -10; l.x = Math.random()*BW; }
+      bx.save(); bx.translate(l.x,l.y); bx.rotate(l.a); bx.fillStyle = 'rgba(120,160,80,.55)'; bx.beginPath(); bx.ellipse(0,0,l.s,l.s*.45,0,0,7); bx.fill(); bx.restore(); });
+    bgRaf = requestAnimationFrame(frameBg);
+  }
+}
+window.addEventListener('resize', () => { bgInit(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancelAnimationFrame(bgRaf); else { cancelAnimationFrame(bgRaf); frameBg(performance.now()); } });
+
+/* ---------- Illustrated scenes (story panels) ---------- */
+function person(c, x, gy, r, o){
+  const sit = !!o.sit; c.save();
+  c.fillStyle = o.robe; c.beginPath();
+  if (sit){ c.moveTo(x-2.4*r,gy); c.quadraticCurveTo(x-2*r,gy-2.2*r,x-r,gy-2.9*r); c.lineTo(x+r,gy-2.9*r); c.quadraticCurveTo(x+2*r,gy-2.2*r,x+2.4*r,gy); }
+  else { c.moveTo(x-1.3*r,gy); c.quadraticCurveTo(x-1.6*r,gy-3.5*r,x-.9*r,gy-4.3*r); c.lineTo(x+.9*r,gy-4.3*r); c.quadraticCurveTo(x+1.6*r,gy-3.5*r,x+1.3*r,gy); }
+  c.closePath(); c.fill();
+  const hy = sit ? gy-3.9*r : gy-5.3*r;
+  if (o.scarf){ c.fillStyle = o.scarf; c.fillRect(x-.8*r, hy+.85*r, 1.6*r, .5*r); c.fillRect(x+.3*r, hy+.9*r, .45*r, 1.5*r); }
+  c.translate(x, hy); c.rotate((o.tilt||0));
+  c.fillStyle = '#c68a5e'; c.beginPath(); c.arc(0,0,r,0,7); c.fill();
+  c.fillStyle = o.hair || '#2a1a12'; c.beginPath(); c.arc(0,0,r,Math.PI*1.02,Math.PI*1.98); c.fill();
+  if (o.beard){ c.fillStyle = '#e9e4d6'; c.beginPath(); c.arc(0,.2*r,r*.95,.1*Math.PI,.9*Math.PI); c.fill(); }
+  c.strokeStyle = '#2a1a12'; c.fillStyle = '#2a1a12'; c.lineWidth = Math.max(1.2,r*.1); c.lineCap = 'round';
+  const m = o.mood || 'calm';
+  if (m === 'joy'){ [-1,1].forEach(s => { c.beginPath(); c.arc(s*.4*r,-.05*r,.17*r,Math.PI,0); c.stroke(); }); }
+  else { [-1,1].forEach(s => { c.beginPath(); c.arc(s*.4*r,0,.09*r,0,7); c.fill(); }); }
+  c.beginPath();
+  if (m === 'frown'){ c.moveTo(-.65*r,-.4*r); c.lineTo(-.2*r,-.22*r); c.moveTo(.65*r,-.4*r); c.lineTo(.2*r,-.22*r); c.stroke(); c.beginPath(); c.arc(0,.75*r,.34*r,1.15*Math.PI,1.85*Math.PI); c.stroke(); }
+  else if (m === 'curious'){ c.moveTo(-.65*r,-.32*r); c.lineTo(-.2*r,-.32*r); c.moveTo(.2*r,-.55*r); c.lineTo(.65*r,-.45*r); c.stroke(); c.beginPath(); c.arc(0,.5*r,.12*r,0,7); c.stroke(); }
+  else if (m === 'joy'){ c.arc(0,.2*r,.5*r,.1*Math.PI,.9*Math.PI); c.stroke(); }
+  else if (m === 'proud'){ c.moveTo(-.6*r,-.38*r); c.lineTo(-.2*r,-.42*r); c.moveTo(.2*r,-.42*r); c.lineTo(.6*r,-.38*r); c.stroke(); c.beginPath(); c.arc(0,.2*r,.35*r,.2*Math.PI,.8*Math.PI); c.stroke(); }
+  else { c.arc(0,.2*r,.3*r,.2*Math.PI,.8*Math.PI); c.stroke(); }
+  c.restore();
+}
+// scene definitions: sky, sun, people [kind, x, sitting, mood, tilt], props
+const SCENES = {
+  i1:{sky:['#f9dca0','#f0a56c'],sun:[.78,.3,'#fff2c0'],gate:1,people:[['kavi',.3,0,'proud']],extra:'birds'},
+  i2:{sky:['#c8e4b0','#eee6b4'],sun:[.8,.2,'#fff7d0'],cards:1,people:[['teacher',.74,1,'calm'],['kavi',.28,1,'proud']]},
+  i3:{sky:['#c8e4b0','#eee6b4'],sun:[.8,.2,'#fff7d0'],cards:1,people:[['teacher',.74,1,'calm'],['kavi',.28,1,'proud']],extra:'bell'},
+  c1:{sky:['#f7dca0','#d9e6a8'],sun:[.8,.22,'#fff5c8'],cards:1,people:[['teacher',.74,1,'calm'],['kavi',.28,1,'proud']],extra:'yes'},
+  c2:{sky:['#ffe08a','#f4b96a'],sun:[.5,.15,'#fff0a0'],cards:1,people:[['teacher',.74,1,'calm'],['kavi',.28,1,'frown']],extra:'leaves'},
+  c3:{sky:['#e9b78a','#c98b72'],sun:[.2,.3,'#ffd9a0'],cards:1,people:[['teacher',.74,1,'calm'],['kavi',.3,1,'frown'],['gardener',.92,0,'joy']]},
+  c4:{sky:['#8a6aa0','#e0907a'],sun:[.15,.5,'#ffb070'],cards:1,people:[['teacher',.74,1,'calm'],['kavi',.3,1,'curious',.12]],extra:'lamp'},
+  c5:{sky:['#1d2a4a','#4a4a78'],sun:[.8,.2,'#f4f0d0'],cards:1,people:[['teacher',.74,1,'calm'],['kavi',.32,1,'curious',.16]],extra:'lamp',night:1},
+  c6:{sky:['#ffd9a8','#f6a8a0'],sun:[.5,.4,'#fff0c0'],cards:1,people:[['teacher',.74,1,'calm'],['kavi',.28,1,'joy']],extra:'birds'},
+  c7:{sky:['#fbe6a8','#bfe0a8'],sun:[.7,.25,'#fff8d0'],cards:1,people:[['student',.28,0,'curious'],['kavi',.72,1,'joy']],extra:'sparkle',teacherKavi:1}
+};
+function drawScene(cv, id, t){
+  const dpr = Math.min(2, window.devicePixelRatio||1), w = cv.clientWidth, h = cv.clientHeight;
+  if (!w) return; if (cv.width !== Math.round(w*dpr)){ cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); const sc = SCENES[id] || SCENES.c1, hz = h*.62;
+  const g = c.createLinearGradient(0,0,0,hz); g.addColorStop(0,sc.sky[0]); g.addColorStop(1,sc.sky[1]); c.fillStyle = g; c.fillRect(0,0,w,h);
+  if (sc.night){ c.fillStyle = '#fff'; const r = mulberry32(5); for (let i=0;i<40;i++){ c.globalAlpha = .4+.4*Math.sin(t/900+i); c.fillRect(r()*w,r()*hz*.8,1.6,1.6); } c.globalAlpha = 1; }
+  c.fillStyle = sc.sun[2]; c.beginPath(); c.arc(w*sc.sun[0], h*sc.sun[1], h*.09, 0, 7); c.fill();
+  c.fillStyle = sc.night ? '#1c3040' : 'rgba(70,110,70,.55)'; c.beginPath(); c.moveTo(0,hz);
+  for (let x=0;x<=w;x+=10) c.lineTo(x, hz - h*.12 - Math.sin(x/70)*h*.05 - Math.sin(x/23)*h*.015); c.lineTo(w,hz); c.fill();
+  c.fillStyle = sc.night ? '#12261e' : '#4c7650'; const r2 = mulberry32(11);
+  for (let i=0;i<14;i++){ const x = r2()*w; c.beginPath(); c.arc(x,hz-h*.05,h*(.07+r2()*.05),0,7); c.fill(); }
+  c.fillStyle = sc.gate ? '#b79a62' : (sc.night ? '#4a2f1c' : '#9a6a40'); c.fillRect(0,hz,w,h-hz);
+  if (!sc.gate){ c.strokeStyle = 'rgba(40,20,8,.35)'; for (let y=hz+8;y<h;y+=11){ c.beginPath(); c.moveTo(0,y); c.lineTo(w,y); c.stroke(); }
+    c.fillStyle = '#4d311c'; c.fillRect(0,0,w,h*.08); c.fillRect(w*.03,0,w*.03,hz); c.fillRect(w*.94,0,w*.03,hz); }
+  else { c.fillStyle = '#6d4a2a'; c.fillRect(w*.55,hz-h*.34,w*.04,h*.34); c.fillRect(w*.85,hz-h*.34,w*.04,h*.34); c.fillRect(w*.53,hz-h*.36,w*.38,h*.04); }
+  const gy = hz + (h-hz)*.55, R = h*.052;
+  if (sc.cards){ for (let i=0;i<4;i++){ const cx = w*(.4+i*.07), cy = hz+(h-hz)*.8; c.fillStyle = '#fbf3dc'; c.strokeStyle = '#6a4a2a'; c.fillRect(cx-h*.03,cy-h*.045,h*.06,h*.09); c.strokeRect(cx-h*.03,cy-h*.045,h*.06,h*.09);
+      c.fillStyle = COLORS[i].c; c.beginPath(); c.arc(cx,cy,h*.016,0,7); c.fill(); } }
+  sc.people.forEach(p => {
+    const kind = p[0], x = w*p[1], mood = p[3], tilt = p[4]||0;
+    if (kind === 'kavi') person(c, x, gy, R, {robe: sc.teacherKavi?'#f2efe6':'#c4562e', scarf:'#e9bd62', sit:p[2], mood, tilt});
+    else if (kind === 'teacher') person(c, x, gy, R*1.05, {robe:'#f2efe6', hair:'#cfcfc8', beard:true, sit:true, mood:'calm'});
+    else if (kind === 'student') person(c, x, gy+h*.02, R*.9, {robe:'#3c6e8a', scarf:'#cc79a7', sit:false, mood, tilt});
+    else if (kind === 'gardener') person(c, x, hz+h*.1, R*.8, {robe:'#6f8a4a', hair:'#aaa', sit:false, mood});
+  });
+  if (sc.extra === 'lamp'){ const lx = w*.52, ly = gy-R*2; const lg = c.createRadialGradient(lx,ly,0,lx,ly,h*.35); lg.addColorStop(0,'rgba(255,210,120,.55)'); lg.addColorStop(1,'rgba(255,210,120,0)'); c.fillStyle = lg; c.fillRect(0,0,w,h);
+    c.fillStyle = '#ffd37a'; c.beginPath(); c.arc(lx,ly,R*.35*(1+.05*Math.sin(t/200)),0,7); c.fill(); }
+  if (sc.extra === 'birds'){ c.strokeStyle = '#3a2a20'; c.lineWidth = 1.6; for (let i=0;i<3;i++){ const b0 = ((t/30)+i*90)%(w+60)-30, by = h*.18+i*h*.05+Math.sin(t/400+i)*4; c.beginPath(); c.moveTo(b0-8,by); c.quadraticCurveTo(b0-4,by-5,b0,by); c.quadraticCurveTo(b0+4,by-5,b0+8,by); c.stroke(); } }
+  if (sc.extra === 'leaves'){ c.fillStyle = '#c28a3a'; for (let i=0;i<8;i++){ c.beginPath(); c.ellipse(w*.2+i*w*.08, hz+h*.3+Math.sin(i*3)*8, 8,4,i,0,7); c.fill(); } }
+  if (sc.extra === 'sparkle' || sc.extra === 'bell' || sc.extra === 'yes'){ const n = sc.extra === 'sparkle' ? 7 : 3; for (let i=0;i<n;i++){ const a = t/700+i*2, px = w*(.45+i*.06)+Math.sin(a)*6, py = hz+(h-hz)*(.55-.1*Math.abs(Math.sin(a*.7)));
+      c.fillStyle = `rgba(255,240,170,${.5+.4*Math.sin(a*2)})`; c.beginPath(); c.arc(px,py,2.5,0,7); c.fill(); } }
+}
+let sceneTimer = 0, sceneCur = null;
+function runScene(cvId, id){ sceneCur = {cv:$(cvId), id}; cancelAnimationFrame(sceneTimer);
+  (function loop(t){ if (!sceneCur) return; drawScene(sceneCur.cv, sceneCur.id, t); if (!S.rm) sceneTimer = requestAnimationFrame(loop); })(performance.now()); }
+function stopScene(){ sceneCur = null; cancelAnimationFrame(sceneTimer); }
+
+/* ---------- Story text ---------- */
+const INTRO = [
+  {scene:'i1', t:'Kavi had never met a puzzle he could not solve. He arrived at the forest ashram with a quick mind, a straight back, and a plan to master everything by the end of the week.'},
+  {scene:'i2', t:'On the shaded verandah, the teacher laid four cards on the wooden floor and said nothing of rules. "Place each card where it belongs," was all. Kavi smiled. How hard could it be?'},
+  {scene:'i3', t:'The teacher would answer with only a soft bell for "Yes" or a low wooden tone for "Not yet". No hints, no explanations. Kavi cracked his knuckles and picked up the first card.'}
+];
+const CHAPTERS = [
+  {t:'The Easy Morning', scene:'c1', x:'By midmorning Kavi had it: colour! Yes, yes, yes, the bell rang six times in a row, and he leaned back, pleased. Then the bell stayed silent and the teacher said, "Not yet." Kavi frowned. Nothing about the cards had changed.'},
+  {t:'Not Yet', scene:'c2', x:'Kavi was certain the teacher was being unfair. "I was right!" he said. "You were," the teacher agreed gently, "and now it is a different day." Kavi\'s cheeks burned, and he did not enjoy the bell at all that afternoon.'},
+  {t:'The Card That Shares Nothing', scene:'c3', x:'Now the teacher wanted the card that shared nothing at all. Kavi grumbled that this was backwards. An old gardener, sweeping leaves from the steps, only laughed. "The broom does not argue with the leaves," she said. "It looks where they have fallen."'},
+  {t:'A Fourth Thing', scene:'c4', x:'Borders appeared on the cards: solid, dashed, dotted, double. Kavi realised he had never once looked at them. "What else am I not seeing?" he wondered aloud, and for the first time the question felt more interesting than the answer.'},
+  {t:'Better Questions', scene:'c5', x:'Kavi stopped asking, "What was right?" and began asking, "What is true now?" The wooden tone sounded different to him: less like a door closing, more like a path turning. He caught himself leaning forward, curious, almost eager.'},
+  {t:'Light Hands', scene:'c6', x:'When the low wooden tone came, Kavi laughed out loud. He had set the old rule down before the sound had even faded. The other students looked over in surprise. The proud one was grinning at his own mistakes.'},
+  {t:"What's True Today", scene:'c7', x:'Seasons later, a new student arrived at the gate, quick-minded and sure of everything. Kavi, now sitting in the teacher\'s place, laid four cards on the floor and set a fifth in the newcomer\'s hands. He placed one card down and said, "Let\'s see what\'s true today."'}
+];
+const ENDING = 'Wisdom is the ability to let go of yesterday\'s answer, and to meet today with open hands.';
+
+/* =====================================================================
+   GAME ENGINE
+   ===================================================================== */
+let G = null;            // current game
+let drag = null;
+const hand = $('hand'), slot = $('slot');
+const sleep = ms => new Promise(r => setTimeout(r, S.rm ? Math.min(ms, 200) : ms));
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const animP = (el, kf, opt) => { try { return el.animate(kf, opt).finished.catch(()=>{}); } catch (e) { return Promise.resolve(); } };
+
+function ghostKey(o){ if (o.mode === 'daily') return 'daily-'+todayStr(); if (o.mode === 'story' || o.mode === 'free') return 'L'+o.cfg.id; return null; }
+
+function startGame(o){
+  const cfg = o.cfg, seed = o.seed, seq = makeRules(cfg, seed);
+  const gk = ghostKey(o); const ghost = gk && S.ghost && S.ghost[gk] ? S.ghost[gk] : null;
+  G = {o, cfg, seed, seq, ri:0, streak:0, need:cfg.streak, k:0, trials:[], errors:0, pers:0, sw:[], card:null, busy:true, done:false,
+       selected:false, ruleErrs:0, max:(cfg.switches+1)*cfg.streak+40, errAt:[], ghost, gk, id:Math.random()};
+  renderTeachers(); renderMala(); updateHud();
+  $('word').className = ''; $('word').innerHTML = '';
+  $('leave').style.display = 'block'; show('sGame');
+  setNote(o.note || '', 7000);
+  dealCard();
+}
+function renderTeachers(){
+  const t = $('teachers'); t.innerHTML = '';
+  for (let i=0;i<4;i++){ const b = document.createElement('button'); b.className = 'teacher'; b.setAttribute('aria-label', 'Teacher card '+(i+1));
+    b.innerHTML = cardSVG([i,i,i,i], G.cfg.dims) + `<span class="key">${i+1}</span>`; b.onclick = e => teacherClick(i, e); t.appendChild(b); }
+}
+function renderMala(){ let h = ''; for (let i=0;i<G.need;i++) h += `<i class="${i<G.streak?'on':''}"></i>`; $('mala').innerHTML = h; $('mala').title = 'Correct in a row'; }
+function ghostAt(g, k){ if (g.ghost){ const a = g.ghost.errs; return k <= 0 ? 0 : a[Math.min(k, a.length)-1]; } return Math.round(k*0.12); }
+function updateHud(){
+  const g = G; $('hLevel').textContent = g.cfg.name;
+  let s = `Card ${Math.min(g.k+1, g.max)} · Errors ${g.errors}`;
+  if (g.gk) s += ` · ${g.ghost ? 'Ghost' : 'Sage'} ${ghostAt(g, g.k)}`;
+  $('hStats').textContent = s;
+}
+function setNote(t, ms){ const n = $('note'); n.textContent = t; n.style.opacity = t ? 1 : 0; clearTimeout(setNote.t); if (t && ms) setNote.t = setTimeout(() => { n.style.opacity = 0; }, ms); }
+
+async function dealCard(){
+  const g = G; if (!g || g.done) return;
+  const rule = g.seq[g.ri], sw = g.sw[g.sw.length-1];
+  const dup = rule === 'opposite' || (sw && !sw.done && sw.from === 'opposite' && rule !== 'border');
+  const prev = g.trials.length ? g.trials[g.trials.length-1].card : null;
+  g.card = genCard(g.seed, g.k, g.cfg.dims, dup && g.cfg.dims === 4, prev);
+  hand.getAnimations().forEach(a => a.cancel()); hand.style.transform = ''; hand.style.transition = ''; hand.className = 'hand';
+  hand.innerHTML = cardSVG(g.card, g.cfg.dims); hand.setAttribute('aria-label', 'Drawn card: ' + hand.firstChild.getAttribute('aria-label'));
+  slide(); await animP(hand, [{opacity:0, transform:'translateY(26px) scale(.9)'},{opacity:1, transform:'none'}], {duration:S.rm?0:380, easing:'ease-out'});
+  if (G !== g) return; g.busy = false; setTeacherReady(true);
+}
+function setTeacherReady(on){ document.querySelectorAll('.teacher').forEach(t => t.classList.toggle('ready', on && G && G.selected)); }
+function teacherAt(x, y){ const ts = document.querySelectorAll('.teacher'); for (let i=0;i<ts.length;i++){ const r = ts[i].getBoundingClientRect(); if (x>r.left-8 && x<r.right+8 && y>r.top-8 && y<r.bottom+24) return i; } return -1; }
+function teacherClick(i, e){
+  if (!G || G.busy) return;
+  if (G.selected || e.detail === 0) place(i); else { animP(hand, [{transform:'translateY(0)'},{transform:'translateY(-10px)'},{transform:'translateY(0)'}], {duration:S.rm?0:420}); setNote('Tap the card first, then a teacher.', 2500); }
+}
+hand.addEventListener('pointerdown', e => {
+  if (!G || G.busy) return; audioInit();
+  drag = {id:e.pointerId, sx:e.clientX, sy:e.clientY, moved:false}; try { hand.setPointerCapture(e.pointerId); } catch (_) {}
+  hand.style.transition = 'none'; hand.classList.add('drag');
+});
+hand.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX-drag.sx, dy = e.clientY-drag.sy; if (Math.hypot(dx,dy) > 7) drag.moved = true;
+  if (drag.moved){ hand.style.transform = `translate(${dx}px,${dy}px) scale(1.06) rotate(${clamp(dx*.03,-8,8)}deg)`; const t = teacherAt(e.clientX, e.clientY);
+    document.querySelectorAll('.teacher').forEach((el,i) => el.classList.toggle('hover', i === t)); }
+});
+function endDrag(e, cancel){
+  if (!drag || e.pointerId !== drag.id) return; const d = drag; drag = null; hand.classList.remove('drag');
+  document.querySelectorAll('.teacher').forEach(el => el.classList.remove('hover'));
+  if (!G || G.busy) return;
+  if (d.moved){ const t = cancel ? -1 : teacherAt(e.clientX, e.clientY);
+    if (t >= 0) place(t); else { hand.style.transition = 'transform .35s ease'; hand.style.transform = ''; } }
+  else if (!cancel){ G.selected = !G.selected; hand.classList.toggle('sel', G.selected); setTeacherReady(true); softTick(); }
+}
+hand.addEventListener('pointerup', e => endDrag(e, false));
+hand.addEventListener('pointercancel', e => endDrag(e, true));
+hand.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && G && !G.busy){ e.preventDefault(); G.selected = !G.selected; hand.classList.toggle('sel', G.selected); setTeacherReady(true); } });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('modal').classList.contains('on')) { closeModal(); return; }
+  if ($('sGame').classList.contains('on') && G && !$('modal').classList.contains('on') && '1234'.indexOf(e.key) >= 0 && e.key) { audioInit(); place(+e.key-1); }
+});
+
+async function place(t){
+  const g = G; if (!g || g.busy || g.done || !g.card) return; g.busy = true; g.selected = false; hand.classList.remove('sel'); setTeacherReady(false); audioInit();
+  const rule = g.seq[g.ri], card = g.card, right = answer(rule, card, g.cfg.dims), ok = t === right;
+  const tr = {k:g.k, rule, card, pick:t, ok, pers:false, seg:g.ri};
+  const sw = g.sw[g.sw.length-1];
+  if (ok){ g.streak++; if (sw && !sw.done) sw.done = true; }
+  else { g.errors++; g.ruleErrs++; g.streak = 0;
+    if (sw && !sw.done){ if (answer(sw.from, card, g.cfg.dims) === t){ g.pers++; tr.pers = true; sw.olds++; } else sw.done = true; } }
+  g.trials.push(tr); g.k++; g.errAt.push(g.errors);
+  // glide the card onto the teacher
+  const tEl = document.querySelectorAll('.teacher')[t], a = slot.getBoundingClientRect(), b = tEl.getBoundingClientRect();
+  const cur = hand.style.transform || 'none', tx = b.left+b.width/2-(a.left+a.width/2), ty = b.top+b.height/2-(a.top+a.height/2), sc = b.width/a.width*.9;
+  hand.style.transition = 'none';
+  await animP(hand, [{transform:cur},{transform:`translate(${tx}px,${ty}px) scale(${sc})`}], {duration:S.rm?0:340, easing:'cubic-bezier(.2,.7,.2,1)', fill:'forwards'});
+  if (G !== g) return;
+  // the teacher answers: one word and one sound
+  const w = $('word'); tEl.classList.add(ok ? 'yes' : 'no');
+  if (ok){ bell(); w.className = 'on'; w.innerHTML = 'Yes'; } else { wood(); w.className = 'on no'; w.innerHTML = 'Not yet<small>' + (tr.pers && g.errors % 2 ? 'The old answer is still warm. ' : '') + KIND[g.k % KIND.length] + '</small>'; }
+  renderMala(); updateHud(); if (g.o.mode === 'tut') tutNote(g, tr);
+  await sleep(ok ? 650 : 900); if (G !== g) return;
+  await animP(hand, [{opacity:1},{opacity:0}], {duration:S.rm?0:220, fill:'forwards'}); if (G !== g) return;
+  tEl.classList.remove('yes','no'); w.className = '';
+  // streak complete: silently change the rule, or end
+  if (g.streak >= g.need){
+    if (g.ri >= g.seq.length-1){ finishGame(); return; }
+    const from = g.seq[g.ri]; g.ri++; g.streak = 0;
+    if (g.cfg.adaptive){ g.need = clamp(g.need + (g.ruleErrs === 0 ? -1 : g.ruleErrs >= 4 ? 1 : 0), Math.max(3, g.cfg.streak-1), g.cfg.streak+1); }
+    g.ruleErrs = 0; g.sw.push({from, to:g.seq[g.ri], at:g.k, olds:0, done:false}); renderMala();
+  }
+  if (g.k >= g.max){ finishGame(); return; }
+  dealCard();
+}
+function tutNote(g, tr){
+  if (g.k === 1) setNote('Only "Yes" or "Not yet". Look for what makes a match.');
+  else if (g.k === 3) setNote('Careful: after a streak, the rule changes silently.', 6000);
+  else if (g.sw.length && tr.pers) setNote('Notice, and return. What is true now?');
+}
+function finishGame(){
+  const g = G; g.done = true; $('leave').style.display = 'none';
+  const sws = g.sw.map(s => ({from:s.from, to:s.to, letGo:s.olds}));
+  const cards = g.trials.length, avg = sws.length ? sws.reduce((a,s) => a+s.letGo, 0)/sws.length : 0;
+  const rate = cards ? g.errors/cards : 0;
+  const res = {mode:g.o.mode, cfgId:g.cfg.id, name:g.cfg.name, cards, errors:g.errors, pers:g.pers, avgLetGo:avg, sws, seq:g.seq, trials:g.trials.map(t => ({ok:t.ok, pers:t.pers, seg:t.seg})),
+    flex:clamp(Math.round(100*Math.max(0, 1-rate*2.5) - g.pers*1.5), 0, 100), score:Math.max(0, 1000 - g.errors*30 - g.pers*40), errAt:g.errAt, gk:g.gk, ghost:g.ghost, player:g.o.player};
+  setTimeout(() => { if (g.o.onEnd) g.o.onEnd(res); }, S.rm ? 100 : 700);
+}
+
+/* =====================================================================
+   UI FLOW: Title > Kul > Intro > Tutorial > Modes > (Breath) > Game > Results
+   ===================================================================== */
+const history_ = [];
+function show(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  if (id !== 'sIntro' && id !== 'sChap') stopScene();
+  if (id !== 'sGame') $('leave').style.display = 'none';
+  const last = history_[history_.length-1]; if (last !== id) history_.push(id);
+}
+function goBack(){ history_.pop(); const p = history_.pop() || 'sModes'; if (p === 'sGame' || p === 'sRes' || p === 'sBreath' || p === 'sPass') openModes(); else { show(p); } }
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => openModes());
+function kulObj(){ return KULS.find(k => k.id === S.kul) || KULS[0]; }
+
+function modal(html, btns){
+  $('mBody').innerHTML = html; const bxx = $('mBtns'); bxx.innerHTML = '';
+  btns.forEach(b => { const e = document.createElement('button'); e.className = 'pill' + (b.alt ? ' alt' : ''); e.textContent = b.t; e.onclick = () => { closeModal(); if (b.f) b.f(); }; bxx.appendChild(e); });
+  $('modal').classList.add('on');
+}
+function closeModal(){ $('modal').classList.remove('on'); }
+function openSettings(){
+  modal(`<h2>Settings</h2>
+   <label class="tg">Sound<input type="checkbox" id="oSnd" ${S.sound?'checked':''}></label>
+   <label class="tg">Reduced motion<input type="checkbox" id="oRm" ${S.rm?'checked':''}></label>
+   <label class="tg">Larger text<input type="checkbox" id="oBig" ${S.big?'checked':''}></label>
+   <label class="tg">Three settling breaths before a round<input type="checkbox" id="oBr" ${S.breath?'checked':''}></label>
+   <p class="tiny">Card colours are colour-blind-safe, and every card also differs by shape, count and border.</p>`, [{t:'Done'}]);
+  $('oSnd').onchange = e => { S.sound = e.target.checked; applyPrefs(); save(); };
+  $('oRm').onchange = e => { S.rm = e.target.checked; applyPrefs(); save(); };
+  $('oBig').onchange = e => { S.big = e.target.checked; applyPrefs(); save(); };
+  $('oBr').onchange = e => { S.breath = e.target.checked; save(); };
+}
+$('gear').onclick = openSettings;
+$('leave').onclick = () => modal('<h2>Leave this round?</h2><p>The deck will rest where it is.</p>', [{t:'Keep going', alt:1},{t:'Leave', f:() => { G = null; openModes(); }}]);
+
+// Title
+$('beginBtn').onclick = () => { audioInit(); chime(); if (!S.kul) openKul(); else if (!S.intro) openIntro(); else if (!S.tut) startTutorial(); else openModes(); };
+function openKul(){
+  const grid = $('kulGrid'); grid.innerHTML = '';
+  KULS.forEach(k => { const b = document.createElement('button'); b.className = 'kul' + (S.kul === k.id ? ' sel' : ''); b.innerHTML = `<b>${k.icon}</b>${k.id}<br><span>${k.note}</span>`;
+    b.onclick = () => { S.kul = k.id; save(); chime(); if (!S.intro) openIntro(); else if (!S.tut) startTutorial(); else openModes(); }; grid.appendChild(b); });
+  show('sKul');
+}
+// Intro panels
+let introI = 0;
+function openIntro(){ introI = 0; show('sIntro'); renderIntro(); }
+function renderIntro(){
+  $('introText').textContent = INTRO[introI].t; $('introDots').innerHTML = INTRO.map((_,i) => `<i class="${i===introI?'on':''}"></i>`).join('');
+  $('introNext').textContent = introI === INTRO.length-1 ? 'Learn the cards' : 'Continue'; runScene('introCv', INTRO[introI].scene);
+}
+$('introNext').onclick = () => { softTick(); if (introI < INTRO.length-1){ introI++; renderIntro(); } else { S.intro = true; save(); if (!S.tut) startTutorial(); else openModes(); } };
+
+// Tutorial (about 20 seconds, learn by doing)
+function startTutorial(){
+  startGame({mode:'tut', cfg:TUT_CFG, seed:'tutorial', note:'Drag the card onto a teacher. Or tap the card, then a teacher. Or press 1 to 4.',
+    onEnd: () => { S.tut = true; save(); chime(); modal('<h2>Well noticed</h2><p>That is the whole game: notice what is true, and let go when it changes. Some rules will be about colour, shape, count, borders, or the card that shares nothing.</p>', [{t:'Enter the verandah', f:openModes}]); }});
+}
+$('tutAgain').onclick = startTutorial; $('kulAgain').onclick = openKul; $('introAgain').onclick = openIntro;
+
+// Modes
+function openModes(){
+  G = null; const k = kulObj(); $('modeBadge').textContent = k.icon + ' ' + k.id + ' Kul'; $('modeStreak').textContent = 'Day streak ' + (S.streak||0);
+  $('mStoryS').textContent = S.story >= 7 ? 'Story complete. Replay any chapter.' : 'Chapter ' + (S.story+1) + ' awaits';
+  const d = S.daily[todayStr()]; $('mDailyS').textContent = 'Today ' + todayStr() + ' · same deck worldwide' + (d ? ' · your best: ' + d.e + ' errors' : '');
+  $('mFreeS').textContent = 'Difficulty adapts to you. Suggested: Level ' + S.skill;
+  show('sModes');
+}
+$('mStory').onclick = () => { audioInit(); openChapters(); };
+$('mDaily').onclick = () => { audioInit(); const seed = 'gurus-rule-' + todayStr();
+  withBreath(() => startGame({mode:'daily', cfg:DAILY_CFG, seed, note:'Today\'s deck is the same for everyone. Beat your ghost.', onEnd:r => showResults(r, {key:'daily', next:null})})); };
+$('mFree').onclick = () => { audioInit(); openFree(); };
+$('mProg').onclick = () => { openProgress(); };
+$('mDuel').onclick = () => { audioInit(); show('sDuelSetup'); };
+
+function withBreath(cb){
+  if (!S.breath){ cb(); return; }
+  show('sBreath'); let alive = true, n = 0; const c = $('breathC'), t = $('breathT');
+  const end = () => { if (!alive) return; alive = false; $('breathSkip').onclick = null; cb(); };
+  $('breathSkip').onclick = end; c.classList.remove('in');
+  (async function loop(){
+    await sleep(600);
+    while (alive && n < 3){ t.textContent = 'Breathe in'; c.classList.add('in'); await sleep(3200); if (!alive) return; t.textContent = 'Breathe out'; c.classList.remove('in'); await sleep(3200); n++; }
+    t.textContent = 'Settled.'; await sleep(500); end(); })();
+}
+// Story: chapter list
+function openChapters(){
+  const l = $('chList'); l.innerHTML = '';
+  CHAPTERS.forEach((c,i) => { const b = document.createElement('button'), unlocked = i <= S.story;
+    b.className = 'mode' + (unlocked ? '' : ' lock'); const done = i < S.story;
+    b.innerHTML = `<b>Chapter ${i+1}: ${done ? c.t : (unlocked ? LEVELS[i].name : 'Locked')}</b><small>${unlocked ? (done ? 'Replay this level, or reread the chapter' : 'Play the level to unlock the chapter') : 'Finish chapter ' + i + ' first'}</small>`;
+    b.onclick = () => { if (!unlocked) return;
+      if (done) modal(`<h2>${c.t}</h2>`, [{t:'Read chapter', f:() => showChapter(i, true)},{t:'Play level', f:() => playLevel('story', i)},{t:'Cancel', alt:1}]); else playLevel('story', i); };
+    l.appendChild(b); });
+  show('sChapters');
+}
+function playLevel(mode, i){
+  const cfg = LEVELS[i];
+  withBreath(() => startGame({mode, cfg, seed:rndSeed(), note:cfg.note || '', onEnd:r => showResults(r, {key:'L'+cfg.id, level:i, next: mode === 'story' ? 'chapter' : 'free'})}));
+}
+function showChapter(i, replay){
+  const c = CHAPTERS[i]; show('sChap'); $('chNum').textContent = 'Chapter ' + (i+1) + ' of 7'; $('chTitle').textContent = c.t; $('chText').textContent = c.x;
+  const last = i === 6; $('chNext').textContent = last ? 'The end' : (replay ? 'Back' : 'Continue'); runScene('chCv', c.scene); chime();
+  $('chNext').onclick = () => { if (last && !replay) showEnding(); else if (replay) openChapters(); else openChapters(); };
+}
+function showEnding(){
+  modal(`<h2>The Guru's Rule</h2><p class="story" style="text-align:center">${ENDING}</p><p class="tiny">Thank you for playing. The daily deck is waiting whenever you are.</p>`, [{t:'Back to the verandah', f:openModes}]);
+}
+function openFree(){
+  $('freeSug').textContent = 'Each round nudges your level: calmer after many mistakes, a little harder after steady play. Suggested: Level ' + S.skill + '.';
+  const l = $('freeList'); l.innerHTML = '';
+  LEVELS.forEach((lv,i) => { const b = document.createElement('button'); b.className = 'mode'; b.innerHTML = `<b>Level ${lv.id}${lv.id===S.skill?' (suggested)':''}</b><small>${lv.name} · ${lv.dims} features · ${lv.streak} in a row${lv.pool.indexOf('opposite')>=0?' · opposite rule':''}</small>`;
+    b.onclick = () => playLevel('free', i); l.appendChild(b); });
+  show('sFree');
+}
+// Duel (optional, pass-and-play)
+let D = null;
+$('duelGo').onclick = () => { D = {seed:'duel-'+rndSeed(), names:[($('p1').value||'Player 1').trim(), ($('p2').value||'Player 2').trim()], res:[], i:0}; duelTurn(); };
+function duelTurn(){ $('passT').textContent = D.names[D.i] + ', your turn'; $('passP').textContent = D.i ? 'Same deck as ' + D.names[0] + '. Pass the device over.' : 'You will each meet the same deck and rule changes.'; show('sPass'); }
+$('passGo').onclick = () => withBreath(() => startGame({mode:'duel', cfg:DUEL_CFG, seed:D.seed, player:D.names[D.i], note:D.names[D.i] + ', begin whenever you are ready.',
+  onEnd: r => { D.res.push(r); if (D.i === 0){ D.i = 1; duelTurn(); } else showDuelResults(); }}));
+function better(a, b){ return a.errors < b.errors || (a.errors === b.errors && a.pers < b.pers); }
+
+/* =====================================================================
+   RESULTS
+   ===================================================================== */
+function letGoText(r){
+  if (!r.sws.length) return '';
+  const a = r.avgLetGo; if (a === 0) return 'You let go of the old rule right away.';
+  const n = Math.round(a*10)/10; return `You let go of the old rule in ${n === 1 ? '1 card' : n + ' cards'}.`;
+}
+function emojiRows(r, sq){
+  const rows = []; let cur = -1, row = '';
+  r.trials.forEach(t => { if (t.seg !== cur){ if (row) rows.push(row); row = ''; cur = t.seg; } row += t.ok ? sq.g : (t.pers ? sq.p : sq.o); });
+  if (row) rows.push(row); return rows;
+}
+function emojiHtml(r){
+  const rows = []; let cur = -1, row = '';
+  r.trials.forEach(t => { if (t.seg !== cur){ if (row) rows.push(row); row = ''; cur = t.seg; } row += `<i class="${t.ok?'':(t.pers?'p':'o')}"></i>`; });
+  if (row) rows.push(row); return rows.map(x => `<div>${x}</div>`).join('');
+}
+function recordSession(r, key){
+  // bests, streak, daily, ghost, adaptive skill, history
+  const day = todayStr(); let pb = false, ghostNote = '';
+  if (key){ const b = S.best[key]; if (!b || better({errors:r.errors,pers:r.pers}, {errors:b.e,pers:b.p})){ S.best[key] = {e:r.errors, p:r.pers}; pb = !!b; } }
+  if (r.mode === 'daily'){ const d = S.daily[day]; if (!d || r.errors < d.e) S.daily[day] = {e:r.errors, p:r.pers}; }
+  if (r.gk){ const g = r.ghost, done = r.errors;
+    if (g){ ghostNote = done < g.e ? `You beat your ghost (${g.e} errors) with ${done}.` : done === g.e ? `You matched your ghost (${g.e} errors).` : `Your ghost had ${g.e} errors. Gentle practice will get you there.`; }
+    else ghostNote = 'This run is now your ghost: next time you will see its errors at each card.';
+    S.ghost = S.ghost || {}; if (!g || r.errors < g.e || (r.errors === g.e && r.pers < g.p)) S.ghost[r.gk] = {errs:r.errAt, e:r.errors, p:r.pers}; }
+  const y = new Date(Date.now()-864e5).toISOString().slice(0,10);
+  if (S.lastDay !== day){ S.streak = S.lastDay === y ? (S.streak||0)+1 : 1; S.lastDay = day; }
+  const rate = r.errors/Math.max(1,r.cards);
+  if (r.mode !== 'duel'){ S.skill = clamp(S.skill + (rate < .18 ? 1 : rate > .38 ? -1 : 0), 1, 7); }
+  S.hist.push({d:day, flex:r.flex, m:r.mode}); S.hist = S.hist.slice(-60); save();
+  return {pb, ghostNote};
+}
+function shareText(r, title){
+  const k = kulObj(), rows = emojiRows(r, {g:'🟩', p:'🟧', o:'🟨'});
+  return `🪷 The Guru's Rule · ${title}\nErrors ${r.errors} · Old-rule slips ${r.pers} · Score ${r.score}\n${rows.join('\n')}\n${k.icon} ${k.id} Kul\n${GAME_URL}`;
+}
+function copyText(txt, btn){
+  const done = () => { if (btn){ const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1800); } };
+  try { navigator.clipboard.writeText(txt).then(done, fb); } catch (e) { fb(); }
+  function fb(){ const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { prompt('Copy your result:', txt); } ta.remove(); }
+}
+function showResults(r, ctx){
+  chime(); const k = kulObj(), rec = recordSession(r, ctx.key);
+  const title = r.mode === 'daily' ? 'Daily ' + todayStr() : r.name;
+  const kind = r.errors <= r.cards*.15 ? 'Light hands. You noticed quickly.' : r.pers > r.errors*.6 ? 'The old answer was a good friend. Notice, and return.' : 'Every "Not yet" was a signpost.';
+  const next = ctx.next === 'chapter' ? `<button class="pill" id="rNext">Read chapter ${ctx.level+1}</button>` : '';
+  const settled = [1,2,3,4,5].map(i => `<button data-v="${i}">${i}</button>`).join('');
+  $('resPanel').innerHTML = `<h2>${title}</h2><span class="badge">${k.icon} ${k.id} Kul</span>${rec.pb ? '<span class="badge">New personal best</span>' : ''}
+   <div class="stats"><div class="stat"><b>${r.errors}</b><span>errors</span></div><div class="stat"><b>${r.pers}</b><span>old-rule slips</span></div><div class="stat"><b>${r.cards}</b><span>cards</span></div><div class="stat"><b>${r.score}</b><span>score</span></div></div>
+   <div class="letgo">${letGoText(r)}</div>
+   ${rec.ghostNote ? `<p>${rec.ghostNote}</p>` : ''}
+   <p>${kind}</p>
+   <div class="grid-em" aria-label="Your cards, one row per rule">${emojiHtml(r)}</div>
+   <p class="tiny">Rules this round: ${r.seq.map(x => RULE_NAME[x]).join(' , ')} (one row of squares per rule; orange squares were a return to the old rule)</p>
+   <div class="settle"><p>How settled do you feel? (1-5)</p>${settled}<p class="tiny" id="settleTxt"></p></div>
+   <canvas class="chart" id="resChart"></canvas>
+   <div class="row">${next}<button class="pill" id="rShare">Share</button><button class="pill alt" id="rAgain">Play again</button><button class="pill alt" id="rHome">Verandah</button></div>`;
+  show('sRes'); drawChart($('resChart'));
+  $('rShare').onclick = e => copyText(shareText(r, title), e.target);
+  $('rHome').onclick = openModes;
+  $('rAgain').onclick = () => { if (r.mode === 'daily') $('mDaily').onclick(); else if (r.mode === 'story' || r.mode === 'free') playLevel(r.mode, ctx.level); else openModes(); };
+  if (next) $('rNext').onclick = () => { if (S.story < ctx.level+1){ S.story = ctx.level+1; save(); } showChapter(ctx.level, false); };
+  document.querySelectorAll('.settle button').forEach(b => b.onclick = () => { S.settle.push({d:todayStr(), v:+b.dataset.v}); S.settle = S.settle.slice(-60); save();
+    document.querySelectorAll('.settle button').forEach(x => x.classList.toggle('sel', x === b)); $('settleTxt').textContent = settleTrend(); drawChart($('resChart')); });
+}
+function showDuelResults(){
+  chime(); const [a, b] = D.res, n = D.names; let w = better(a,b) ? 0 : better(b,a) ? 1 : -1;
+  const col = (r,i) => `<div class="${w===i?'winner':''}"><h3 class="serif" style="margin:.2em;color:var(--gold)">${n[i]}</h3><div class="stats"><div class="stat"><b>${r.errors}</b><span>errors</span></div><div class="stat"><b>${r.pers}</b><span>slips</span></div></div><div class="grid-em">${emojiHtml(r)}</div><p>${letGoText(r)}</p></div>`;
+  const msg = w < 0 ? 'A shared stillness: you tied.' : n[w] + ' wins with fewer errors.';
+  $('resPanel').innerHTML = `<h2>Duel</h2><div class="letgo">${msg}</div><div class="cols">${col(a,0)}${col(b,1)}</div>
+   <div class="settle"><p>How settled do you feel? (1-5)</p>${[1,2,3,4,5].map(i => `<button data-v="${i}">${i}</button>`).join('')}<p class="tiny" id="settleTxt"></p></div>
+   <div class="row"><button class="pill" id="rShare">Share</button><button class="pill alt" id="rHome">Verandah</button></div>`;
+  show('sRes'); const k = kulObj();
+  [a,b].forEach(r => { S.hist.push({d:todayStr(), flex:r.flex, m:'duel'}); }); S.hist = S.hist.slice(-60); save();
+  $('rShare').onclick = e => copyText(`🪷 The Guru's Rule · Duel\n${n[0]} ${a.errors} errors vs ${n[1]} ${b.errors} errors · ${msg}\n${k.icon} ${k.id} Kul\n${GAME_URL}`, e.target);
+  $('rHome').onclick = openModes;
+  document.querySelectorAll('.settle button').forEach(x => x.onclick = () => { S.settle.push({d:todayStr(), v:+x.dataset.v}); save(); document.querySelectorAll('.settle button').forEach(y => y.classList.toggle('sel', y === x)); $('settleTxt').textContent = settleTrend(); });
+}
+
+/* ---------- Progress & skill graph ---------- */
+function settleTrend(){
+  const s = S.settle.map(x => x.v); if (!s.length) return '';
+  const avg = a => a.reduce((p,c) => p+c, 0)/a.length, last = s.slice(-5), prev = s.slice(-10,-5);
+  let t = `Settled, last ${last.length}: ${avg(last).toFixed(1)}/5`; if (prev.length) t += ` (before: ${avg(prev).toFixed(1)})`; return t;
+}
+function drawChart(cv){
+  const dpr = Math.min(2, window.devicePixelRatio||1), w = cv.clientWidth || 320, h = cv.clientHeight || 150; cv.width = w*dpr; cv.height = h*dpr;
+  const c = cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,w,h);
+  c.font = '11px system-ui'; c.fillStyle = '#d6c6a0'; c.strokeStyle = 'rgba(255,255,255,.12)';
+  const L = 30, R = w-10, T = 14, B = h-26; [0,50,100].forEach(v => { const y = B-(B-T)*v/100; c.beginPath(); c.moveTo(L,y); c.lineTo(R,y); c.stroke(); c.fillText(v, 4, y+4); });
+  const H = S.hist.slice(-20), St = S.settle.slice(-20);
+  if (H.length < 1 && St.length < 1){ c.fillText('Play a few rounds to see your graph.', L+10, h/2); return; }
+  const line = (arr, col) => { if (!arr.length) return; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2; c.beginPath();
+    arr.forEach((p,i) => { const x = arr.length > 1 ? L+(R-L)*i/(arr.length-1) : (L+R)/2, y = B-(B-T)*p.y/100; i ? c.lineTo(x,y) : c.moveTo(x,y); }); c.stroke();
+    arr.forEach((p,i) => { const x = arr.length > 1 ? L+(R-L)*i/(arr.length-1) : (L+R)/2, y = B-(B-T)*p.y/100; c.beginPath(); c.arc(x,y,3,0,7); c.fill(); }); };
+  line(H.map(x => ({y:x.flex})), '#e9bd62'); line(St.map(x => ({y:(x.v-1)*25})), '#8fb07a');
+  c.fillStyle = '#d6c6a0'; const first = (H[0]||St[0]).d, lastD = (H[H.length-1]||St[St.length-1]).d; c.fillText(first, L, h-10); c.textAlign = 'right'; c.fillText(lastD, R, h-10);
+  c.textAlign = 'left'; c.fillStyle = '#e9bd62'; c.fillText('Flexibility', L+60, h-10); c.fillStyle = '#8fb07a'; c.fillText('Settledness', L+125, h-10);
+}
+function openProgress(){
+  const n = S.hist.length, dk = Object.keys(S.daily).sort().pop(), db = S.best.daily;
+  $('progBody').innerHTML = `<canvas class="chart" id="progChart"></canvas>
+   <p>Flexibility (gold) reflects how few errors and old-rule slips you made. It is a playful measure of this game only. Settledness (green) is how calm you said you felt.</p>
+   <div class="stats"><div class="stat"><b>${n}</b><span>rounds</span></div><div class="stat"><b>${S.streak||0}</b><span>day streak</span></div><div class="stat"><b>${S.skill}</b><span>level</span></div><div class="stat"><b>${db ? db.e : '-'}</b><span>best daily errors</span></div></div>
+   <p>${settleTrend() || 'Answer the settled question after a round to see your trend.'}</p>`;
+  show('sProg'); drawChart($('progChart'));
+}
+
+/* ---------- Boot ---------- */
+applyPrefs();
+</script>
+</body>
+</html>
