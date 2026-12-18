@@ -216,6 +216,32 @@ function skipStop() {
   rideOn();
 }
 
+// Solid contact with Sadhguru's bike: no passing through him. Touching from behind matches his speed (a nudge,
+// never a crash); side contact pushes the player out sideways. Bike footprint ≈ 2.4 m long × 0.95 m wide.
+let _bumpCool = 0;
+function separateFromLead() {
+  if (player.crashed || player.controlsLocked || !lead.unit || !lead.unit.group.visible) return;
+  if (game.state !== 'riding' && game.state !== 'waiting') return;
+  const fh = Math.sin(player.heading), ch = Math.cos(player.heading);
+  const dx = player.x - lead.x, dz = player.z - lead.z;
+  const along = dx * fh + dz * ch;       // > 0: player is ahead of him
+  const side = dx * ch - dz * fh;        // lateral offset in the player's frame
+  const L = 2.4, W = 0.95;
+  if (Math.abs(along) >= L || Math.abs(side) >= W) { _bumpCool = Math.max(0, _bumpCool - 1 / 120); return; }
+  const penAlong = L - Math.abs(along), penSide = W - Math.abs(side);
+  if (penSide < penAlong) {
+    const k = (side >= 0 ? 1 : -1) * penSide;           // push straight out to the side
+    player.x += ch * k; player.z -= fh * k;
+  } else if (along < 0) {
+    player.x -= fh * penAlong; player.z -= ch * penAlong;  // behind him: back off and match his speed
+    if (player.v > lead.v) player.v = Math.max(0, lead.v - 1.5);
+  } else {
+    player.x += fh * penAlong; player.z += ch * penAlong;  // he caught the player: pushed ahead
+    if (player.v < lead.v) player.v = lead.v;
+  }
+  if (_bumpCool <= 0) { audio.cue?.('thump'); _bumpCool = 0.6; }
+}
+
 function rideOn() {
   if (game.state !== 'stop' || !stopMoment.ready) return;
   $('#skipStop')?.classList.add('hidden');
@@ -360,6 +386,7 @@ function frame(now) {
       for (let i = 0; i < steps; i++) {
         updatePlayer(h);
         updateLead(h);
+        separateFromLead();
       }
     }
     if (world.road) updateTraffic(dt);
