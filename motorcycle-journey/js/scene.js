@@ -89,7 +89,7 @@ window.addEventListener('resize', onResize);
 // over the time-of-day base, with no allocations.
 const SKYC = TUNING.sky;
 const atmo = {
-  tod: TIME_OF_DAY.day, time: 0,
+  tod: TIME_OF_DAY.day, time: 0, fogScale: 1,   // fogScale: graphics setting (menu.js), < 1 shortens the view
   horizon: new THREE.Color(), away: new THREE.Color(), zenith: new THREE.Color(), hemiGround: new THREE.Color(),
 };
 const skyUniforms = {
@@ -335,8 +335,8 @@ function updateAtmosphere(dt) {
   // fog = time-of-day horizon (mean of both sides) tinted by the landscape
   const fog = scene.fog;
   fog.color.copy(atmo.horizon).lerp(atmo.away, 0.5).lerp(_atFogTint, fogMix);
-  fog.near = tod.fogNear * farMul;
-  fog.far = tod.fogFar * farMul;
+  fog.near = tod.fogNear * farMul * atmo.fogScale;
+  fog.far = tod.fogFar * farMul * atmo.fogScale;
   scene.background.copy(fog.color);
   skyUniforms.uHorizon.value.copy(atmo.horizon).lerp(_atFogTint, fogMix * 0.7);
   skyUniforms.uAway.value.copy(atmo.away).lerp(_atFogTint, fogMix * 0.7);
@@ -362,4 +362,4 @@ function updateAtmosphere(dt) {
   if (world.water) world.water.material.uniforms.uTime.value = atmo.time;
 }
 
-export { SKY_GLSL, applyTimeOfDay, camera, fogUniforms, rebuildRidges, renderer, scene, skyUniforms, updateAtmosphere, updateSunFollow };
+export { SKY_GLSL, applyTimeOfDay, atmo, camera, fogUniforms, hemi, rebuildRidges, renderer, scene, skyUniforms, stars, sun, updateAtmosphere, updateSunFollow };

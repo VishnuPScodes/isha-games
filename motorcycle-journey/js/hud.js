@@ -3,6 +3,7 @@ import { $, clamp, formatKm } from './util.js';
 import { game, world } from './state.js';
 import { crashFadeAmount, player } from './bike.js';
 import { lead, leadDistanceToPlayer } from './rider.js';
+import { audio } from './audio.js';
 
 // ===== SECTION: HUD =====
 const hud = {
@@ -10,7 +11,10 @@ const hud = {
   gap: $('gap'), countdown: $('countdown'), cdTime: $('cdTime'), speed: $('spdVal'),
   subtitle: $('subtitle'), center: $('centerMsg'), prompt: $('prompt'), fade: $('fade'),
   ticks: [],
+  // M4 polish (optional elements: the HUD still works if the markup lacks them)
+  gapText: $('gapText'), jMarker: $('jMarker'), tach: $('tachArc'), gearVal: $('gearVal'), speedBox: $('speed'),
 };
+const TACH_MAX_RPM = 8000, TACH_RED_RPM = 6500;
 hud.centerBig = hud.center.querySelector('.big');
 hud.centerSmall = hud.center.querySelector('.small');
 const hudCache = Object.create(null);
@@ -82,11 +86,18 @@ function updateHud(dt) {
 
   if (!world.road) return;
   setText(hud.speed, 'spd', String(Math.round(Math.abs(player.v) * 3.6)));
+  if (hud.tach) {                                  // rpm arc + gear (rpm comes from the audio drivetrain)
+    const rpm = audio.rpm || 0;
+    const dash = `${clamp((rpm / TACH_MAX_RPM) * 100, 0, 100).toFixed(1)} 100`;
+    if (hudCache.tach !== dash) { hudCache.tach = dash; hud.tach.setAttribute('stroke-dasharray', dash); }
+    setClass(hud.speedBox, 'spdBox', 'redline', rpm >= TACH_RED_RPM);
+    if (hud.gearVal) setText(hud.gearVal, 'gear', Math.abs(player.v) < 0.3 && rpm < 1000 ? 'N' : String(audio.gear || 1));
+  }
 
   const km = currentStoryKm();
   setText(hud.jKm, 'km', `${formatKm(km)} km`);
   const w = `${((km / TOTAL_STORY_KM) * 100).toFixed(2)}%`;
-  if (hudCache.jw !== w) { hudCache.jw = w; hud.jFill.style.width = w; }
+  if (hudCache.jw !== w) { hudCache.jw = w; hud.jFill.style.width = w; if (hud.jMarker) hud.jMarker.style.left = w; }
   for (let i = 0; i < hud.ticks.length; i++) setClass(hud.ticks[i], `tick${i}`, 'done', km >= LEG_STORY_START[i] + LEGS[i].storyKm - 0.5);
   const atStop = game.state === 'stop' || game.state === 'transition';
   setText(hud.jNext, 'next', atStop ? `At ${world.leg.stop}` : `Next stop: ${world.leg.stop}`);
@@ -94,20 +105,24 @@ function updateHud(dt) {
   // gap to the lead rider
   setClass(hud.gap, 'gap', 'hidden', atStop);
   if (!atStop) {
-    let text, far = false;
+    // with the M4 markup the name sits in its own label, so the text drops the leading "Sadhguru"
+    const split = !!hud.gapText, who = split ? '' : 'Sadhguru ';
+    let text, far = false, lost = false;
     if (lead.phase === 'parked') {
-      text = `Sadhguru is waiting \u00b7 ${Math.round(leadDistanceToPlayer())} m`;
+      text = `${split ? 'is waiting' : 'Sadhguru is waiting'} \u00b7 ${Math.round(leadDistanceToPlayer())} m`;
     } else {
       const gap = Math.round(lead.s - player.s);
       if (gap >= 0) {
         far = gap > TUNING.lead.gapFar;
-        text = gap > TUNING.lead.gapGiveUp ? `Sadhguru out of sight \u00b7 ${gap} m ahead` : `Sadhguru ${gap} m ahead`;
+        lost = gap > TUNING.lead.gapGiveUp;
+        text = lost ? `${who}out of sight \u00b7 ${gap} m ahead` : `${who}${gap} m ahead`;
       } else {
-        text = `Sadhguru ${-gap} m behind you`;
+        text = `${who}${-gap} m behind you`;
       }
     }
-    setText(hud.gap, 'gapText', text);
-    setClass(hud.gap, 'gap', 'far', far);
+    setText(hud.gapText || hud.gap, 'gapText', text);
+    setClass(hud.gap, 'gap', 'far', far && !lost);
+    setClass(hud.gap, 'gap', 'lost', lost);
   }
 
   // 60-second countdown, only while he waits
@@ -115,9 +130,14 @@ function updateHud(dt) {
   setClass(hud.countdown, 'cd', 'hidden', !waiting);
   if (waiting) {
     const secs = Math.max(0, Math.ceil(game.countdown));
+    if (secs <= 10 && hudCache.cdt !== String(secs)) {      // pulse once per second in the final 10 s
+      hud.countdown.classList.remove('pulse');
+      void hud.countdown.offsetWidth;
+      hud.countdown.classList.add('pulse');
+    }
     setText(hud.cdTime, 'cdt', String(secs));
     setClass(hud.cdTime, 'cdt', 'urgent', secs <= 15);
-  }
+  } else if (hudCache.cdt !== undefined) { hudCache.cdt = undefined; hud.countdown.classList.remove('pulse'); }
 }
 
 export { buildJourneyTicks, hideCenter, hideSubtitle, setHudVisible, setPrompt, showCenter, showSubtitle, updateHud };

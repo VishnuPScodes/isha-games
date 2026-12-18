@@ -4,19 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Motorcycle Journey</title>
+<meta name="description" content="Ride with Sadhguru from London to the Isha Yoga Center. A calm 3D motorcycle journey in the browser.">
+<meta name="theme-color" content="#1c1622">
+<script>
+  // Every asset path is relative (css/, js/, models/), so the page must be served from a folder URL
+  // ending in "/" (e.g. /motorcycle-journey/). Add the slash if the host served it without one.
+  (function () {
+    var p = location.pathname;
+    if (location.protocol.indexOf('http') === 0 && !/\/$|\.html?$/.test(p)) location.replace(p + '/' + location.search + location.hash);
+  })();
+  // WebGL check: without it, show a friendly message instead of a broken page.
+  (function () {
+    var ok = false;
+    try { var c = document.createElement('canvas'); ok = !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { ok = false; }
+    if (!ok) document.documentElement.className += ' no-webgl';
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<noscript><div class="fallback"><h2>The Motorcycle Journey</h2><p>This journey needs JavaScript. Please enable it and reload the page.</p></div></noscript>
+<div id="noWebgl" class="fallback">
+  <h2>The Motorcycle Journey</h2>
+  <p>Your browser could not start WebGL, which this 3D journey needs.</p>
+  <p class="dim">Try a recent Chrome, Edge, Firefox or Safari, and make sure hardware acceleration is turned on.</p>
+</div>
 <canvas id="view"></canvas>
 <div id="fade"></div>
 
 <div id="hud" class="off">
   <div id="journey">
     <div class="ends"><span>London</span><span>Isha Yoga Center</span></div>
-    <div id="jBar"><div id="jFill"></div></div>
+    <div id="jBar"><div id="jFill"></div><div id="jMarker"></div></div>
     <div id="jInfo"><span id="jKm">0 km</span><span id="jNext"></span></div>
   </div>
-  <div id="gap"></div>
+  <div id="gap"><span class="g-dot"></span><span class="g-name">Sadhguru</span><span id="gapText"></span></div>
   <div id="countdown" class="hidden">
     <div class="cd-label">SADHGURU IS WAITING</div>
     <div id="cdTime">60</div>
@@ -25,19 +50,44 @@
   <div id="centerMsg"><div class="big"></div><div class="small"></div></div>
   <div id="subtitle"></div>
   <div id="prompt" class="hidden"></div>
-  <div id="speed"><span id="spdVal">0</span><span class="unit">KM/H</span></div>
+  <div id="speed">
+    <svg class="tach" viewBox="0 0 120 120" aria-hidden="true">
+      <path class="tach-bg" d="M24.64 95.36 A50 50 0 1 1 95.36 95.36" pathLength="100"/>
+      <path class="tach-red" d="M109.76 55.1 A50 50 0 0 1 95.36 95.36"/>
+      <path id="tachArc" class="tach-fg" d="M24.64 95.36 A50 50 0 1 1 95.36 95.36" pathLength="100" stroke-dasharray="0 100"/>
+    </svg>
+    <div class="spd-read"><span id="spdVal">0</span><span class="unit">km/h</span></div>
+    <div class="gear"><span id="gearVal">1</span></div>
+  </div>
 </div>
 
-<div id="title" class="screen">
-  <div class="eyebrow">London &rarr; Isha Yoga Center</div>
-  <h1>The Motorcycle Journey</h1>
-  <p class="lede">Ride with Sadhguru across <span id="titleKm">13,410</span> km of road. It is not a race. Keep him in sight, and when he stops, stop beside him.</p>
-  <div class="buttons">
-    <button id="btnContinue" class="btn primary hidden" disabled>Continue</button>
-    <button id="btnStart" class="btn" disabled>Begin the journey</button>
+<div id="title" class="screen loading">
+  <div class="title-art" aria-hidden="true">
+    <div class="t-sun"></div>
+    <div class="t-ridge r1"></div>
+    <div class="t-ridge r2"></div>
+    <div class="t-ridge r3"></div>
+    <div class="t-road"></div>
   </div>
-  <div id="titleNote" class="note">Preparing the road&hellip;</div>
-  <div class="controls">W / &uarr; ride &middot; S / &darr; brake &middot; A D / &larr; &rarr; steer &middot; Space hard brake &middot; E continue &middot; Esc pause</div>
+  <div class="title-inner">
+    <div class="eyebrow">London &rarr; Isha Yoga Center</div>
+    <h1 class="title-h">The Motorcycle Journey</h1>
+    <p class="lede">A quiet ride with Sadhguru, from Parliament Square in London to the Isha Yoga Center at the foot of the Velliangiri hills. It is not a race. Keep him in sight, and when he stops, stop beside him.</p>
+    <div class="title-meta"><span id="titleKm">13,410</span> km &middot; five legs &middot; about thirty minutes</div>
+    <div class="buttons">
+      <button id="btnContinue" class="btn primary hidden" disabled>Continue</button>
+      <button id="btnStart" class="btn" disabled>Begin the journey</button>
+    </div>
+    <div class="loadbar" aria-hidden="true"><div></div></div>
+    <div id="titleNote" class="note">Preparing the road&hellip;</div>
+    <div class="title-links">
+      <button id="btnTitleControls" class="link">Controls</button>
+      <span class="sep">&middot;</span>
+      <button id="btnTitleSettings" class="link">Settings</button>
+      <span class="sep">&middot;</span>
+      <span class="hint">Best with headphones</span>
+    </div>
+  </div>
 </div>
 
 <div id="seacard" class="screen hidden">
@@ -47,13 +97,19 @@
 </div>
 
 <div id="pause" class="screen hidden">
-  <h2>Paused</h2>
-  <div class="buttons col">
-    <button id="btnResume" class="btn primary">Resume</button>
-    <button id="btnRestartLeg" class="btn">Restart this leg</button>
-    <button id="btnQuit" class="btn">Quit to title</button>
+  <div class="panel pause-panel">
+    <div class="eyebrow">The road will wait</div>
+    <h2>Paused</h2>
+    <div class="buttons col">
+      <button id="btnResume" class="btn primary">Resume</button>
+      <button id="btnPausePhotos" class="btn">Photos</button>
+      <button id="btnPauseControls" class="btn">Controls</button>
+      <button id="btnPauseSettings" class="btn">Settings</button>
+      <button id="btnRestartLeg" class="btn">Restart this leg</button>
+      <button id="btnQuit" class="btn ghost">Quit to title</button>
+    </div>
+    <div class="controls"><kbd>Esc</kbd> resume</div>
   </div>
-  <div class="controls">W / &uarr; ride &middot; S / &darr; brake &middot; A D / &larr; &rarr; steer &middot; Space hard brake &middot; E continue &middot; Esc resume</div>
 </div>
 
 <div id="complete" class="screen hidden">
@@ -63,6 +119,53 @@
   <div class="buttons"><button id="btnBackTitle" class="btn primary">Back to title</button></div>
 </div>
 
+<!-- M4 menus (js/menu.js): control guide, settings, photo gallery. Shown above the title or pause screen. -->
+<div id="guide" class="screen overlay hidden" role="dialog" aria-labelledby="guideTitle">
+  <div class="panel guide-panel">
+    <div class="eyebrow">Before you ride</div>
+    <h2 id="guideTitle">How to ride</h2>
+    <div class="keys">
+      <div class="krow"><span class="kk"><kbd>W</kbd><kbd>&uarr;</kbd></span><span>Ride (throttle)</span></div>
+      <div class="krow"><span class="kk"><kbd>S</kbd><kbd>&darr;</kbd></span><span>Brake</span></div>
+      <div class="krow"><span class="kk"><kbd>A</kbd><kbd>D</kbd><kbd>&larr;</kbd><kbd>&rarr;</kbd></span><span>Steer</span></div>
+      <div class="krow"><span class="kk"><kbd class="wide">Space</kbd></span><span>Hard brake</span></div>
+      <div class="krow"><span class="kk"><kbd>P</kbd></span><span>Take a photo</span></div>
+      <div class="krow"><span class="kk"><kbd>E</kbd></span><span>Continue at a stop</span></div>
+      <div class="krow"><span class="kk"><kbd class="wide">Esc</kbd></span><span>Pause</span></div>
+    </div>
+    <p class="tip">Follow Sadhguru. When he pulls over, ride up to within 15&nbsp;m of him and stop. He waits 60&nbsp;seconds.</p>
+    <button id="btnGuideOk" class="btn primary">Ready &nbsp;<kbd>E</kbd></button>
+  </div>
+</div>
+
+<div id="settings" class="screen overlay hidden" role="dialog" aria-labelledby="settingsTitle">
+  <div class="panel settings-panel">
+    <h2 id="settingsTitle">Settings</h2>
+    <div class="setting">
+      <label for="setVolume">Volume</label>
+      <div class="range-row"><input id="setVolume" type="range" min="0" max="100" step="1" value="80"><span id="setVolumeVal" class="val">80</span></div>
+    </div>
+    <div class="setting">
+      <span class="label">Graphics</span>
+      <div class="seg" id="setGraphics">
+        <button data-v="low">Low</button><button data-v="high">High</button>
+      </div>
+      <div class="setting-note">Low turns off shadows, shortens the view and thins the scenery. Scenery density changes from the next stretch of road.</div>
+    </div>
+    <button id="btnSettingsDone" class="btn primary">Done</button>
+  </div>
+</div>
+
+<div id="photos" class="screen overlay hidden" role="dialog" aria-labelledby="photosTitle">
+  <div class="panel photos-panel">
+    <h2 id="photosTitle">Photos</h2>
+    <div id="photoGrid" class="photo-grid"></div>
+    <div id="photoEmpty" class="note hidden">No photos yet. Press <kbd>P</kbd> while riding to take one.</div>
+    <button id="btnPhotosDone" class="btn primary">Back</button>
+  </div>
+</div>
+
+<script nomodule>document.documentElement.className += ' no-webgl';</script>
 <script type="importmap">
 {
   "imports": {

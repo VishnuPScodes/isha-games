@@ -10,10 +10,13 @@ import { createUnit, input, player, resetPlayerOnRoad, setupHeadlight, syncUnit,
 import { lead, leadDistanceToPlayer, resetLead, updateLead } from './rider.js';
 import { resetCamera, updateCamera } from './camera.js';
 import { buildJourneyTicks, hideCenter, hideSubtitle, setHudVisible, setPrompt, showCenter, showSubtitle, updateHud } from './hud.js';
-import { endStopMoment, placeStopProps, removeStopProps, startStopMoment, stopMoment, updateStopMoment } from './stops.js';
+import { endStopMoment, placeStopProps, removeStopProps, startStopMoment, stopMoment, updateMomentView, updateStopMoment } from './stops.js';
 import { takePhoto } from './photo.js';
+import { startSeaCard } from './seacard.js';
+import { showEnding } from './album.js';
 import { audio } from './audio.js';
 import { clearProgress, loadProgress, saveProgress } from './save.js';
+import { initMenus, showGuideOnce } from './menu.js';
 
 // ===== SECTION: GAME FLOW =====
 // States: title -> (seacard) -> riding -> waiting -> stop -> transition -> next leg ... -> complete.
@@ -69,6 +72,7 @@ function refreshTitle() {
     }
   }
   note.textContent = game.modelsReady ? noteText : 'Preparing the road\u2026';
+  $('title').classList.toggle('loading', !game.modelsReady);
 }
 
 function goTitle() {
@@ -87,7 +91,7 @@ function startFrom(legIndex) {
   if (!game.modelsReady) return;
   audio.init();
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  beginLeg(legIndex, true);
+  showGuideOnce(() => beginLeg(legIndex, true));   // control guide before the first ride
 }
 
 function beginLeg(i, showSea = true) {
@@ -106,6 +110,7 @@ function beginLeg(i, showSea = true) {
     game.state = 'seacard';
     game.seaT = 0;
     loadLeg(i);                                   // built behind the card
+    startSeaCard(i);                              // M3: animated crossing (seacard.js)
   } else {
     showScreen(null);
     loadLeg(i);
@@ -203,9 +208,10 @@ function showComplete() {
   hideCenter(); hideSubtitle(); setPrompt(null);
   $('completeText').textContent =
     `${formatKm(TOTAL_STORY_KM)} km from Parliament Square, London, to the Isha Yoga Center, riding behind Sadhguru all the way.`;
-  showScreen('complete');
+  showScreen(null);                               // M3: album, then credits (album.js) replace the complete screen
   setFadeNow(0);
   audio.stopAll();
+  showEnding({ playAgain: () => startFrom(0), startOver: () => { clearProgress(); goTitle(); } });
 }
 
 function togglePause(force) {
@@ -271,6 +277,7 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (e.repeat) return;
   if (e.code === 'Escape') togglePause();
+  else if (e.code === 'KeyE' && !game.paused && game.state === 'seacard') game.seaT = Math.max(game.seaT, TUNING.flow.seaCardSeconds);
   else if (e.code === 'KeyE' && !game.paused) rideOn();
   else if (e.code === 'KeyP' && !game.paused) takePhoto();
 });
@@ -325,6 +332,7 @@ function frame(now) {
     updateChunks(player.s, TUNING.terrain.buildBudgetMs);
     syncUnits();
     updateCamera(game.paused ? 0 : dt);
+    updateMomentView(game.paused ? 0 : dt);         // M3: stop-moment camera, figures, props
     updateSunFollow(player.x, player.y, player.z);
     updateAtmosphere(game.paused ? 0 : dt);
     audio.update(game.paused ? 0 : dt);
@@ -337,6 +345,7 @@ async function init() {
   buildJourneyTicks();
   $('titleKm').textContent = formatKm(TOTAL_STORY_KM);
   wireButtons();
+  initMenus();
   game.state = 'title';
   setFadeNow(0);
   refreshTitle();

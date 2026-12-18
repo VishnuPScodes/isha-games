@@ -110,7 +110,7 @@ const TIME_OF_DAY = {
 
 // The five legs. rideKm = actual ridden length, storyKm = odometer distance it represents.
 // landscapes: [{ at: metres from leg start, name: LANDSCAPES key }], blended over TUNING.terrain.landscapeBlend.
-// seaCard: text shown for 5 s before the leg (sea crossing), or null.
+// seaCard: title of the animated sea-crossing card shown before the leg (TUNING.flow.seaCardSeconds), or null.
 // lake (optional): { from: s where the basin may start, side: 'kerb' | 'far', drop: m below the lowest road point }.
 //   The basin only forms where the landscape has lake > 0, so it fades in with the landscape blend.
 const LEGS = [
@@ -140,32 +140,33 @@ const LEG_STORY_START = [];
 let TOTAL_STORY_KM = 0;
 for (const leg of LEGS) { LEG_STORY_START.push(TOTAL_STORY_KM); TOTAL_STORY_KM += leg.storyKm; }
 
-// Placeholder dialogue, keyed by leg id (the stop at the end of that leg). M3 replaces the moments.
+// Placeholder dialogue, keyed by leg id (the stop at the end of that leg). Replace the text freely.
+// Each moment plays its lines in order at fixed beats (moments.js); the comments say where each one falls.
+// who: 'Sadhguru', 'You' (the player) or '' (no speaker). Extra lines are ignored, missing ones skipped.
 const DIALOGUE = {
   greenwich: [
-    { who: 'Sadhguru', text: 'You made it. Good. It is a long road from here.' },
-    { who: 'Sadhguru', text: 'Ride at your own pace. I will be ahead, and I will wait at every stop.' },
-    { who: '', text: '(Placeholder: the first photo and tutorial arrive in a later build.)' },
+    { who: 'Sadhguru', text: 'You made it. Good.' },                                         // as he gets off his bike
+    { who: 'Sadhguru', text: 'It is a long way from here. We will take it one road at a time.' },
+    { who: 'Sadhguru', text: 'Look back at the city once before we go.' },                    // facing the skyline
+    { who: 'Sadhguru', text: 'Keep that one. There will be more.' },                          // after the first photo
+    { who: 'Sadhguru', text: 'Ride at your own pace. I will wait for you at every stop.' },  // before "ride on"
   ],
   lucerne: [
-    { who: 'Sadhguru', text: 'Sit for a minute. Look at the water.' },
-    { who: 'Sadhguru', text: 'The soil under these fields took thousands of years to make.' },
-    { who: '', text: '(Placeholder: the bench moment arrives in a later build.)' },
+    { who: 'Sadhguru', text: 'Sit for a while. The water is in no hurry.' },                  // on the bench
   ],
   cappadocia: [
-    { who: 'Sadhguru', text: 'Look up. They are rising with the sun.' },
-    { who: 'Sadhguru', text: 'Mornings like this are worth the cold.' },
-    { who: '', text: '(Placeholder: the balloon dawn arrives in a later build.)' },
+    { who: 'Sadhguru', text: 'Look. They are rising with the sun.' },                         // balloons lifting
+    { who: 'Sadhguru', text: 'Mornings like this are worth the cold.' },                      // during the crane shot
   ],
   wadirum: [
-    { who: 'Sadhguru', text: 'No towns for a while. Just sand and stars.' },
-    { who: 'Sadhguru', text: 'Sit by the fire. We ride again before sunrise.' },
-    { who: '', text: '(Placeholder: the campfire conversation arrives in a later build.)' },
+    { who: 'Sadhguru', text: 'No towns for a long way. Just sand, and the sky.' },           // by the fire
+    { who: 'You', text: 'I have never seen this many stars.' },
+    { who: 'Sadhguru', text: 'They were always there. Tonight nothing is in the way.' },     // then they look up
   ],
   isha: [
-    { who: 'Sadhguru', text: 'We are here.' },
-    { who: 'Sadhguru', text: 'Thank you for riding with me.' },
-    { who: '', text: '(Placeholder: the album and credits arrive in a later build.)' },
+    { who: 'Sadhguru', text: 'We are here.' },                                                // after parking
+    { who: 'Sadhguru', text: 'Thank you for riding with me.' },                               // walking to the gate
+    { who: 'Sadhguru', text: 'Come. Let us walk in together.' },                              // at the gate
   ],
 };
 
@@ -227,13 +228,13 @@ const TUNING = {
     stopDecel: 2.0, arriveDistance: 220, parkLateral: 6.2,
     latSpeed: 1.2, standLean: 0.12, startDelay: 4, startS: 34,
   },
-  stop: { waitSeconds: 60, nearDistance: 15, nearSpeedKmh: 10, momentSeconds: 8, missedMessageSeconds: 4.5 },
+  stop: { waitSeconds: 60, nearDistance: 15, nearSpeedKmh: 10, missedMessageSeconds: 4.5 },
   camera: {
     distance: 6.2, distancePerSpeed: 0.035, height: 2.3, lookAhead: 5, lookHeight: 1.15,
     yawFollow: 4.5, posFollow: 9, rollFactor: 0.22, minClearance: 0.9,
     fovBase: 62, fovSpeed: 10,
   },
-  flow: { seaCardSeconds: 5, playerStartS: 6, legFadeIn: 0.9 },
+  flow: { seaCardSeconds: 8, playerStartS: 6, legFadeIn: 0.9 },
   lights: { shadowExtent: 34, shadowMapSize: 2048, headlightIntensity: 1400 },
   scenery: {
     edgeClear: 6,           // nothing closer than this to the road edge (m)

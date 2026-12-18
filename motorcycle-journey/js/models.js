@@ -4,6 +4,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MODEL_CONFIG, TUNING } from './config.js';
 import { clamp, hash2i, lerp, withTimeout } from './util.js';
+import { RIG, applyRidePose } from './figures.js';
 
 // ===== SECTION: MODELS =====
 // getModel(name) returns a clone of models/<name>.glb if it loaded, otherwise a generated fallback.
@@ -204,9 +205,11 @@ function buildBikeFallback() {
   return g;
 }
 
-// ---- Fallback: seated rider. Origin = seat contact point, facing +Z ----
+// ---- Fallback: rider rig. Origin = seat contact point (pelvis), facing +Z ----
 // Player: blue-grey touring suit, full-face helmet. Sadhguru: sand-coloured jacket with brown panels,
 // off-white open-face helmet and a white beard. Generic figures only.
+// Built as a jointed rig (figures.js): named groups per segment, each limb hanging along its local -Y,
+// so stops can pose the riders standing, seated or walking. Built in the riding pose.
 function buildRiderFallback(isLead) {
   const g = new THREE.Group();
   g.name = isLead ? 'lead_rider_fallback' : 'rider_fallback';
@@ -220,50 +223,73 @@ function buildRiderFallback(isLead) {
   const visor = stdMat(0x0b0c0f, 0.06, 0.7);
   const stripe = stdMat(0xb9bec6, 0.3, 0.8);
   const reflect = stdMat(0xd8d6c4, 0.5, 0, { emissive: 0x333322, emissiveIntensity: 0.4 });
+  const R = RIG;
+  const joint = (parent, name, x, y, z) => {
+    const j = new THREE.Group();
+    j.name = 'rig_' + name;
+    j.position.set(x, y, z);
+    parent.add(j);
+    return j;
+  };
 
-  addRBox(g, 0.36, 0.2, 0.3, 0.07, pants, 0, 0.09, 0);                                 // hips
-  addLimb(g, [0, 0.2, 0.0], [0, 0.6, 0.15], 0.17, jacket);                             // torso
-  addRBox(g, 0.37, 0.1, 0.3, 0.04, panel, 0, 0.22, 0.02);                              // belt / hem
-  for (const sx of [-1, 1]) addRBox(g, 0.04, 0.3, 0.22, 0.02, panel, 0.165 * sx, 0.4, 0.08, -0.35, 0, 0);
-  addBox(g, 0.3, 0.035, 0.02, reflect, 0, 0.5, -0.045, -0.35, 0, 0);                   // back stripe
-  addRBox(g, 0.22, 0.2, 0.06, 0.03, panel, 0, 0.42, -0.06, -0.35, 0, 0);               // back protector
-  addMesh(g, new THREE.TorusGeometry(0.075, 0.025, 6, 14), panel, 0, 0.66, 0.18, Math.PI / 2 - 0.3, 0, 0); // collar
-  for (const sx of [-1, 1]) {
-    addEllipsoid(g, 0.085, 0.07, 0.09, panel, 0.21 * sx, 0.6, 0.15, 12);              // shoulder armour
-    addLimb(g, [0.2 * sx, 0.57, 0.15], [0.3 * sx, 0.36, 0.38], 0.058, jacket);         // upper arm
-    addEllipsoid(g, 0.055, 0.05, 0.05, panel, 0.3 * sx, 0.36, 0.37, 10);               // elbow pad
-    addLimb(g, [0.3 * sx, 0.36, 0.38], [0.36 * sx, 0.21, 0.62], 0.05, jacket);         // forearm
-    addLimb(g, [0.355 * sx, 0.22, 0.6], [0.37 * sx, 0.19, 0.67], 0.058, gloves, false); // gauntlet
-    addRBox(g, 0.075, 0.07, 0.12, 0.03, gloves, 0.38 * sx, 0.18, 0.71);                // glove on grip
-    addLimb(g, [0.11 * sx, 0.07, 0.03], [0.19 * sx, 0.13, 0.42], 0.085, pants);        // thigh
-    addEllipsoid(g, 0.07, 0.075, 0.055, panel, 0.195 * sx, 0.14, 0.47, 10);            // knee armour
-    addLimb(g, [0.19 * sx, 0.13, 0.42], [0.2 * sx, -0.3, 0.29], 0.066, pants);         // shin
-    addLimb(g, [0.2 * sx, -0.18, 0.33], [0.2 * sx, -0.46, 0.27], 0.074, boots, false); // boot shaft
-    addRBox(g, 0.12, 0.13, 0.29, 0.04, boots, 0.2 * sx, -0.5, 0.33);                   // boot foot
-    addRBox(g, 0.125, 0.03, 0.3, 0.01, sole, 0.2 * sx, -0.575, 0.33);
-  }
-  addLimb(g, [0, 0.62, 0.17], [0, 0.73, 0.21], 0.06, panel);                          // neck
+  const pelvis = joint(g, 'pelvis', 0, 0, 0);
+  addRBox(pelvis, 0.36, 0.2, 0.3, 0.07, pants, 0, 0.09, 0);                            // hips
+  const torso = joint(pelvis, 'torso', R.torsoBase[0], R.torsoBase[1], R.torsoBase[2]);
+  addLimb(torso, [0, 0.02, 0], [0, R.torsoLen - 0.04, 0.01], 0.165, jacket);           // torso
+  addRBox(torso, 0.37, 0.1, 0.3, 0.04, panel, 0, 0.06, 0.01);                          // belt / hem
+  for (const sx of [-1, 1]) addRBox(torso, 0.04, 0.28, 0.22, 0.02, panel, 0.16 * sx, 0.22, 0.02);
+  addBox(torso, 0.3, 0.035, 0.02, reflect, 0, 0.3, -0.16);                             // back stripe
+  addRBox(torso, 0.22, 0.2, 0.06, 0.03, panel, 0, 0.22, -0.15);                        // back protector
+  addMesh(torso, new THREE.TorusGeometry(0.075, 0.025, 6, 14), panel, 0, 0.42, 0.02, Math.PI / 2, 0, 0); // collar
+  addLimb(torso, [0, 0.38, 0.02], [0, 0.5, 0.03], 0.06, panel);                       // neck
+  for (const sx of [-1, 1]) addEllipsoid(torso, 0.085, 0.07, 0.09, panel, R.shoulder[0] * sx, R.shoulder[1] + 0.01, 0, 12);
+
+  // head: pivot at the neck, helmet centre 0.15 above it
+  const head = joint(torso, 'head', R.neck[0], R.neck[1], R.neck[2]);
+  const hy = 0.15, hz = 0.02;
   if (!isLead) {
-    // full-face helmet: shell, chin bar, dark visor, centre stripe
-    addMesh(g, new THREE.SphereGeometry(0.165, 24, 16), helmet, 0, 0.86, 0.22);
-    addRBox(g, 0.25, 0.11, 0.13, 0.05, helmet, 0, 0.755, 0.32);
-    addEllipsoid(g, 0.14, 0.072, 0.08, visor, 0, 0.865, 0.32, 18);
-    addMesh(g, new THREE.TorusGeometry(0.167, 0.012, 6, 28, Math.PI), stripe, 0, 0.86, 0.22, 0, Math.PI / 2, 0);
+    addMesh(head, new THREE.SphereGeometry(0.165, 24, 16), helmet, 0, hy, hz);
+    addRBox(head, 0.25, 0.11, 0.13, 0.05, helmet, 0, hy - 0.105, hz + 0.1);
+    addEllipsoid(head, 0.14, 0.072, 0.08, visor, 0, hy + 0.005, hz + 0.1, 18);
+    addMesh(head, new THREE.TorusGeometry(0.167, 0.012, 6, 28, Math.PI), stripe, 0, hy, hz, 0, Math.PI / 2, 0);
   } else {
-    // open-face helmet: full dome down to the brow, side/back shell leaves the face open
     const skin = stdMat(0x9a6b4c, 0.75, 0);
     const beard = stdMat(0xe6e2da, 0.95, 0);
-    addMesh(g, new THREE.SphereGeometry(0.168, 24, 12, 0, Math.PI * 2, 0, 1.2), helmet, 0, 0.86, 0.22);
-    addMesh(g, new THREE.SphereGeometry(0.168, 24, 10, Math.PI / 2 + 0.8, Math.PI * 2 - 1.6, 1.2, 0.95), helmet, 0, 0.86, 0.22);
-    addMesh(g, new THREE.TorusGeometry(0.169, 0.01, 6, 28, Math.PI), panel, 0, 0.86, 0.22, 0, Math.PI / 2, 0);
-    addRBox(g, 0.24, 0.018, 0.09, 0.008, panel, 0, 0.935, 0.385, -0.2, 0, 0);          // short peak
-    addEllipsoid(g, 0.118, 0.135, 0.115, skin, 0, 0.84, 0.25, 16);                     // face
-    addEllipsoid(g, 0.02, 0.03, 0.03, skin, 0, 0.84, 0.365, 8);                        // nose
-    addRBox(g, 0.18, 0.035, 0.02, 0.01, visor, 0, 0.872, 0.36);                        // sunglasses
-    addEllipsoid(g, 0.115, 0.1, 0.085, beard, 0, 0.75, 0.32, 14);                      // beard (jaw)
-    addEllipsoid(g, 0.085, 0.11, 0.065, beard, 0, 0.67, 0.31, 12);                     // beard (flowing onto chest)
-    addEllipsoid(g, 0.06, 0.016, 0.02, beard, 0, 0.8, 0.36, 10);                       // moustache
+    addMesh(head, new THREE.SphereGeometry(0.168, 24, 12, 0, Math.PI * 2, 0, 1.2), helmet, 0, hy, hz);
+    addMesh(head, new THREE.SphereGeometry(0.168, 24, 10, Math.PI / 2 + 0.8, Math.PI * 2 - 1.6, 1.2, 0.95), helmet, 0, hy, hz);
+    addMesh(head, new THREE.TorusGeometry(0.169, 0.01, 6, 28, Math.PI), panel, 0, hy, hz, 0, Math.PI / 2, 0);
+    addRBox(head, 0.24, 0.018, 0.09, 0.008, panel, 0, hy + 0.075, hz + 0.165, -0.2, 0, 0);   // short peak
+    addEllipsoid(head, 0.118, 0.135, 0.115, skin, 0, hy - 0.02, hz + 0.03, 16);              // face
+    addEllipsoid(head, 0.02, 0.03, 0.03, skin, 0, hy - 0.02, hz + 0.145, 8);                 // nose
+    addRBox(head, 0.18, 0.035, 0.02, 0.01, visor, 0, hy + 0.012, hz + 0.14);                 // sunglasses
+    addEllipsoid(head, 0.115, 0.1, 0.085, beard, 0, hy - 0.11, hz + 0.1, 14);                // beard (jaw)
+    addEllipsoid(head, 0.085, 0.11, 0.065, beard, 0, hy - 0.19, hz + 0.09, 12);              // beard (flowing)
+    addEllipsoid(head, 0.06, 0.016, 0.02, beard, 0, hy - 0.06, hz + 0.14, 10);               // moustache
   }
+
+  for (const sx of [-1, 1]) {
+    const k = sx > 0 ? 'L' : 'R';
+    // arm
+    const ua = joint(torso, 'uarm' + k, R.shoulder[0] * sx, R.shoulder[1], R.shoulder[2]);
+    addLimb(ua, [0, 0, 0], [0, -R.upperArm, 0], 0.058, jacket);
+    const fa = joint(ua, 'farm' + k, 0, -R.upperArm, 0);
+    addEllipsoid(fa, 0.055, 0.05, 0.05, panel, 0, 0, -0.02, 10);                       // elbow pad
+    addLimb(fa, [0, 0, 0], [0, -R.foreArm + 0.02, 0], 0.05, jacket);
+    addLimb(fa, [0, -R.foreArm + 0.1, 0], [0, -R.foreArm, 0], 0.058, gloves, false);   // gauntlet
+    const hd = joint(fa, 'hand' + k, 0, -R.foreArm, 0);
+    addRBox(hd, 0.075, 0.12, 0.07, 0.03, gloves, 0, -0.06, 0);                          // glove
+    // leg
+    const th = joint(pelvis, 'thigh' + k, R.hip[0] * sx, R.hip[1], R.hip[2]);
+    addLimb(th, [0, 0, 0], [0, -R.thigh, 0], 0.085, pants);
+    addEllipsoid(th, 0.07, 0.075, 0.055, panel, 0, -R.thigh, 0.05, 10);                 // knee armour
+    const sh = joint(th, 'shin' + k, 0, -R.thigh, 0);
+    addLimb(sh, [0, 0, 0], [0, -R.shin, 0], 0.066, pants);
+    addLimb(sh, [0, -0.14, 0], [0, -R.shin, 0], 0.074, boots, false);                   // boot shaft
+    const ft = joint(sh, 'foot' + k, 0, -R.shin, 0);
+    addRBox(ft, 0.12, 0.11, 0.27, 0.04, boots, 0, -0.045, 0.05);                         // boot foot
+    addRBox(ft, 0.125, 0.03, 0.28, 0.01, sole, 0, -0.09, 0.05);
+  }
+  applyRidePose(g);
   return g;
 }
 
