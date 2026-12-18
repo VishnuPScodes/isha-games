@@ -6,6 +6,8 @@ import { makeSample } from './road.js';
 import { terrainHeight } from './terrain.js';
 import { addBox, addMesh, gablePrism, getModel, jitterGeometry, lamMat, shadeGeometry } from './models.js';
 import { GLOW } from './props.js';
+import { CAM, SOLID, addBox as addColBox, removeOwner } from './collide.js';
+import { TUNING } from './config.js';
 
 // ===== SECTION: LANDMARKS (M5) =====
 // One recognisable, generic sight per region (no logos, no names), built from primitives and placed beside the road
@@ -303,6 +305,7 @@ function buildLandmarks() {
     g.updateMatrixWorld(true);
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     group.add(g);
+    registerLandmarkShapes(g, cfg.lat, r);
     if (r) world.footprints.push({ x, z, r });
     if (extra) for (const e of extra) {
       const ex = new THREE.Vector3(e.x, 0, e.z).applyMatrix4(g.matrixWorld);
@@ -314,7 +317,35 @@ function buildLandmarks() {
   world.landmarks = group;
 }
 
+// Solid world: every ground-level part of a landmark (walls, towers, gate, mound, palm trunks) becomes an oriented box
+// in the landmark's frame (collide.js), so the bike can't ride through it and the chase camera stays out of it.
+// Parts high above the ground (tiers, domes, sails) and tiny ornaments are skipped; so are landmarks far beyond the
+// playable strip. Removed with the leg (removeLandmarks).
+const LM_OWNER = { colShapes: null };
+const _lmBox = new THREE.Box3(), _lmM = new THREE.Matrix4(), _lmInv = new THREE.Matrix4();
+function registerLandmarkShapes(g, lat, r) {
+  const reach = TUNING.bike.barrier + TUNING.collide.camReach;
+  if (Math.abs(lat) - (r || 40) * 1.6 > reach) return;
+  _lmInv.copy(g.matrixWorld).invert();
+  const yaw = g.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw);
+  g.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    _lmM.multiplyMatrices(_lmInv, o.matrixWorld);
+    _lmBox.copy(o.geometry.boundingBox).applyMatrix4(_lmM);          // AABB in the landmark's own frame
+    const b = _lmBox;
+    if (b.min.y > 4.5 || b.max.y < 0.3) return;
+    const hx = (b.max.x - b.min.x) / 2, hz = (b.max.z - b.min.z) / 2;
+    if (hx < 0.15 && hz < 0.15) return;
+    const lx = (b.min.x + b.max.x) / 2, lz = (b.min.z + b.max.z) / 2;
+    const wx = g.position.x + lx * c + lz * s, wz = g.position.z - lx * s + lz * c;
+    const big = hx > 0.6 || hz > 0.6;
+    addColBox(LM_OWNER, wx, wz, Math.max(0.12, hx), Math.max(0.12, hz), yaw, g.position.y + b.min.y, g.position.y + b.max.y, SOLID | (big ? CAM : 0));
+  });
+}
+
 function removeLandmarks() {
+  removeOwner(LM_OWNER);
   LM.sails.length = 0;
   world.footprints.length = 0;
   if (!LM.group) return;

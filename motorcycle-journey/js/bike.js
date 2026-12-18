@@ -1,21 +1,28 @@
 import * as THREE from 'three';
 import { MODEL_CONFIG, TUNING } from './config.js';
-import { clamp, damp, smoothstep, wrapAngle } from './util.js';
+import { damp, smoothstep, wrapAngle } from './util.js';
 import { world } from './state.js';
 import { scene } from './scene.js';
 import { getModel } from './models.js';
 import { laneLateral, makeSample } from './road.js';
 import { roadInfo, terrainHeight } from './terrain.js';
 import { initRide, kickSusp, resetRide, roadBump, stepRide, stepSusp } from './handling.js';
-import { driveTrain } from './drivetrain.js';
 import { onRoadPatch } from './textures.js';
-import { resetCamera } from './camera.js';
-import { showCenter } from './hud.js';
 import { audio } from './audio.js';
 import { barrierAt } from './roadside.js';
+// Solid world and visible crashes
+import { SOFT, SOLID, classifyHit, contactCircle } from './collide.js';
+import { resetCrash, startCrash, updateCrash } from './crash.js';
+import { emitDust, emitSparks } from './effects.js';
+import { herdContact } from './herd.js';
 
 // ===== SECTION: BIKE =====
-// Arcade bike: player state, handling, off-road friction, soft barrier, crash/respawn, unit assembly.
+// Arcade bike: player state, handling, off-road friction, soft barrier, collisions, unit assembly.
+// Solid world: after moving, the bike (two circles along its heading) is pushed out of roadside lines (barrier map),
+// solid shapes (collide.js: buildings, trunks, poles, rocks, walls, landmarks, cairns) and animals (herd.js, a gentle
+// block). Every hit goes through hitSurface(): the closing speed and angle decide between a scrape (glancing: slides
+// along, slowed, sparks), a bump (a thump and a rebound: the bike rolls back / aside, player.kvx / kvz) and a crash
+// (crash.js: a visible spill, then getting back on; no fade, no respawn). Vehicles: traffic.js (momentum exchange).
 // M6: the riding model itself (longitudinal, lean-led steering, grip, suspension) is in handling.js; this file
 // feeds it the controls and the surface under the wheels, moves the bike, and draws the suspension on the model.
 const LEAD_PAINT = 0x7d8187;
@@ -34,8 +41,11 @@ const player = {
   unit: null,
   x: 0, y: 0, z: 0, heading: 0, v: 0, steer: 0, lean: 0, pitch: 0,
   s: 0, lat: 0, offroad: 0, yawRate: 0, wheelAngle: 0,
-  crashed: false, crashT: 0, crashS: 0, crashLeanDir: 1, fadeIn: 0,
+  crashed: false,           // a spill in progress (crash.js drives the bike and the rider meanwhile)
   controlsLocked: false,
+  kvx: 0, kvz: 0,           // knock velocity (m/s, world): a rebound from a bump, dying away (TUNING.crash.knockFriction)
+  vx: 0, vz: 0,             // world velocity this step (for animals, traffic and effects)
+  scrapeT: 0, hitCool: 0,   // scraping along something (s left), cooldown for bump effects
   // M6 riding model state (handling.js initRide / stepRide): lagged throttle and ramped brakes, roll rate, achieved
   // accelerations, grip use (> 1 = running wide), outward slide, drawn rear step-out, squeal level, gearbox, suspension
   thr: 0, brk: 0, hard: 0, leanV: 0, aLong: 0, aLat: 0, gripUse: 0, slipLat: 0, slideYaw: 0, slideYawV: 0,
@@ -184,14 +194,17 @@ function resetPlayerOnRoad(s, speed) {
   player.steer = 0; player.lean = 0; player.yawRate = 0;
   player.pitch = Math.atan(_ps.grade);
   player.s = s; player.lat = lane; player.offroad = 0;
-  player.crashed = false; player.crashT = 0; player.fadeIn = 0;
+  resetCrash();
+  player.crashed = false;
+  player.kvx = 0; player.kvz = 0; player.vx = 0; player.vz = 0; player.scrapeT = 0; player.hitCool = 0;
   if (!player.drive) initRide(player); else resetRide(player);
   player.rumble = 0; player.rough = 0; _town.key = NaN;
 }
 
 function updatePlayer(dt) {
   if (player.crashed) { updateCrash(dt); return; }
-  if (player.fadeIn > 0) player.fadeIn = Math.max(0, player.fadeIn - dt);
+  if (player.hitCool > 0) player.hitCool -= dt;
+  if (player.scrapeT > 0) { player.scrapeT -= dt; if (player.scrapeT <= 0) { audio.scrape = 0; audio.cue?.('scrape', false); } }
   const B = TUNING.bike, R = TUNING.road, S = B.susp, road = world.road;
   const hw = R.width / 2, roadEdge = hw + R.shoulder;
 
@@ -212,6 +225,13 @@ function updatePlayer(dt) {
   // forward motion, plus the outward slide when over the grip limit (right = (-cos h, sin h))
   player.x += fh * v * dt - ch * player.slipLat * dt;
   player.z += ch * v * dt + fh * player.slipLat * dt;
+  // a rebound from a bump (rolling back / aside), dying away
+  const kv = Math.hypot(player.kvx, player.kvz);
+  if (kv > 0) {
+    player.x += player.kvx * dt; player.z += player.kvz * dt;
+    const k = Math.max(0, kv - TUNING.crash.knockFriction * dt) / kv;
+    player.kvx *= k; player.kvz *= k;
+  }
 
   // relation to the road
   player.s = road.project(player.x, player.z, player.s, _ps);
@@ -221,30 +241,26 @@ function updatePlayer(dt) {
     player.v *= 0.5;
   }
   let lat = _ps.lat;
-  // M5 roadside lines (roadside.js): crash barriers, walls and bridge parapets are hard (a fast, steep hit crashes),
-  // hedges are soft; otherwise the bike scrapes along the line, turned back along the road and slowed.
+  // M5 roadside lines (roadside.js): crash barriers, walls and bridge parapets are hard, hedges soft. Held on the
+  // line; the hit itself goes through the same rules as everything else (hitSurface).
   {
     const side = lat >= 0 ? 1 : -1, br = barrierAt(player.s, side), lim = br.lat - 0.45;
     if (br.lat < Infinity && Math.abs(lat) > lim && Math.abs(player.lat) <= lim + 0.6) {
-      const RS = TUNING.roadside;
-      const rel = wrapAngle(player.heading - _ps.theta);
-      const toward = -player.v * Math.sin(rel) * side + player.slipLat * side;
-      if (br.hard && toward * 3.6 > RS.hardCrashLatKmh && Math.abs(player.v) * 3.6 > 40) { player.lat = lat; startCrash(); return; }
+      const ox = _ps.x + _ps.rx * side * Math.abs(lat), oz = _ps.z + _ps.rz * side * Math.abs(lat);
       player.x = _ps.x + _ps.rx * side * lim;
       player.z = _ps.z + _ps.rz * side * lim;
       lat = side * lim;
-      if (toward > 0) {
-        const targetH = Math.abs(rel) < Math.PI / 2 ? _ps.theta : _ps.theta + Math.PI;
-        player.heading = wrapAngle(player.heading + wrapAngle(targetH - player.heading) * damp(6, dt));
-        player.slipLat = 0;
-      }
-      player.v = Math.sign(player.v) * Math.max(0, Math.abs(player.v) - RS.scrapeDrag * (br.hard ? 1 : 0.6) * dt);
+      const kind = hitSurface(-side * _ps.rx, -side * _ps.rz, !br.hard, ox, player.y + 0.5, oz, dt);
+      if (kind === 'crash') { player.lat = lat; return; }
     }
   }
+  // solid shapes (collide.js) and animals (herd.js): push the two bike circles out, then react to the hit
+  if (resolveShapes(dt)) { player.lat = lat; return; }
+  if (_pushed) { player.s = road.project(player.x, player.z, player.s, _ps); lat = _ps.lat; }
   const bar = B.barrier;
   if (Math.abs(lat) > bar) {
-    if (Math.abs(player.v) * 3.6 > B.crashSpeedKmh) { player.lat = lat; startCrash(); return; }
-    // soft barrier: hold on the line, scrub speed, turn the bike back along the road
+    // soft (invisible) barrier at the edge of the playable strip: hold on the line, scrub speed, turn the bike back
+    // along the road. Never a crash.
     const sg = Math.sign(lat);
     player.x = _ps.x + _ps.rx * sg * bar;
     player.z = _ps.z + _ps.rz * sg * bar;
@@ -257,6 +273,8 @@ function updatePlayer(dt) {
       player.v *= 1 - damp(2.5, dt);
       player.slipLat = 0;
     }
+    const kn = player.kvx * _ps.rx * sg + player.kvz * _ps.rz * sg;
+    if (kn > 0) { player.kvx -= kn * _ps.rx * sg; player.kvz -= kn * _ps.rz * sg; }
   }
   player.lat = lat;
 
@@ -291,6 +309,8 @@ function updatePlayer(dt) {
   stepSusp(su, player.aLong, aVert, player.lean, uf, ur, dt);
   if (su.thump > 0) audio.cue('thump', su.thump);
   player.wheelAngle = (player.wheelAngle + (v / B.wheelRadius) * dt) % (Math.PI * 2);
+  player.vx = fh * player.v - ch * player.slipLat + player.kvx;
+  player.vz = ch * player.v + fh * player.slipLat + player.kvz;
 }
 
 // What the wheels are on (for the suspension input and the tyre sound): rumble bars over the edge lines on rural
@@ -310,42 +330,118 @@ function updateSurface(absLat, hw, roadEdge, offW, shoulderW) {
   player.rough = Math.max(patch * 0.6, shoulderW * 0.7, _town.town && absLat > roadEdge ? 0.8 : 0);
 }
 
-function startCrash() {
-  player.crashed = true;
-  player.slipLat = 0; player.squeal = 0;
-  player.crashT = 0;
-  player.crashS = player.s;
-  player.steer = 0;
-  player.crashLeanDir = Math.abs(player.lean) > 0.05 ? Math.sign(player.lean) : (player.lat > 0 ? -1 : 1);
-  showCenter('Steady now.', 'Back on the road in a moment', TUNING.crash.respawnAt);
-  audio.onCrash();
+// ---------- hits ----------
+// World velocity of the bike right now (forward speed, the outward slide and any rebound).
+const _vel = { x: 0, z: 0 };
+function playerVelocity(out = _vel) {
+  const fh = Math.sin(player.heading), ch = Math.cos(player.heading);
+  out.x = fh * player.v - ch * player.slipLat + player.kvx;
+  out.z = ch * player.v + fh * player.slipLat + player.kvz;
+  return out;
+}
+// Give the bike a new world velocity: what points along its heading becomes its speed (never backwards: the
+// handling model doesn't roll back), the rest becomes a rebound that dies away (rolling back / pushed aside).
+function setPlayerVelocity(vx, vz) {
+  const fh = Math.sin(player.heading), ch = Math.cos(player.heading);
+  const f = Math.max(0, vx * fh + vz * ch);
+  player.v = f;
+  player.slipLat = 0;
+  player.kvx = vx - fh * f; player.kvz = vz - ch * f;
 }
 
-function updateCrash(dt) {
-  const C = TUNING.crash, B = TUNING.bike;
-  player.crashT += dt;
-  player.v = Math.max(0, player.v - C.slideDecel * dt);
-  player.x += Math.sin(player.heading) * player.v * dt;
-  player.z += Math.cos(player.heading) * player.v * dt;
-  player.y = terrainHeight(player.x, player.z, player.s);
-  player.lean += (player.crashLeanDir * C.fallLean - player.lean) * damp(6, dt);
-  player.leanV = 0;
-  driveTrain(player.drive, Math.abs(player.v) * 3.6, 0, dt);     // the engine winds down off throttle
-  stepSusp(player.susp, 0, 0, 0, 0, 0, dt);
-  if (player.crashT >= C.respawnAt) {
-    const s = clamp(player.crashS, TUNING.flow.playerStartS, world.road.length - 25);
-    resetPlayerOnRoad(s, B.respawnKmh / 3.6);
-    player.fadeIn = C.fadeIn;
-    resetCamera();
-  }
-}
-
-// 0..1 black overlay for the crash routine (fade out, respawn under black, fade in).
-function crashFadeAmount() {
+// The bike touches a surface with normal (nx, nz) (pointing back at the bike) at contact point (px, py, pz).
+// Returns 'none' | 'scrape' | 'bump' | 'crash' (TUNING.crash rules, collide.js classifyHit).
+function hitSurface(nx, nz, soft, px, py, pz, dt) {
   const C = TUNING.crash;
-  if (player.crashed) return smoothstep(0, C.fadeOut, player.crashT);
-  if (player.fadeIn > 0) return player.fadeIn / C.fadeIn;
-  return 0;
+  const vl = playerVelocity();
+  const vn = vl.x * nx + vl.z * nz, speed = Math.hypot(vl.x, vl.z), closing = -vn;
+  const kind = classifyHit(closing, speed, soft);
+  if (kind === 'none') return kind;
+  if (kind === 'scrape') {
+    // slide along the surface: lose the part going into it, turn along it, slowed while rubbing
+    let tx = vl.x - vn * nx, tz = vl.z - vn * nz;
+    const tl = Math.hypot(tx, tz);
+    const fh = Math.sin(player.heading), ch = Math.cos(player.heading);
+    if (tl > 0.5 && tx * fh + tz * ch > 0) {
+      const th = Math.atan2(tx, tz);
+      player.heading = wrapAngle(player.heading + wrapAngle(th - player.heading) * damp(14, dt));
+    }
+    const fresh = player.scrapeT <= 0;
+    const ns = Math.max(0, tl * (fresh ? 1 - C.scrapeLoss : 1) - C.scrapeDrag * (soft ? 0.6 : 1) * dt);
+    if (tl > 1e-4) { tx *= ns / tl; tz *= ns / tl; }
+    setPlayerVelocity(tx, tz);
+    player.scrapeT = 0.15;
+    if (!soft) {
+      audio.scrape = Math.min(1, ns / 14);
+      if (fresh) audio.cue?.('scrape', true);
+      if (ns > 3) emitSparks(px, py, pz, tx, tz, ns * 0.35 + 1, Math.max(1, Math.round(C.sparkRate * 0.6 * (ns / 20) * dt + Math.random() * 0.7)), player.y);
+      if (fresh && closing > 2) audio.cue?.('thump', 0.6);
+    } else if (ns > 4 && Math.random() < dt * 6) {
+      emitDust(px, py - 0.2, pz, 1, 1.1, 0.32, 0.42, 0.22);                // a hedge: leaves and dust, no sparks
+    }
+    return kind;
+  }
+  if (kind === 'bump') {
+    const e = C.bumpRestitution;
+    setPlayerVelocity(vl.x - (1 + e) * vn * nx, vl.z - (1 + e) * vn * nz);
+    if (player.hitCool <= 0) {
+      player.hitCool = 0.35;
+      audio.cue?.('thump', 0.6 + closing / 6);
+      emitSparks(px, py, pz, nx, nz, 2 + closing * 0.4, Math.round(4 + closing * 2), player.y);
+      emitDust(px, player.y + 0.2, pz, 1, 1.2);
+      if (closing > 3) audio.cue?.('impact', Math.min(0.45, closing / 20));
+    }
+    return kind;
+  }
+  // crash: the bike bounces off (restitution), loses some of its slide along the surface, and goes down
+  const e = C.crashRestitution;
+  const vx = (vl.x - (1 + e) * vn * nx) * 0.8, vz = (vl.z - (1 + e) * vn * nz) * 0.8;
+  startCrash({ vx, vz, preVx: vl.x, preVz: vl.z, nx, nz, px, py, pz, closing, kind: 'object' });
+  return kind;
 }
 
-export { crashFadeAmount, createUnit, input, player, resetPlayerOnRoad, setHeadlight, setupHeadlight, startCrash, syncUnit, updatePlayer };
+// Push the bike out of solid shapes (two circles along the heading, two passes) and react to the first hit; soft
+// shapes (garden hedges) only slow it; animals block gently. Returns true if the bike crashed.
+const _cc = { hit: false, nx: 0, nz: 0, depth: 0, shape: null }, _best = { nx: 0, nz: 0, depth: 0, cx: 0, cz: 0 };
+let _pushed = false;
+function resolveShapes(dt) {
+  const C = TUNING.crash, r = C.bikeRadius, H = C.bikeHalf;
+  _pushed = false;
+  for (let pass = 0; pass < 2; pass++) {
+    const fh = Math.sin(player.heading), ch = Math.cos(player.heading);
+    _best.depth = 0;
+    for (let k = -1; k <= 1; k += 2) {
+      const cx = player.x + fh * H * k, cz = player.z + ch * H * k;
+      if (contactCircle(cx, cz, r, player.y, 1.3, SOLID, _cc) && _cc.depth > _best.depth) {
+        _best.depth = _cc.depth; _best.nx = _cc.nx; _best.nz = _cc.nz; _best.cx = cx; _best.cz = cz;
+      }
+    }
+    if (_best.depth <= 0) break;
+    player.x += _best.nx * _best.depth; player.z += _best.nz * _best.depth;
+    _pushed = true;
+    if (pass === 0) {
+      const kind = hitSurface(_best.nx, _best.nz, false, _best.cx - _best.nx * r, player.y + 0.45, _best.cz - _best.nz * r, dt);
+      if (kind === 'crash') return true;
+    }
+  }
+  // garden hedges and the like: passable, but they drag
+  if (contactCircle(player.x, player.z, r, player.y, 1.3, SOFT, _cc) && player.v > 1) {
+    player.v = Math.max(0, player.v - C.scrapeDrag * 0.8 * dt);
+    if (Math.random() < dt * 5) emitDust(player.x, player.y + 0.4, player.z, 1, 1.0, 0.3, 0.4, 0.2);
+  }
+  // animals: never hit, gently blocked (they normally scatter long before; herd.js)
+  {
+    const fh = Math.sin(player.heading), ch = Math.cos(player.heading);
+    for (let k = -1; k <= 1; k += 2) {
+      const cx = player.x + fh * H * k, cz = player.z + ch * H * k;
+      if (!herdContact(cx, cz, r, _cc)) continue;
+      player.x += _cc.nx * _cc.depth; player.z += _cc.nz * _cc.depth;
+      _pushed = true;
+      const vl = playerVelocity(), vn = vl.x * _cc.nx + vl.z * _cc.nz;
+      if (vn < 0) setPlayerVelocity(vl.x - vn * _cc.nx, vl.z - vn * _cc.nz);
+    }
+  }
+  return false;
+}
+
+export { createUnit, input, player, playerVelocity, resetPlayerOnRoad, setHeadlight, setPlayerVelocity, setupHeadlight, syncUnit, updatePlayer };

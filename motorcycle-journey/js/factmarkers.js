@@ -10,6 +10,7 @@ import { audio } from './audio.js';
 import { FACTS, getFactsForLeg } from './facts.js';
 import { collectFact, isCollected } from './journal.js';
 import { showFactCard } from './factcard.js';
+import { SOLID, addCircle, removeOwner } from './collide.js';
 
 // ===== SECTION: FACT MARKERS (roadside soil markers) =====
 // 4-6 markers per leg, spread along the ridden length, each bound to one Save Soil fact for that leg. A marker is a
@@ -283,6 +284,9 @@ function buildChunkFactMarkers(chunk) {
     emblem.visible = halo.visible = live;
     beam.visible = live && !gfx.low;
     chunk.group.add(g);
+    // solid world: the cairn and its post are solid (removed with the chunk)
+    if (!chunk.colShapes) { chunk.colShapes = []; chunk.disposers.push(() => removeOwner(chunk)); }
+    addCircle(chunk, m.x, m.z, 0.5, m.y - 0.2, m.y + 1.3, SOLID);
     m.obj = g; m.emblem = emblem; m.halo = halo; m.beam = beam;
     chunk.disposers.push(() => { if (m.obj === g) { m.obj = null; m.emblem = m.halo = m.beam = null; } });
   }

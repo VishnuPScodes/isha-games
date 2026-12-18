@@ -1,7 +1,7 @@
 import { LEGS, LEG_STORY_START, TOTAL_STORY_KM, TUNING } from './config.js';
 import { $, clamp, formatKm } from './util.js';
 import { game, world } from './state.js';
-import { crashFadeAmount, player } from './bike.js';
+import { player } from './bike.js';
 import { lead, leadDistanceToPlayer } from './rider.js';
 import { audio } from './audio.js';
 
@@ -80,7 +80,7 @@ function updateHud(dt) {
   if (hudTimers.center > 0) { hudTimers.center -= dt; if (hudTimers.center <= 0) hud.center.classList.remove('show'); }
   if (hudTimers.subtitle > 0) { hudTimers.subtitle -= dt; if (hudTimers.subtitle <= 0) hud.subtitle.classList.remove('show'); }
 
-  const fade = Math.max(game.fade.v, world.road ? crashFadeAmount() : 0);
+  const fade = game.fade.v;                    // no crash fade: crashes play out in view (crash.js)
   const fs = fade.toFixed(3);
   if (hudCache.fade !== fs) { hudCache.fade = fs; hud.fade.style.opacity = fs; }
 

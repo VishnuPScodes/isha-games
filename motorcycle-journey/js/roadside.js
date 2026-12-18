@@ -16,7 +16,8 @@ import { setPropGlow } from './props.js';
 //   landscapes), hedges and dry-stone walls close to the road in England, and instanced grass tufts and flowers.
 // Barriers, walls and hedges also go into a per-leg barrier map (world.roadside, lateral distance per 2 m of road
 // and side) that the bike collides with (bike.js): hard lines (rails, walls, bridge parapets) can crash you, hedges
-// only scrape. Per leg, buildBridgeStructures() adds the bridge decks, parapets, piers and river water.
+// only scrape (bike.js hitSurface: TUNING.crash rules). Other roadside props (posts, signs, lamps) get collision
+// shapes through scenePut (scenery.js COLLIDERS). Per leg, buildBridgeStructures() adds the bridge decks, parapets, piers and river water.
 const RS = TUNING.roadside;
 const _rsLand = { a: null, b: null, t: 0, nameA: '', nameB: '', kitW: null };
 const _rsLp = makeLandParams();
@@ -116,8 +117,10 @@ function* buildRoadside(chunk, batches) {
         const lat = side * (edge + RS.guardLat);
         road.sample(s, S0); road.sample(s + 4, _rs1);
         const x0 = S0.x + S0.rx * lat, z0 = S0.z + S0.rz * lat, x1 = _rs1.x + _rs1.rx * lat, z1 = _rs1.z + _rs1.rz * lat;
+        batches.noCol = true;                     // the barrier map handles these lines (bike.js)
         scenePut(batches, 'guardrail', true, (x0 + x1) / 2, (S0.y + _rs1.y) / 2 - 0.05, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0) + (side > 0 ? 0 : Math.PI),
           1, 1, Math.hypot(x1 - x0, z1 - z0) / 4, 0, 0, 1, 1, 1, 0.95 + rng() * 0.08);
+        batches.noCol = false;
         markBarrier(s, s + 4, side, edge + RS.guardLat - 0.1, true);
       }
     }
@@ -133,8 +136,10 @@ function* buildRoadside(chunk, batches) {
         road.sample(s, S0); road.sample(s + 4, _rs1);
         const x0 = S0.x + S0.rx * lat, z0 = S0.z + S0.rz * lat, x1 = _rs1.x + _rs1.rx * lat, z1 = _rs1.z + _rs1.rz * lat;
         const v = 0.85 + rng() * 0.25;
+        batches.noCol = true;
         scenePut(batches, wall ? 'wall' : 'hedge', true, (x0 + x1) / 2, (S0.y + _rs1.y) / 2 - 0.06, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0),
           1, wall ? 1 : 0.8 + rng() * 0.35, Math.hypot(x1 - x0, z1 - z0) / 4, 0, 0, lp.foliage[0] * v, lp.foliage[1] * v, lp.foliage[2] * v, v);
+        batches.noCol = false;
         markBarrier(s, s + 4, side, Math.abs(lat) - (wall ? 0.35 : 0.6), wall);
       }
     }

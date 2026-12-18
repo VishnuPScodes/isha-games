@@ -7,9 +7,12 @@ import { game, gfx, world } from './state.js';
 import { scene } from './scene.js';
 import { laneLateral, makeSample } from './road.js';
 import { blendLand, landscapeAt, makeLandParams } from './terrain.js';
-import { player, startCrash } from './bike.js';
+import { player, playerVelocity, setPlayerVelocity } from './bike.js';
 import { lead } from './rider.js';
 import { audio } from './audio.js';
+import { circleVsShape, classifyHit } from './collide.js';
+import { crashObstacles, startCrash } from './crash.js';
+import { emitDust, emitFlash, emitSparks } from './effects.js';
 
 // ===== SECTION: TRAFFIC (M5) =====
 // Cars, vans, lorries, buses and motorcycles built from shapes, driving both ways in the correct lanes for the leg's
@@ -19,8 +22,13 @@ import { audio } from './audio.js';
 // Behaviour: each vehicle keeps a target speed (type range, slower in towns and through tight bends) and follows
 // the nearest thing ahead in its lane (other vehicles, the player, Sadhguru), braking down to a stop if needed,
 // so nothing drives through anyone. Oncoming vehicles stay in their lane (they ease towards their kerb when a
-// rider is in it). Hitting one at speed triggers the bike's crash routine (crashes never fail a leg); after the
-// respawn, traffic near the player is cleared. Density per landscape (LANDSCAPES[*].traffic, vehicles per km).
+// rider is in it). Density per landscape (LANDSCAPES[*].traffic, vehicles per km).
+// Solid world: contact with the player (trafficPlayerContact, every physics step) is a momentum exchange between
+// oriented boxes and the bike's two circles (masses TUNING.crash.mass, restitution vehicleRestitution): a car is
+// shoved and yaws a little, a lorry barely moves, the bike rebounds; sparks, a flash and a crunch show the hit. Above
+// TUNING.crash.crashKmh of closing speed the bike also spills (crash.js). A vehicle that was hit brakes hard,
+// swerves slightly and flashes its hazard lights; other traffic slows and steers round it, the wreck and the rider
+// (crashObstacles), or waits if there is no room. pushOutOfVehicles keeps the wreck and the rider out of vehicles.
 // API for the lead rider (rider.js): trafficAhead(s, lat, maxDist), oncomingClear(s0, s1).
 const TT = TUNING.traffic;
 const TYPES = {
@@ -44,8 +52,9 @@ const PAINT = {
 
 const T = {
   built: false, meshes: {}, vehicles: [], active: [], spawnT: 0, wasCrashed: false, rng: mulberry32(1), group: null,
-  lampF: null, lampR: null, visible: true,
+  lampF: null, lampR: null, visible: true, hazard: {}, blink: 0,
 };
+const _hzOn = new THREE.Color(), _hzOff = new THREE.Color(0.09, 0.05, 0.015);
 const _sm = makeSample();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const _p = new THREE.Vector3(), _s1 = new THREE.Vector3(1, 1, 1), _s0 = new THREE.Vector3(0, 0, 0), _c = new THREE.Color();
@@ -139,6 +148,17 @@ function buildMoto() {
 }
 const BUILDERS = { car: buildCar, van: buildVan, truck: buildTruck, bus: buildBus, moto: buildMoto };
 
+// Hazard (indicator) lamps at the four corners, from the type's size (lit per instance: hazard lights).
+const HAZ_Y = { car: 0.78, van: 0.92, truck: 0.88, bus: 0.9, moto: 0.98 };
+function hazardGeometry(name, def) {
+  const k = shapeKit();
+  const xs = name === 'moto' ? 0.14 : def.wid / 2 - 0.07, y = HAZ_Y[name] || 0.8, zs = def.len / 2 + 0.015;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('trim', 0.13, 0.08, 0.05, sx * xs, y, sz * zs);
+  const g = mergeGeometries(k.parts.trim, false);
+  for (const q of k.parts.trim) q.dispose();
+  return g;
+}
+
 function buildTraffic() {
   if (T.built) return;
   T.built = true;
@@ -177,22 +197,45 @@ function buildTraffic() {
       T.meshes[name].push(im);
       T.group.add(im);
     }
+    {
+      const im = new THREE.InstancedMesh(hazardGeometry(name, def), new THREE.MeshBasicMaterial({ color: 0xffffff }), def.cap);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(def.cap * 3), 3);
+      for (let i = 0; i < def.cap; i++) im.setColorAt(i, _hzOff);
+      _m.compose(_p.set(0, -999, 0), _q.identity(), _s0);
+      for (let i = 0; i < def.cap; i++) im.setMatrixAt(i, _m);
+      im.frustumCulled = false;
+      im.name = `traffic_${name}_hazard`;
+      T.meshes[name].push(im);
+      T.hazard[name] = im;
+      T.group.add(im);
+    }
     for (let i = 0; i < def.cap; i++) {
       T.vehicles.push({ id: id++, type: name, def, slot: i, active: false, s: 0, dir: 1, lat: 0, latT: 0, v: 0, vCruise: 0, vDes: 0,
-        town: 1, timer: 0, rel: 0, len: def.len, wid: def.wid, yaw: 0 });
+        town: 1, timer: 0, rel: 0, len: def.len, wid: def.wid, yaw: 0,
+        latV: 0, yawJ: 0, hazT: 0, swerve: 0, hzOn: false, hitCool: 0, wx: 0, wz: 0, wyaw: 0, rx: 1, rz: 0 });
     }
   }
   scene.add(T.group);
 }
 
 function setTrafficLights(level) {
+  _hzOn.setRGB(lerp(1.6, 4.2, level), lerp(0.75, 1.9, level), lerp(0.06, 0.15, level));
   // level 0 day .. 1 night: headlamps / tail lamps glow (HDR values feed the bloom at night)
   T.lampF.color.setRGB(lerp(0.95, 5.0, level), lerp(0.95, 4.6, level), lerp(0.9, 3.8, level));
   T.lampR.color.setRGB(lerp(0.55, 3.2, level), lerp(0.05, 0.22, level), lerp(0.04, 0.16, level));
 }
 
+function setHazard(v, on) {
+  if (v.hzOn === on) return;
+  v.hzOn = on;
+  const im = T.hazard[v.type];
+  im.setColorAt(v.slot, on ? _hzOn : _hzOff);
+  im.instanceColor.needsUpdate = true;
+}
 function hideVehicle(v) {
   v.active = false;
+  setHazard(v, false);
   _m.compose(_p.set(0, -999, 0), _q.identity(), _s0);
   for (const im of T.meshes[v.type]) { im.setMatrixAt(v.slot, _m); im.instanceMatrix.needsUpdate = true; }
 }
@@ -236,6 +279,10 @@ function trySpawn(s, dir) {
   veh.v = veh.vDes;
   veh.timer = T.rng() * 0.5;
   veh.rel = Math.sign(s - player.s) || 1;
+  veh.latV = 0; veh.yawJ = 0; veh.hazT = 0; veh.swerve = 0; veh.hitCool = 0;
+  road.sample(s, _sm);
+  veh.wx = _sm.x + _sm.rx * lat; veh.wz = _sm.z + _sm.rz * lat; veh.wyaw = _sm.theta + (dir < 0 ? Math.PI : 0); veh.rx = _sm.rx; veh.rz = _sm.rz;
+  setHazard(veh, false);
   T.active.push(veh);
   return true;
 }
@@ -254,7 +301,6 @@ function resetTraffic() {
   T.active.length = 0;
   T.rng = mulberry32(((world.leg ? world.leg.seed : 1) * 2654435761) >>> 0);
   T.spawnT = 0;
-  T.wasCrashed = false;
   const tod = world.leg ? world.leg.timeOfDay : 'day';
   setTrafficLights(tod === 'night' ? 1 : tod === 'day' ? 0 : 0.5);
   T.group.visible = true;
@@ -296,13 +342,8 @@ function updateTraffic(dt) {
   if (!live || dt <= 0) return;
   const road = world.road;
 
-  // after a crash respawn, clear the road around the player
-  if (player.crashed) T.wasCrashed = true;
-  else if (T.wasCrashed) {
-    T.wasCrashed = false;
-    for (let i = T.active.length - 1; i >= 0; i--) if (Math.abs(T.active[i].s - player.s) < 90) removeAt(i);
-  }
-
+  T.blink = (T.blink + dt) % 0.7;
+  const blinkOn = T.blink < 0.38;
   // despawn far vehicles, spawn new ones out of sight ahead
   for (let i = T.active.length - 1; i >= 0; i--) {
     const v = T.active[i], ds = v.s - player.s;
@@ -314,7 +355,6 @@ function updateTraffic(dt) {
     if (T.active.length < desiredCount()) trySpawn(player.s + lerp(TT.spawnAhead[0], TT.spawnAhead[1], T.rng()), T.rng() < 0.6 ? -1 : 1);
   }
 
-  const crashable = !player.crashed && player.fadeIn <= 0 && !player.controlsLocked;
   const playerAlong = player.v * Math.cos(player.heading - (road.sample(player.s, _sm), _sm.theta));
   for (let i = 0; i < T.active.length; i++) {
     const v = T.active[i], d = v.dir;
@@ -335,6 +375,8 @@ function updateTraffic(dt) {
     }
     if (!player.crashed) consider(v, player.s, player.lat, 0.8, 2.3, playerAlong);
     consider(v, lead.s, lead.lat, 0.8, 2.3, lead.v);
+    // a crash site ahead (the wreck, the rider, a stopped vehicle with its hazards on): slow down and steer round it
+    const pass = passPlan(v, i);
     let nudge = 0;
     if (d < 0) {
       // a rider in our lane coming towards us: ease towards our kerb
@@ -347,28 +389,35 @@ function updateTraffic(dt) {
       const safe = 7 + v.v * 1.1;
       if (gap < safe) vT = Math.min(vT, Math.max(0, vo + (gap - 5) * 0.45));
     }
+    if (pass.slow) vT = Math.min(vT, TUNING.crash.passKmh / 3.6);
+    if (pass.stopAt < Infinity) vT = Math.min(vT, Math.max(0, (pass.stopAt - 4) * 0.45));
+    // hit: brake hard to a stop, hazards on, then carry on once the crash site is clear
+    if (v.hitCool > 0) v.hitCool -= dt;
+    if (v.hazT > 0) {
+      v.hazT -= dt;
+      if (v.hazT <= 0 && player.crashed && Math.abs(v.s - player.s) < 40) v.hazT = 0.5;
+      vT = 0;
+    }
+    setHazard(v, v.hazT > 0 && blinkOn);
     if (vT > v.v) v.v = Math.min(vT, v.v + TT.accel * dt);
-    else v.v = Math.max(vT, v.v - (gap < 6 ? TT.brake * 1.6 : TT.brake) * dt);
+    else v.v = Math.max(vT, v.v - (gap < 6 || v.hazT > 0 ? TT.brake * 1.6 : TT.brake) * dt);
     if (gap < 1 && vo >= 0) v.v = Math.min(v.v, vo);
     v.s += d * v.v * dt;
-    v.latT = laneFor(d) + Math.sign(laneFor(d)) * nudge;
-    v.lat += clamp(v.latT - v.lat, -1.4 * dt, 1.4 * dt);
-
-    // player contact
+    v.latT = (pass.lat !== null ? pass.lat : laneFor(d) + Math.sign(laneFor(d)) * nudge) + v.swerve;
+    const latRate = (pass.lat !== null ? 2.2 : 1.4) * dt;
+    v.lat += clamp(v.latT - v.lat, -latRate, latRate);
+    // shoves from a hit (lateral velocity, a visual yaw jolt, a brief swerve) die away
+    v.lat = clamp(v.lat + v.latV * dt, -5.6, 5.6);
+    v.latV *= Math.exp(-3 * dt);
+    v.yawJ *= Math.exp(-2.2 * dt);
+    v.swerve *= Math.exp(-1.1 * dt);
     const ds = v.s - player.s, dl = v.lat - player.lat;
-    if (crashable && Math.abs(ds) < v.len / 2 + 1.05 && Math.abs(dl) < v.wid / 2 + 0.42) {
-      const rel = Math.abs(playerAlong - d * v.v);
-      if (rel * 3.6 > TT.crashRelKmh) startCrash();
-      else {
-        player.v = d > 0 && ds > 0 ? Math.min(player.v, v.v - 0.5) : player.v * 0.4;
-      }
-    }
     // pass-by whoosh when it goes past the player
     const sg = ds > 0 ? 1 : -1;
     if (sg !== v.rel) {
       v.rel = sg;
       const rel = Math.abs(playerAlong - d * v.v);
-      if (Math.abs(dl) < 10 && rel * 3.6 > TT.passCueMinKmh && !player.crashed) {
+      if (Math.abs(dl) < 10 && rel * 3.6 > TT.passCueMinKmh && !player.crashed && v.hazT <= 0) {
         audio.cue?.('passBy', { speed: rel, pan: clamp(dl / 5, -1, 1), big: v.type === 'truck' || v.type === 'bus' });
       }
     }
@@ -378,12 +427,126 @@ function updateTraffic(dt) {
   for (let i = 0; i < T.active.length; i++) {
     const v = T.active[i];
     road.sample(v.s, _sm);
-    const yaw = _sm.theta + (v.dir < 0 ? Math.PI : 0);
+    const yaw = _sm.theta + (v.dir < 0 ? Math.PI : 0) + v.yawJ;
     _e.set(-Math.atan(_sm.grade) * v.dir, yaw, 0);
     _q.setFromEuler(_e);
-    _m.compose(_p.set(_sm.x + _sm.rx * v.lat, _sm.y + 0.03, _sm.z + _sm.rz * v.lat), _q, _s1);
+    v.wx = _sm.x + _sm.rx * v.lat; v.wz = _sm.z + _sm.rz * v.lat; v.wyaw = yaw; v.rx = _sm.rx; v.rz = _sm.rz;
+    _m.compose(_p.set(v.wx, _sm.y + 0.03, v.wz), _q, _s1);
     for (const im of T.meshes[v.type]) { im.setMatrixAt(v.slot, _m); im.instanceMatrix.needsUpdate = true; }
   }
+}
+
+// ---------- crash sites: going round ----------
+// For vehicle v: a blocker ahead in its lane within 55 m (crash.js obstacles, or another vehicle stopped with its
+// hazards on) -> creep past on whichever side has room on the road (lat), or stop short of it (stopAt, metres ahead).
+const _pass = { lat: null, slow: false, stopAt: Infinity };
+function passBlocker(v, s, lat, hw, hl) {
+  const d = v.dir, ds = (s - v.s) * d;
+  if (ds < -(v.len / 2 + hl + 2) || ds > 55) return;
+  const lane = laneFor(d);
+  const cur = _pass.lat !== null ? _pass.lat : lane;
+  if (Math.abs(lat - cur) > hw + v.wid / 2 + 0.45 && Math.abs(lat - lane) > hw + v.wid / 2 + 0.45) return;
+  const off = hw + v.wid / 2 + 0.7, lim = TUNING.road.width / 2 + TUNING.road.shoulder - v.wid / 2 - 0.15;
+  const pA = lat - off, pB = lat + off;
+  const okA = Math.abs(pA) <= lim, okB = Math.abs(pB) <= lim;
+  if (!okA && !okB) { _pass.stopAt = Math.min(_pass.stopAt, ds - v.len / 2 - hl); return; }
+  const p = okA && okB ? (Math.abs(pA - lane) < Math.abs(pB - lane) ? pA : pB) : okA ? pA : pB;
+  if (_pass.lat === null || Math.abs(p - lane) > Math.abs(_pass.lat - lane)) _pass.lat = p;
+  if (ds < 40) _pass.slow = true;
+}
+function passPlan(v, idx) {
+  _pass.lat = null; _pass.slow = false; _pass.stopAt = Infinity;
+  for (let k = 0; k < crashObstacles.length; k++) {
+    const o = crashObstacles[k];
+    if (o.active) passBlocker(v, o.s, o.lat, o.hw, o.hl);
+  }
+  for (let j = 0; j < T.active.length; j++) {
+    const o = T.active[j];
+    if (j === idx || o.hazT <= 0 || o.v > 1.5 || v.hazT > 0) continue;
+    passBlocker(v, o.s, o.lat, o.wid / 2, o.len / 2);
+  }
+  return _pass;
+}
+
+// ---------- contact with the player (every physics step) ----------
+const _box = { type: 1, x: 0, z: 0, r: 0, hx: 0, hz: 0, c: 1, s: 0 };
+const _hit = { nx: 0, nz: 0, depth: 0 };
+const _pv = { x: 0, z: 0 };
+function vehicleBox(v) {
+  _box.x = v.wx; _box.z = v.wz; _box.hx = v.wid / 2; _box.hz = v.len / 2;
+  _box.c = Math.cos(v.wyaw); _box.s = Math.sin(v.wyaw);
+  return _box;
+}
+function trafficPlayerContact() {
+  if (!T.built || !world.road || player.crashed || player.controlsLocked || !LIVE.has(game.state)) return;
+  const C = TUNING.crash, r = C.bikeRadius, H = C.bikeHalf;
+  for (let i = 0; i < T.active.length; i++) {
+    const v = T.active[i];
+    if (Math.abs(v.s - player.s) > v.len / 2 + 4) continue;
+    const fh = Math.sin(player.heading), ch = Math.cos(player.heading);
+    // deepest of the bike's two circles against the vehicle's box
+    let depth = 0, nx = 0, nz = 0, cx = 0, cz = 0;
+    for (let k = -1; k <= 1; k += 2) {
+      const bx = player.x + fh * H * k, bz = player.z + ch * H * k;
+      if (circleVsShape(vehicleBox(v), bx, bz, r, _hit) && _hit.depth > depth) { depth = _hit.depth; nx = _hit.nx; nz = _hit.nz; cx = bx; cz = bz; }
+    }
+    if (depth <= 0) continue;
+    // the bike is pushed clear (vehicles are far heavier)
+    player.x += nx * depth; player.z += nz * depth;
+    // momentum exchange along the normal
+    const pv = playerVelocity(_pv);
+    const fx = Math.sin(v.wyaw - v.yawJ), fz = Math.cos(v.wyaw - v.yawJ);
+    const vvx = fx * v.v + v.rx * v.latV, vvz = fz * v.v + v.rz * v.latV;
+    const rx = pv.x - vvx, rz = pv.z - vvz, vn = rx * nx + rz * nz;
+    if (vn >= -0.05) continue;
+    const mb = C.bikeMass, mv = C.mass[v.type] || 1500;
+    const closing = -vn, relSpeed = Math.hypot(rx, rz);
+    const kind = classifyHit(closing, relSpeed, false);
+    const e = kind === 'scrape' ? 0 : C.vehicleRestitution;
+    const J = (1 + e) * closing / (1 / mb + 1 / mv);
+    const bvx = pv.x + (J / mb) * nx, bvz = pv.z + (J / mb) * nz;
+    const dvv = J / mv;                                   // vehicle velocity change, along -n
+    const df = -dvv * (nx * fx + nz * fz), dl = -dvv * (nx * v.rx + nz * v.rz);
+    v.v = Math.max(0, v.v + df);
+    v.latV += dl;
+    const side = (player.x - v.wx) * Math.cos(v.wyaw) - (player.z - v.wz) * Math.sin(v.wyaw);   // which side of it
+    v.yawJ = clamp(v.yawJ + C.vehicleYawKick * dvv * (side >= 0 ? -1 : 1) * (0.4 + Math.abs(nx * fx + nz * fz)), -0.3, 0.3);
+    // effects at the contact point
+    const px = cx - nx * r, pz = cz - nz * r, py = player.y + 0.55;
+    if (v.hitCool <= 0) {
+      v.hitCool = 0.4;
+      emitSparks(px, py, pz, nx, nz, 3 + closing * 0.45, Math.round(8 + closing * 2.5), player.y);
+      if (closing > 4) emitFlash(px, py, pz, Math.min(1, 0.35 + closing / 25));
+      emitDust(px, player.y + 0.3, pz, 1, 1.3);
+      if (kind !== 'crash') {
+        audio.cue?.('impact', Math.min(0.6, 0.15 + closing / 18));
+        audio.cue?.('thump', 0.6 + closing / 6);
+      }
+      // the driver reacts: brakes, hazards on, a small swerve away
+      v.hazT = Math.max(v.hazT, kind === 'crash' ? C.hazardSeconds : C.bumpHazard);
+      v.swerve = (v.lat >= player.lat ? 1 : -1) * Math.min(0.5, 0.15 + closing / 30);
+    }
+    if (kind === 'crash') {
+      v.swerve = (v.lat >= player.lat ? 1 : -1) * 0.8;
+      startCrash({ vx: bvx, vz: bvz, preVx: pv.x, preVz: pv.z, nx, nz, px, py, pz, closing, kind: 'vehicle' });
+      return;
+    }
+    setPlayerVelocity(bvx, bvz);
+  }
+}
+
+// Circle (x, z, r) against every vehicle box: the deepest overlap (out.nx / nz from the vehicle, out.depth).
+function pushOutOfVehicles(x, z, r, out) {
+  out.hit = false; out.depth = 0;
+  if (!T.built) return false;
+  for (let i = 0; i < T.active.length; i++) {
+    const v = T.active[i], dx = x - v.wx, dz = z - v.wz, rr = r + v.len / 2 + 0.5;
+    if (dx * dx + dz * dz > rr * rr) continue;
+    if (circleVsShape(vehicleBox(v), x, z, r, _hit) && _hit.depth > out.depth) {
+      out.hit = true; out.depth = _hit.depth; out.nx = _hit.nx; out.nz = _hit.nz;
+    }
+  }
+  return out.hit;
 }
 
 // ---------- queries for the lead rider ----------
@@ -407,4 +570,4 @@ function oncomingClear(s0, s1) {
   return true;
 }
 
-export { clearTraffic, oncomingClear, resetTraffic, trafficAhead, updateTraffic };
+export { clearTraffic, oncomingClear, pushOutOfVehicles, resetTraffic, trafficAhead, trafficPlayerContact, updateTraffic };

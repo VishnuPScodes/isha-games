@@ -10,6 +10,8 @@ import { FIELD_KINDS, _evSample, blendLand, evalTerrain, fieldCell, landscapeAt,
 import { ANIMAL_COLOURS } from './fauna.js';
 import { buildRoadside } from './roadside.js';
 import { buildChunkFactMarkers } from './factmarkers.js';
+import { CAM, SOFT, SOLID, addBox, addCircle, removeOwner } from './collide.js';
+import { registerAnimal } from './herd.js';
 
 // ===== SECTION: SCENERY =====
 // Per-chunk instanced scenery from the landscape kits, plus the lake water surface.
@@ -107,6 +109,77 @@ function scenePut(batches, name, near, x, y, z, yaw, sx, sy, sz, tx, tz, r, g, b
   for (let i = 0; i < 16; i++) bt.m.push(e[i]);
   bt.c.push(r, g, b);
   bt.j.push(j);
+  // solid world: a collision shape for things you can hit, an agent for animals (batches.chunk: buildChunkScenery)
+  const chunk = batches.chunk;
+  if (!chunk || batches.noCol) return;
+  if (ANIMAL_RE.test(name)) registerAnimal(chunk, bt, bt.j.length - 1, name, x, y, z, yaw, sx, sy, sz);
+  else if (COLLIDERS[name]) registerSceneryCollider(chunk, name, x, y, z, yaw, sx, sy, sz);
+}
+
+// ---- collision shapes for placed scenery (collide.js) ----
+// box: an oriented box from the model's own bounds (× TUNING.collide.shrink for buildings, whose eaves overhang);
+// r: a circle of that radius (× the instance's scale) from y to y + h × sy (tree trunks, posts, poles);
+// auto: a circle of auto × the model's mean width (rocks, chimneys, bales). cam: the chase camera keeps out.
+// Not listed = passable (grass, flowers, shrubs, driveways). Roadside rails / walls / hedges along the road are in
+// the barrier map instead (roadside.js sets batches.noCol for them).
+const ANIMAL_RE = /^(sheep|cow|goat|camel)(_g)?$/;
+const BUILDING = { box: true, shrink: true, flags: SOLID | CAM };
+const LINE = { box: true, flags: SOLID };
+const COLLIDERS = {
+  house_english: BUILDING, house_alpine: BUILDING, house_terrace: BUILDING, house_indian: BUILDING, house_semi: BUILDING,
+  house_cottage: BUILDING, house_indian2: BUILDING, shop: BUILDING, shop_indian: BUILDING, church: BUILDING,
+  barn: BUILDING, farm_shed: BUILDING,
+  fence: LINE, wall: LINE, parapet: LINE, garden_wall: LINE, sign_direction: LINE,
+  hedge: { box: true, flags: SOFT },
+  tree_broadleaf: { r: 0.38, h: 4.5 }, tree_pine: { r: 0.3, h: 3.4 }, tree_palm: { r: 0.25, h: 8 },
+  pole: { r: 0.15, h: 8 }, lamp_post: { r: 0.12, h: 6 }, reflector_post: { r: 0.07, h: 1.1 },
+  sign_chevron: { r: 0.08, h: 2 }, sign_warning: { r: 0.08, h: 2.2 }, sign_round: { r: 0.08, h: 2.4 },
+  rock: { auto: 0.4 }, fairy_chimney: { auto: 0.36, flags: SOLID | CAM }, hay_bale: { auto: 0.45 },
+};
+const _colBounds = new Map();
+function modelBounds(name) {
+  let b = _colBounds.get(name);
+  if (b) return b;
+  b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity };
+  for (const part of getSceneryParts(name, 0)) {
+    const g = part.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const bb = g.boundingBox;
+    b.x0 = Math.min(b.x0, bb.min.x); b.x1 = Math.max(b.x1, bb.max.x);
+    b.y0 = Math.min(b.y0, bb.min.y); b.y1 = Math.max(b.y1, bb.max.y);
+    b.z0 = Math.min(b.z0, bb.min.z); b.z1 = Math.max(b.z1, bb.max.z);
+  }
+  if (!(b.x1 > b.x0)) { b.x0 = b.z0 = -0.5; b.x1 = b.z1 = 0.5; b.y0 = 0; b.y1 = 1; }
+  _colBounds.set(name, b);
+  return b;
+}
+const _colS = makeSample();
+function registerSceneryCollider(chunk, name, x, y, z, yaw, sx, sy, sz) {
+  const spec = COLLIDERS[name], road = world.road, CO = TUNING.collide;
+  // only near the playable strip (the bike stays within the soft barrier, the camera a little beyond it)
+  road.project(x, z, road.sAtZ(z), _colS);
+  const reach = TUNING.bike.barrier + CO.camReach;
+  if (!chunk.colShapes) { chunk.colShapes = []; chunk.disposers.push(() => removeOwner(chunk)); }
+  if (spec.r) {
+    if (Math.abs(_colS.lat) > reach) return;
+    const sc = (sx + sz) / 2;
+    addCircle(chunk, x, z, spec.r * sc, y - 0.3, y + spec.h * sy, spec.flags || SOLID);
+    return;
+  }
+  const b = modelBounds(name);
+  const y0 = y + b.y0 * sy, y1 = y + b.y1 * sy;
+  if (spec.auto) {
+    const r = spec.auto * ((b.x1 - b.x0) * sx + (b.z1 - b.z0) * sz) / 2;
+    if (Math.abs(_colS.lat) - r > reach || y1 - y < 0.3) return;
+    addCircle(chunk, x, z, r, y0, y1, (spec.flags || SOLID) | (r >= 1.2 ? CAM : 0));
+    return;
+  }
+  const k = spec.shrink ? CO.shrink : 1;
+  const hx = ((b.x1 - b.x0) / 2) * sx * k, hz = ((b.z1 - b.z0) / 2) * sz * k;
+  if (Math.abs(_colS.lat) - Math.hypot(hx, hz) > reach) return;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const ox = ((b.x0 + b.x1) / 2) * sx, oz = ((b.z0 + b.z1) / 2) * sz;     // model-space centre of the bounds
+  addBox(chunk, x + ox * c + oz * s, z - ox * s + oz * c, Math.max(0.12, hx), Math.max(0.12, hz), yaw, y0, y1, spec.flags);
 }
 
 function flushScenery(chunk, batches) {
@@ -117,6 +190,8 @@ function flushScenery(chunk, batches) {
     const name = key.slice(0, sep), lod = +key.slice(sep + 1);
     const parts = getSceneryParts(name, lod);
     const matAttr = new THREE.InstancedBufferAttribute(new Float32Array(bt.m), 16);
+    bt.attr = matAttr;                            // herd.js rewrites fleeing animals' matrices in place
+    bt.m = null;
     let mulAttr = null, jitAttr = null;
     for (const part of parts) {
       let colAttr;
@@ -157,6 +232,7 @@ function* buildChunkScenery(chunk) {
   if (!road || !leg) return;
   const rng = chunk.rng, seed = leg.seed;
   const batches = new Map(), blockers = [];
+  batches.chunk = chunk;                          // solid world: scenePut registers collision shapes / animals
   const lp = _scLp, ev = _scEv, L = _scLand;
   const lk = world.lake;
   const clear = ROAD_EDGE + SC.edgeClear;

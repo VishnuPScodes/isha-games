@@ -27,6 +27,11 @@ import { clearTraffic, resetTraffic, updateTraffic } from './traffic.js';
 // Journey facts (roadside soil markers, fact card, HUD counter)
 import { removeFactMarkers, setupFactMarkers, updateFactMarkers } from './factmarkers.js';
 import { clearFactCards, initFactUi, updateFactUi } from './factcard.js';
+// Solid world and visible crashes (no fade, no respawn)
+import { crashTimeScale, requestGetUp, resetCrash } from './crash.js';
+import { trafficPlayerContact } from './traffic.js';
+import { clearHerd, updateHerd } from './herd.js';
+import { resetEffects, updateEffects } from './effects.js';
 
 // ===== SECTION: GAME FLOW =====
 // States: title -> (seacard) -> riding -> waiting -> stop -> transition -> next leg ... -> complete.
@@ -165,10 +170,13 @@ function loadLeg(i) {
 
 function unloadWorld() {
   clearTraffic();
+  resetCrash();                                   // the rider back on the bike, prompt and sparks cleared
+  resetEffects();
   removeFactMarkers();
   removeLandmarks();
   removeBridgeStructures();
-  disposeAllChunks();
+  disposeAllChunks();                             // also removes the chunks' collision shapes and animals
+  clearHerd();
   world.bridges = [];
   world.roadside = null;
   removeStopProps();
@@ -338,6 +346,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Escape') togglePause();
   else if (e.code === 'KeyE' && !game.paused && game.state === 'seacard') game.seaT = Math.max(game.seaT, TUNING.flow.seaCardSeconds);
+  else if (e.code === 'KeyE' && !game.paused && player.crashed) requestGetUp();
   else if (e.code === 'KeyE' && !game.paused) rideOn();
   else if (e.code === 'KeyP' && !game.paused) takePhoto();
   else if (e.code === 'KeyQ') skipStop();
@@ -379,17 +388,20 @@ function frame(now) {
   dt = Math.min(dt, TUNING.maxFrameDt);
   readInput();
 
+  let wdt = 0;                                      // world time: slowed briefly at a crash's impact (crash.js)
   if (!game.paused) {
+    wdt = world.road ? dt * crashTimeScale(dt) : dt;
     if (world.road && game.state !== 'seacard') {
-      const steps = Math.max(1, Math.ceil(dt / TUNING.physicsStep - 1e-6));
-      const h = dt / steps;
+      const steps = Math.max(1, Math.ceil(wdt / TUNING.physicsStep - 1e-6));
+      const h = wdt / steps;
       for (let i = 0; i < steps; i++) {
         updatePlayer(h);
+        trafficPlayerContact();                     // vehicles: momentum exchange, bump or crash
         updateLead(h);
         separateFromLead();
       }
     }
-    if (world.road) updateTraffic(dt);
+    if (world.road) { updateTraffic(wdt); updateHerd(wdt); }
     updateFlow(dt);
     updateFade(dt);
   }
@@ -404,6 +416,7 @@ function frame(now) {
     audio.update(game.paused ? 0 : dt);
     updateLandmarks(game.paused ? 0 : dt);
     updateFactMarkers(game.paused ? 0 : dt);        // journey facts: spin, collect, sparkle
+    updateEffects(wdt);                             // sparks, impact flash, dust (pooled)
     renderFrame();                                  // M5: post-processing on High, direct render on Low
   }
   updateHud(game.paused ? 0 : dt);

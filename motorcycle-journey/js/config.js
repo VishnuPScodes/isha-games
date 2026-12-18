@@ -262,9 +262,7 @@ const TUNING = {
     leanDamping: 0.85,      // roll damping ratio (1 = critical; a touch under for a natural settle)
     directSteerKmh: [8, 15],// below the first speed: direct (parking) steering; above the second: lean-led
     gravity: 9.81,
-    barrier: 20,            // soft barrier distance from the road centre (m)
-    crashSpeedKmh: 55,      // hitting the barrier faster than this crashes
-    respawnKmh: 30,
+    barrier: 20,            // soft (invisible) barrier distance from the road centre (m): holds and turns, never crashes
     wheelRadius: 0.39,
     // Suspension (visual + feel): spring-damper on body heave and pitch. Applied to the whole model's body
     // (any GLB); wheel / fork nodes found by name are kept on the ground / compressed (bike.js rigUnit).
@@ -291,7 +289,59 @@ const TUNING = {
       forkFollow: 0.55,             // detected fork nodes: share of the wheel travel (sliders /lower|slider/ use 1)
     },
   },
-  crash: { fadeOut: 0.6, respawnAt: 2.4, fadeIn: 0.6, slideDecel: 14, fallLean: 1.35 },
+  // Solid world and visible crashes (collide.js, crash.js, effects.js, herd.js). No fade to black, no respawn.
+  crash: {
+    // hit rules (closing speed = speed into the surface / into the other vehicle)
+    crashKmh: 25,           // a hit at or above this closing speed spills the bike
+    scrapeAngleDeg: 20,     // glancing hits shallower than this scrape along the surface instead (no crash) ...
+    scrapeMaxClosingKmh: 70,//   ... unless the closing speed is above this
+    bumpRestitution: 0.25,  // bounce on a low-speed bump (0 = dead stop, 1 = full rebound)
+    crashRestitution: 0.2,  // bounce of the bike off an object in a crash
+    scrapeLoss: 0.05,       // share of speed lost when a scrape starts
+    scrapeDrag: 6,          // m/s² while scraping along a solid surface (hedges × 0.6)
+    knockFriction: 3.5,     // a rebound (bike rolling back / sideways) dies away at this rate (m/s²)
+    bikeRadius: 0.42,       // the bike is two circles this big, ± bikeHalf along its heading
+    bikeHalf: 0.72,
+    // vehicle contact: momentum exchange with these masses (kg) and restitution
+    bikeMass: 350, vehicleRestitution: 0.25,
+    mass: { car: 1300, van: 2000, truck: 12000, bus: 11000, moto: 330 },
+    vehicleYawKick: 0.12,   // visual yaw jolt of a shoved vehicle (rad per m/s of its velocity change), capped at 0.3
+    hazardSeconds: 12,      // a vehicle you crashed into stops with its hazards on this long (a bump: bumpHazard)
+    bumpHazard: 4,
+    passKmh: 22,            // other traffic creeps past a crash site at this speed
+    // the spill
+    slideFriction: 0.5,     // sliding bike on asphalt (× g); off-road it digs in more
+    slideFrictionOff: 0.85,
+    slideMaxSpeed: 20,      // m/s: the wreck never slides faster than this after the impact
+    spinMax: 3.2,           // initial spin of the sliding bike (rad/s)
+    spinDecay: 2.4,         // rad/s²
+    fallLean: 1.38,         // lying on its side (rad)
+    hopSpeed: 2.2,          // a hard frontal hit bounces the bike up this fast (m/s)
+    riderFriction: 0.65,    // the rider tumbling / sliding (× g)
+    riderMaxSpeed: 12,      // m/s
+    riderLaunch: 3.2,       // up speed of the rider leaving the bike (m/s) at full strength
+    riderSide: 3,           // sideways spread of the rider away from the hit (m/s)
+    slowMo: 0.32, slowMoSeconds: 0.6, slowMoRamp: 0.3,   // time scale at impact, how long, and the ease back (s)
+    sparksHigh: 260, sparksLow: 90, sparkRate: 140,      // pool sizes; per second while sliding at 20 m/s
+    // getting back on
+    lieSeconds: 0.9, sitUpSeconds: 0.9, autoGetUp: 4,     // after both stop: prompt, and auto get-up after autoGetUp s
+    standSeconds: 0.8, walkSpeed: 1.7, walkSpeedMax: 3, liftSeconds: 1.0, mountSeconds: 0.8,
+    // crash camera
+    camMin: 6, camMax: 12, camHeight: 2.6, camFollow: 1.6, camLook: 2.6,
+  },
+  collide: {
+    camPad: 0.45,           // the chase camera keeps this far from walls / big shapes (m)
+    camPullIn: 24, camRelease: 2.2,   // how fast the camera pulls in front of an obstacle / eases back out (1/s)
+    camMinDist: 1.6,        // never closer to the look point than this
+    camRaise: 1.6,          // safety net: still inside a footprint -> pull in and raise by this (m)
+    camReach: 14,           // scenery further than barrier + this from the road centre gets no shapes
+    shrink: 0.92,           // building boxes are this share of the model's bounds (eaves overhang the walls)
+  },
+  herd: {
+    fleeDist: 7, fleePerSpeed: 0.45, fleeMax: 30,   // animals scatter when you come within fleeDist + speed × this (m)
+    trot: 4.5, trotSeconds: 1.8, hop: 0.35,          // trot speed (m/s), how long, startled hop height (m)
+    minSpeed: 2.5,          // a bike slower than this (m/s) doesn't startle them
+  },
   road: {
     width: 8, shoulder: 1.2, laneOffset: 2.0,
     sampleStep: 2,          // arc-length sample spacing (m)
@@ -347,7 +397,7 @@ const TUNING = {
   traffic: { pool: 20, poolLow: 11, window: 1.25, spawnAhead: [620, 1000], despawnBehind: 260, minSpacing: 38,
     accel: 2.2, brake: 7, cornerLat: 3.2, crashRelKmh: 22, passCueMinKmh: 30, townSlow: 0.65, lowDensity: 0.6 },
   roadside: { postEvery: 50, tufts: 650, tuftsLow: 220, lampEvery: 32, signEvery: 420, hedgeLat: 2.2, guardLat: 0.9,
-    scrapeDrag: 6, hardCrashLatKmh: 16 },
+    scrapeDrag: 6 },          // M5 hardCrashLatKmh replaced by TUNING.crash (crashKmh / scrapeAngleDeg)
   scenery: {
     edgeClear: 6,           // nothing closer than this to the road edge (m)
     maxDist: 380,           // scatter out to this distance from the road centre (m)

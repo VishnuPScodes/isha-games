@@ -36,6 +36,20 @@ const POSES = {
   stargaze: { rootY: 0.08, lean: -0.3, head: [0.7, 0], hand: [0.28, -0.05, -0.3], elbow: [0.3, 0, -1],
               ankleL: [-0.12, -0.01, 0.3], kneeL: [1, -0.1, 0.35], ankleR: [-0.12, 0.05, 0.37], kneeR: [-1, -0.1, 0.35],
               footL: [-1.3, 0], footR: [1.3, 0] },
+  // ---- crash (crash.js places and rotates the whole figure; these are the limb shapes) ----
+  // curled up for the tumble: chin down, knees to the chest, arms wrapped round the shins
+  tuck:     { rootY: 0.35, lean: 0.95, head: [-0.5, 0], hand: [0.13, -0.12, 0.38], elbow: [0.7, -0.2, -0.2],
+              ankle: [0.12, -0.18, 0.05], knee: [0.1, 0.6, 1], foot: [0.1, 0.4] },
+  // lying on the back (the figure is pitched back 90°): legs a little apart, arms loose at the sides
+  lie:      { rootY: 0.13, lean: 0, head: [0.15, 0.35], hand: [0.36, -0.06, 0.04], elbow: [0.4, 0, -1],
+              ankle: [0.17, -0.8, 0.04], knee: [0, 0, 1], foot: [0.25, 0] },
+  // sitting on the ground after the spill: legs out in front, propped up on the hands, catching a breath
+  sitUp:    { rootY: 0.1, lean: -0.28, head: [0.05, 0.15], hand: [0.27, -0.08, -0.3], elbow: [0.3, 0, -1],
+              ankleL: [0.16, -0.05, 0.78], kneeL: [0.1, 1, 0.3], ankleR: [-0.12, 0.02, 0.6], kneeR: [-0.1, 1, 0.5],
+              foot: [0.15, 0] },
+  // bent over the fallen bike, both hands on the bars, lifting it upright
+  lift:     { rootY: 0.78, lean: 0.75, head: [0.35, 0], hand: [0.24, -0.08, 0.58], elbow: [0.5, -0.3, -0.4],
+              ankleL: [0.2, -0.7, 0.12], ankleR: [-0.16, -0.72, -0.12], knee: [0, 0, 1], foot: [0.12, 0] },
 };
 const WALK_STRIDE = 0.88;       // metres per full walk cycle
 
@@ -170,6 +184,7 @@ function applyRidePose(obj) {
 const CLIP_MATCH = {
   ride: /ride|sit|drive|idle/i, stand: /idle|stand|breath/i, walk: /walk/i,
   sitBench: /sit/i, sitGround: /sit/i, stargaze: /sit|idle/i,
+  tuck: /fall|roll|crouch/i, lie: /lie|fall|down/i, sitUp: /sit/i, lift: /lift|crouch|idle/i,
 };
 function findClip(clips, name) {
   const re = CLIP_MATCH[name];

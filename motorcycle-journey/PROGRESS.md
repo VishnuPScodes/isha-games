@@ -220,3 +220,130 @@ The game now teaches the real 2022 Save Soil journey and soil facts while you ri
   - Markers on the kerb side can sit just in front of a hedge or behind a crash barrier, which is intended (still visible).
   - Two markers may share a fact on legs with fewer facts than markers (none today).
   - A card queued at the end of a leg carries over into the next leg's start.
+
+### 2026-12-18 — Solid world and visible crashes
+Playtest notes: "the screen goes black" and "if I hit someone or a car, a black screen should not happen; it must look as if I hit it, no coming back". The dark screen came from the chase camera ending up inside house walls on bends: houses, trees, rocks, animals and landmarks were not solid, and buildings stand well inside the 20 m soft barrier. Crashes faded to black and respawned you 3 s later on the road. Both are gone: the world is solid, the camera stays out of it, and a crash is a visible spill you get up from where you fell. The game stays non-violent: people and animals are never hit, and only the bike and rider spill, against vehicles and objects, with no blood. The rider is always fine.
+- **New files:**
+  - `collide.js`: collision shapes and a spatial hash. Pure maths, imports config only, so the headless sim can test it.
+  - `crash.js`: the spill, getting back on, the crash camera targets, and the traffic obstacles.
+  - `effects.js`: pooled sparks, impact flash and dust.
+  - `herd.js`: animals that scatter.
+- **Edited files:**
+  - `bike.js`: hit handling. The old crash, fade and respawn code is removed.
+  - `traffic.js`: momentum exchange, hazard lights, going round a crash site.
+  - `camera.js`: camera collision, crash view, handoff.
+  - `scenery.js`: collider registration in `scenePut`; `bt.attr` is kept for animals.
+  - `roadside.js`: `batches.noCol` for barrier-map lines.
+  - `factmarkers.js`: cairn shapes.
+  - `landmarks.js`: part boxes.
+  - `figures.js`: poses `tuck`, `lie`, `sitUp`, `lift`.
+  - `audio.js`: new cues; the crash fade is gone.
+  - `hud.js`: the crash fade is gone.
+  - `main.js`: time scale, per-step traffic contact, herd and effects updates, E to get up, resets.
+  - `config.js`: `TUNING.crash` rewritten, plus new `TUNING.collide` and `TUNING.herd`. `bike.crashSpeedKmh`, `bike.respawnKmh` and `roadside.hardCrashLatKmh` are removed.
+- **Shapes (collide.js):**
+  - Two kinds: circles, and oriented boxes (three.js yaw convention). Each has a vertical extent y0..y1 and flags: SOLID (bike, rider and wreck), SOFT (passable but drags: garden hedges) and CAM (the camera keeps out).
+  - Hash: 8 m cells in a `Map`. Each shape is inserted into every cell its bounding circle covers. Queries use a stamp to skip duplicates and write into caller-owned objects, so there are no per-frame allocations.
+  - API: `addCircle`, `addBox`, `removeOwner(owner)` (an owner has a `colShapes` list), `contactCircle` (deepest contact), `pushOutCircle`, `segmentHit` (inflated segment vs CAM shapes, first hit 0..1), `shapeAt`, `circleVsShape`, and `classifyHit(closing, speed, soft)`.
+- **Registration:**
+  - `scenePut` registers shapes when `batches.chunk` is set (`buildChunkScenery`). The `COLLIDERS` table in `scenery.js` sets the kind per model:
+    - Houses, shops, church, barn and shed: boxes from the model's own bounds × `collide.shrink` (works for GLB drop-ins too), with CAM.
+    - Kit fences, walls and parapets, garden walls, direction signs: boxes.
+    - Garden hedges: SOFT boxes.
+    - Trunks: circles (broadleaf 0.38, pine 0.3, palm 0.25 × scale). Poles, lamp posts, reflector posts and signs: thin circles.
+    - Rocks, fairy chimneys and hay bales: circles from the bounds. CAM if r ≥ 1.2.
+    - Grass, flowers, shrubs and driveways are passable.
+  - Only objects within `bike.barrier + collide.camReach` (34 m) of the road centre get shapes.
+  - Shapes are removed with the chunk through a chunk disposer.
+  - Roadside rails, walls and hedges along the road stay in the existing barrier map, so `roadside.js` sets `batches.noCol` around them.
+  - Cairns are 0.5 m circles. Landmark parts below 4.5 m become boxes in the landmark frame (owner `LM_OWNER`, cleared in `removeLandmarks`). Today every landmark sits 125 m or more from the road, beyond reach, so none registers.
+  - Bridge parapets stay in the barrier map.
+- **Hit rules (bike.js `hitSurface`, the same for objects, barrier lines and vehicles):** the closing speed is the speed into the surface or into the other vehicle.
+  - Under `scrapeAngleDeg` (20°) with closing under `scrapeMaxClosingKmh` (70): a **scrape**. The bike turns along the surface, loses `scrapeLoss` once, then `scrapeDrag` while rubbing. Sparks and the scrape loop play; hedges give leaves and dust instead.
+  - Closing ≥ `crashKmh` (25): a **crash**.
+  - Otherwise a **bump**: reflected with `bumpRestitution`, plus a thump, sparks and dust. The bike's speed keeps only the forward part. The rest becomes a rebound (`player.kvx/kvz`) that dies away at `knockFriction`, so the bike rolls back or is pushed aside.
+  - The bike is two circles (`bikeRadius` 0.42, ±`bikeHalf` 0.72), pushed out over two passes at the 120 Hz step.
+  - The 20 m soft barrier is invisible and now never crashes; it only holds and turns the bike.
+- **Vehicles (traffic.js `trafficPlayerContact`, every physics step):**
+  - Contact is tested between the vehicle's oriented box (world transform cached when instances are written) and the bike's circles.
+  - Momentum exchange along the contact normal, with masses `crash.mass` (bike 350, car 1,300, van 2,000, lorry 12,000, bus 11,000, moto 330) and `vehicleRestitution` 0.25. The vehicle's speed changes (`v.v`), it gets a lateral shove (`latV`) and a visual yaw jolt (`yawJ`, up to 0.3 rad). The bike gets the matching velocity change.
+  - Every contact shows sparks, plus a small flash above 4 m/s closing, dust and a crunch.
+  - The driver reacts: hazards for `bumpHazard` (4 s) or `hazardSeconds` (12 s, held while you are still down nearby), braking hard to a stop, and a slight swerve away.
+  - Above `crashKmh` the bike also spills.
+  - Other traffic: `passPlan` checks each vehicle against the wreck, the rider (`crashObstacles` from crash.js) and stopped hazard vehicles. It picks a passing line on the road with room, creeping at `passKmh` (22), or stops short if there is no room.
+  - Hazard lamps are a new instanced part per type, with the colour set per instance (HDR amber at night).
+  - The old "clear traffic within 90 m after a respawn" is removed.
+- **The spill (crash.js):**
+  - **Wreck:** slides with friction `slideFriction` 0.5 g on asphalt and `slideFrictionOff` 0.85 g off it, after the impact, capped at `slideMaxSpeed` 20 m/s. It spins (`spinMax`, `spinDecay`), falls to `fallLean` on its side (raised so it lies on the ground), and hops after a hard frontal hit (`hopSpeed`). It bounces off shapes, vehicles, the barrier lines and the soft barrier. Sparks come from the side it lies on (`sparkRate`), with dust off-road and the scrape loop level following its speed.
+  - **Rider:** leaves the bike with its world transform. He is thrown along the post-impact velocity, spread sideways away from the hit (`riderSide`) and up (`riderLaunch`), capped at `riderMaxSpeed`, and collides with shapes, vehicles and the strip. Sequence:
+    - airborne in a `tuck`;
+    - rolling (`riderFriction`);
+    - settling onto his back (`lie`; the roll finishes at an angle ≡ 3π/2);
+    - `lieSeconds`;
+    - sitting up over `sitUpSeconds` (`sitUp`).
+  - **Slow motion:** `slowMo` 0.32 for `slowMoSeconds` (0.6 s of real time), then easing back over `slowMoRamp`. The world dt is scaled in `main.js`; the countdown runs in real time, as before.
+  - **Audio:** `impact` crunch, `engineCut` sputter, then the scrape loop. Engine sound is off while crashed and restarts with `engineStart` on remount.
+- **No respawn:**
+  - Once the bike has stopped and the rider is sitting, "Press E to get back on the bike" appears; after `autoGetUp` (4 s) it happens on its own. E pressed earlier is remembered.
+  - The get-up sequence:
+    - he stands (`standSeconds`);
+    - he walks to the bike's side (Figure `walkTo`, `walkSpeed`..`walkSpeedMax` scaled by distance);
+    - `lift`: the bike comes upright over `liftSeconds`;
+    - `mount`: he is reattached to the bike body and tweened to the seat with a leg-swing arc over `mountSeconds`, in the `ride` pose.
+  - The ride then continues at 0 km/h from there. The bike's final spot (`findBikeSpot`) faces along the road: where it lies if clear, else the nearest free point (rings out to 14 m) that is inside the strip and the barrier lines and clear of shapes and vehicles, else its lane at the same s. If it has to move, it shifts during the lift.
+  - Crashes never fail a leg. `resetCrash()` (leg load, unload) puts the rider back at once.
+- **Camera (camera.js):**
+  - **Chase view:** the segment from the bike (look height) to the wanted camera position is tested against CAM shapes, inflated by `camPad`. On a hit the camera is pulled in at once (never one frame inside), down to no less than `camMinDist`, and eases back out at `camRelease`.
+  - **Safety net:** if the camera point is still inside a footprint (`shapeAt`), it is pulled right in and raised `camRaise`.
+  - **Crash view:** holds where the chase camera was and turns to follow crash.js's look point: the bike, then both, then the rider getting up, then the bike. It keeps a distance between `camMin` and a framing distance that grows with the bike–rider separation (capped `camMax`), keeps `camHeight` above, and follows the same collision rules. Roll eases out and the FOV goes back to base.
+  - **Handoff:** the chase camera continues from the crash view's position, and its look point blends over about 1 s.
+- **Animals (herd.js):**
+  - Each sheep, cow, goat and camel instance is remembered with its slot in the chunk's shared instance-matrix buffer.
+  - They scatter when the bike (or a sliding wreck: `player.vx/vz`) is faster than `minSpeed` and they are within `fleeDist + speed × fleePerSpeed` (max `fleeMax`) in or near its path. Each does a startled `hop`, then trots sideways and a little ahead for about `trotSeconds` at `trot` × type speed, never towards the road. It is pushed out of solid shapes, follows the terrain, faces where it goes, then stops there.
+  - A `startle` cue plays (a hoof patter).
+  - Contact still happening is a gentle block (`herdContact`): the bike is pushed out and loses only the closing part of its speed, with no bounce, crash or sound.
+  - Only fleeing animals rewrite their matrices.
+- **Effects (effects.js):**
+  - Sparks are additive HDR points: white-hot → orange → red, with gravity and a bounce, blooming on High. The pool is 260 on High and 90 on Low (`sparksHigh/Low`).
+  - The flash is about a tenth of a second.
+  - Dust puffs use normal blending; they grow, drift up and fade.
+  - Everything uses fixed typed arrays, recycling the oldest slot, and nothing is allocated per frame.
+- **New tuning:** `TUNING.crash` (all of the above), `TUNING.collide` (camPad, camPullIn [unused: pull-in is immediate], camRelease, camMinDist, camRaise, camReach, shrink), `TUNING.herd`.
+- **Headless sim** (`node --import ./reg.mjs collide-sim.mjs <js dir>` in the session scratchpad sim folder):
+  - **Box contact:** a circle 0.3 m off the face of a box turned 30° gives depth 0.120 with the exact face normal. Contacts are found inside, but not above the roof or far away.
+  - **Tunnelling:** a bike at 250 km/h at a 0.15 m pole is caught at lateral offsets 0, 0.3 and 0.5 m, with no tunnelling at 120 Hz.
+  - **Camera:** the camera segment through a house gives t = 0.30; past thin poles and above the roof it gives 1. `removeOwner` leaves 0 shapes.
+  - **Rules:**
+    - bump: 20 km/h straight on; 40 km/h at 35°.
+    - crash: 60 km/h straight on; 100 km/h at 30°; 250 km/h at 25°.
+    - scrape: 100 km/h at 12°; 200 km/h at 15°; a hedge straight on at 80.
+  - **Exchange:**
+
+    | Case | Bike after (km/h) | Vehicle after (km/h) | Result |
+    |---|---|---|---|
+    | Rear-ending a car, 120 vs 100 | 100 | 105 | bump |
+    | Into a stopped car at 50 | 1 | 13 | crash |
+    | Into a stopped lorry at 50 | −11 | 2 | crash |
+    | Nudging a car at 20 | 0 | 5 | bump |
+
+  - **Slides:** the wreck slides 10 / 23 / 41 m on asphalt from 36 / 54 / 72 km/h; the rider rolls at most about 11 m.
+  - The M6 handling sim is unchanged.
+- **Known gaps:**
+  - Untested in a browser and unheard (node --check, the three module checks and the sims only). Needs a playtest:
+    - Pose angles (tuck, lie, sitUp, lift).
+    - The lying bike's ground lift.
+    - The crash camera framing.
+    - Spark and dust sizes.
+    - Hazard lamp placement.
+    - Levels of the new cues.
+    - Whether `crashKmh` 25 feels too strict.
+  - The walk back can be long (bike and rider can end ~20–30 m apart after a fast crash; the walk speed scales up to 3 m/s).
+  - Not solid:
+    - Landmark collision is in place, but no landmark is near enough to register shapes.
+    - Stop props (bench, tent, gate) are not solid (controls are locked at stops).
+    - Terrain-carved river channels are not treated as unrecoverable: a wreck can come to rest on a bank, and the bike is stood up there.
+  - Sadhguru is unchanged: he follows his lane path and never touches shapes (the stop area is kept clear), so he can't get stuck. He does not steer round a wreck lying in his lane if he is behind you (rare: he leads). Traffic does steer round.
+  - Traffic motorcycles count as vehicles (their riders are never shown hurt). There are no pedestrians outside the stop moments.
+  - Camera collision ignores trees (trunks only, not canopies), so the camera can pass through foliage.
+  - The rider snaps upright for the first frame of the tumble (it starts from the seated transform).
+  - Animals that fled stay where they stopped until their chunk is rebuilt.

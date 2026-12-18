@@ -1,6 +1,6 @@
 import { TUNING } from './config.js';
 import { game, world } from './state.js';
-import { crashFadeAmount, player } from './bike.js';
+import { player } from './bike.js';
 import { lead } from './rider.js';
 import { landscapeAt } from './terrain.js';
 import { IDLE_RPM, driveTrain, resetDrive } from './drivetrain.js';
@@ -21,17 +21,20 @@ import { IDLE_RPM, driveTrain, resetDrive } from './drivetrain.js';
 // engine note agree); tyre roar follows the surface (asphalt, patches, rumble bars, gravel), a squeal layer follows
 // the grip use, 'thump' plays on big suspension hits, and closing the throttle at high rpm crackles (overrun).
 // Journey facts: one-shot 'factChime' when a roadside soil marker is collected (factmarkers.js).
+// Solid world: one-shots 'impact' (crunch; arg 0..1 strength), 'engineCut' (the engine sputters out after a spill),
+// 'startle' (hooves scattering; arg 0..1); loop 'scrape' (metal / plastic grinding on the ground or along a wall)
+// whose level follows audio.scrape (0..1), set every step by bike.js / crash.js.
 
 const KIT_LIST = ['temperate', 'alpine', 'desert', 'forest'];
 const CUE_DEDUPE = 0.35;                       // the same one-shot within this many seconds plays once
 
-const audio = { ctx: null, rpm: 880, gear: 1 };      // rpm starts at idle (drivetrain.js IDLE_RPM)
+const audio = { ctx: null, rpm: 880, gear: 1, scrape: 0 };      // rpm starts at idle (drivetrain.js IDLE_RPM)
 // Methods are attached with Object.assign so nothing in them is evaluated, or looks evaluated, at load.
 Object.assign(audio, {
   init() { initAudio(); },
   setLeg(leg) { setLegAudio(leg); },
   update(dt) { updateAudio(dt); },
-  onCrash() { playCue('crash'); },
+  onCrash() { playCue('impact', 1); playCue('engineCut'); },
   pause() { A.paused = true; if (A.n) to(A.n.gameBus.gain, 0, 0.06); },
   resume() { A.paused = false; if (A.n) to(A.n.gameBus.gain, 1, 0.12); },
   stopAll() { stopAllAudio(); },
@@ -383,8 +386,8 @@ function updateAudio(dt) {
     if (secs !== A.lastTick) { if (secs <= 10 && secs > 0 && A.lastTick > 0) playCue('countdownTick', secs <= 3); A.lastTick = secs; }
   } else A.lastTick = -1;
 
-  // world level follows the screen fades (and the crash fade), silent behind the sea card
-  const fade = Math.max(game.fade.v, crashFadeAmount());
+  // world level follows the screen fades, silent behind the sea card
+  const fade = game.fade.v;
   const envT = state === 'seacard' ? 0 : 1 - 0.85 * fade;
   to(n.envBus.gain, envT, 0.12);
 
@@ -839,12 +842,76 @@ const CUES = {
     retire(v, 0.5);
     return 0.5;
   } },
+  // Solid world: a hit. A deep body thud, a crunch of plastic and metal (two noise bands with a jittered gate), a
+  // couple of metallic pings and a short gravel skitter. arg: strength 0..1 (bumps ~0.2-0.5, a spill 0.4-1).
+  impact: { play(t, arg) {
+    const k = Math.max(0.15, Math.min(1, typeof arg === 'number' ? arg : 1));
+    const v = voice(1, 0.12 + 0.1 * k);
+    const o = envTone(v, 'sine', 80 + 30 * k, t, 0.003, 0.3 * k + 0.06, 0.28);
+    o.frequency.exponentialRampToValueAtTime(36, t + 0.26);
+    noiseHit(v, A.n.brown, t, 0.003, 0.24 * k + 0.04, 0.35, 'lowpass', 500, 0.7);
+    for (let i = 0; i < 3 + Math.round(4 * k); i++) {                       // the crunch: short broken bursts
+      const ti = t + 0.004 + i * rnd(0.012, 0.035);
+      noiseHit(v, i & 1 ? A.n.white : A.n.white2, ti, 0.001, rnd(0.05, 0.12) * k, rnd(0.02, 0.06), 'bandpass', rnd(900, 3200), rnd(0.8, 2.2));
+    }
+    for (let i = 0; i < 2; i++) envTone(v, 'triangle', rnd(1700, 3400), t + rnd(0.01, 0.08), 0.002, 0.02 * k, rnd(0.18, 0.4));
+    noiseHit(v, A.n.pink, t + 0.06, 0.02, 0.05 * k, 0.4 + 0.4 * k, 'bandpass', 2400, 0.9);   // skitter of grit
+    retire(v, 1.6);
+    return 1.6;
+  } },
+  // the engine sputters and dies: a few uneven low coughs, falling in pitch and level
+  engineCut: { play(t) {
+    const v = voice(1, 0.05);
+    const lp = filt('lowpass', 700, 0.8, v);
+    let ti = t + 0.08;
+    for (let i = 0; i < 5; i++) {
+      const o = envTone(lp, 'sawtooth', 62 - i * 6, ti, 0.004, 0.06 * (1 - i * 0.17), 0.09);
+      o.frequency.exponentialRampToValueAtTime(30, ti + 0.08);
+      noiseHit(lp, A.n.brown, ti, 0.002, 0.05 * (1 - i * 0.15), 0.07, 'lowpass', 260, 0.8);
+      ti += rnd(0.11, 0.2) + i * 0.04;
+    }
+    retire(v, 1.8);
+    return 1.8;
+  } },
+  // animals startled: a quick patter of hooves on soft ground. arg 0..1 = how many
+  startle: { play(t, arg) {
+    const k = Math.max(0.3, Math.min(1, typeof arg === 'number' ? arg : 0.5));
+    const v = voice(0.9, 0.08);
+    const n = 6 + Math.round(10 * k);
+    for (let i = 0; i < n; i++) {
+      const ti = t + i * rnd(0.035, 0.07);
+      noiseHit(v, A.n.brown, ti, 0.002, rnd(0.03, 0.06) * k, 0.04, 'lowpass', rnd(260, 420), 0.9);
+      noiseHit(v, A.n.white2, ti, 0.001, 0.008 * k, 0.015, 'bandpass', rnd(1400, 2200), 1.5);
+    }
+    retire(v, 1.5);
+    return 1.5;
+  } },
   pageTurn: { play(t) {
     const v = voice(1, 0.05, A.n.uiBus);
     noiseHit(v, A.n.pink, t, 0.04, 0.05, 0.2, 'bandpass', 3000, 0.8);
     return 0.4;
   } },
   // ----- loops -----
+  // Solid world: grinding along the ground / a wall. A rough band-passed noise (wobbling centre) plus a low grind;
+  // the level follows audio.scrape every frame (tick), brighter and louder with speed.
+  scrape: { loop: true, start() {
+    const out = gainNode(0, A.n.sfxBus);
+    const mod = gainNode(1, out), hi = gainNode(0, mod), lo = gainNode(0, out);
+    const bp = filt('bandpass', 2600, 1.4, hi);
+    const srcs = [loopNoise(A.n.white, bp), loopNoise(A.n.brown, filt('lowpass', 380, 0.8, lo))];
+    const wob = osc('sine', 13, gainNode(520, bp.frequency));
+    const rasp = osc('sine', 37, gainNode(0.4, mod.gain));        // a rough flutter, silent when the level is 0
+    wob.start(); rasp.start();
+    srcs.push(wob, rasp);
+    out.gain.value = 1;
+    const tick = () => {
+      const l = Math.max(0, Math.min(1, audio.scrape || 0));
+      to(hi.gain, 0.16 * l, 0.05); to(lo.gain, 0.2 * l, 0.05);
+      to(bp.frequency, 1800 + 1600 * l, 0.1);
+    };
+    tick();
+    return { out, srcs, tick };
+  } },
   campfire: { loop: true, scope: 'stop', start() {
     const out = gainNode(0, A.n.sfxBus);
     out.connect(gainNode(0.15, A.n.verbIn));
