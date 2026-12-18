@@ -247,7 +247,7 @@ const TUNING = {
     stopClear: 45,          // keep this lateral distance clear around the stop
   },
   sky: { domeRadius: 2300, starRadius: 2200, starCount: 1800, ridgeNear: 1500, ridgeFar: 2050, ridgeBelow: 45, ridgeSegments: 360 },
-  models: { loadTimeoutMs: 2500 },
+  models: { loadTimeoutMs: 15000 },   // missing files fail fast (404); this only limits slow downloads
 };
 
 // Optional GLB drop-ins in models/<name>.glb. Each is normalised on load: rotated by rotationY,

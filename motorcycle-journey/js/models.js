@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { MODEL_CONFIG, TUNING } from './config.js';
@@ -746,6 +747,7 @@ function normaliseModel(root, cfg) {
 
 async function preloadModels(timeoutMs = TUNING.models.loadTimeoutMs) {
   const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);   // models compressed with gltf-transform (meshopt)
   const names = Object.keys(MODEL_CONFIG);
   await Promise.all(names.map(async (name) => {
     const cfg = MODEL_CONFIG[name];
