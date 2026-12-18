@@ -282,8 +282,9 @@ function updateFlow(dt) {
 }
 
 function syncUnits() {
-  syncUnit(player.unit, player.x, player.y, player.z, player.heading, player.pitch, player.lean, player.wheelAngle);
-  syncUnit(lead.unit, lead.x, lead.y, lead.z, lead.heading, lead.pitch, lead.lean, lead.wheelAngle);
+  // M6: suspension on the body; the player's rear step-out (slideYaw) is drawn only, the heading is unchanged
+  syncUnit(player.unit, player.x, player.y, player.z, player.heading + (player.slideYaw || 0), player.pitch, player.lean, player.wheelAngle, player.susp);
+  syncUnit(lead.unit, lead.x, lead.y, lead.z, lead.heading, lead.pitch, lead.lean, lead.wheelAngle, lead.susp);
 }
 
 // ---- input + buttons ----

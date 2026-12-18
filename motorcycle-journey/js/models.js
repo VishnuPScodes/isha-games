@@ -121,16 +121,19 @@ function buildBikeFallback() {
     g.add(w);
   }
   // calipers (fixed to the forks / swingarm, not spinning)
-  addRBox(g, 0.045, 0.13, 0.11, 0.02, caliper, 0.095, 0.53, 0.96, 0.5, 0, 0);
-  addRBox(g, 0.045, 0.13, 0.11, 0.02, caliper, -0.095, 0.53, 0.96, 0.5, 0, 0);
+  // (M6: front parts that move with the wheel are named fork_* so bike.js rigUnit compresses them with the forks)
+  addRBox(g, 0.045, 0.13, 0.11, 0.02, caliper, 0.095, 0.53, 0.96, 0.5, 0, 0).name = 'fork_caliper_R';
+  addRBox(g, 0.045, 0.13, 0.11, 0.02, caliper, -0.095, 0.53, 0.96, 0.5, 0, 0).name = 'fork_caliper_L';
   addRBox(g, 0.045, 0.11, 0.1, 0.02, black, -0.09, 0.52, -0.92, -0.4, 0, 0);
 
   // front fork (chrome stanchions into black sliders), front mudguard
   for (const sx of [-1, 1]) {
-    addLimb(g, [0.11 * sx, 0.39, 0.86], [0.11 * sx, 0.78, 0.71], 0.034, chrome, false);
+    addLimb(g, [0.11 * sx, 0.39, 0.86], [0.11 * sx, 0.78, 0.71], 0.034, chrome, false).name = sx < 0 ? 'fork_lower_L' : 'fork_lower_R';
     addLimb(g, [0.11 * sx, 0.76, 0.72], [0.11 * sx, 1.02, 0.6], 0.046, black, false);
   }
-  paintM(addMesh(g, new THREE.TorusGeometry(0.43, 0.055, 6, 16, Math.PI * 0.55), paint, 0, 0.39, 0.86, 0, Math.PI / 2, Math.PI * 0.3)).scale.set(1, 1, 2.1);
+  const fender = paintM(addMesh(g, new THREE.TorusGeometry(0.43, 0.055, 6, 16, Math.PI * 0.55), paint, 0, 0.39, 0.86, 0, Math.PI / 2, Math.PI * 0.3));
+  fender.scale.set(1, 1, 2.1);
+  fender.name = 'fork_fender';
   // rear: single-sided shaft swingarm, rear hugger
   addLimb(g, [-0.13, 0.46, -0.12], [-0.13, 0.39, -0.84], 0.055, satin, false);
   paintM(addMesh(g, new THREE.TorusGeometry(0.44, 0.05, 6, 14, Math.PI * 0.35), paint, 0, 0.39, -0.84, 0, Math.PI / 2, Math.PI * 0.45)).scale.set(1, 1, 2.2);

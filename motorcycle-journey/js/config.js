@@ -218,28 +218,78 @@ const TUNING = {
   maxFrameDt: 1 / 20,       // frame dt clamp (s)
   bike: {
     topSpeedKmh: 250,
-    accel: 8.2,             // peak drive acceleration (m/s²) -> 0-100 km/h ≈ 4 s
-    accelHeadroom: 1.03,    // drive force fades to zero at topSpeed × this
-    brake: 7.5,             // S / ↓ (m/s²)
-    hardBrake: 12,          // Space (m/s²), adds to brake
-    autoStopDecel: 4,       // used when controls are locked at a stop
+    // ---- M6 handling (handling.js). A heavy (~350 kg with rider) six-cylinder tourer: planted, not floaty. ----
+    // Longitudinal
+    accel: 8.2,             // traction-limited launch acceleration (m/s²) -> 0-100 km/h ≈ 3.8 s
+    powerPerKg: 340,        // engine power ÷ mass (W/kg): above ~150 km/h the drive is this ÷ speed (power-limited)
+    topSpeedBalance: 1.02,  // aero drag is derived so drive = drag at topSpeed × this: top speed is approached
+                            // asymptotically, then the cap holds it (change power, not drag, to change the pull)
     rollDrag: 0.3,          // constant rolling resistance (m/s²)
-    aeroDrag: 0.00045,      // × v² (m/s²)
+    shiftCut: 0.45,         // drive kept while a gear changes (the gearbox is drivetrain.js, shared with audio)
+    throttleLag: 0.11,      // throttle opening time constant (s): a slight lag before the pull comes in
+    throttleOffLag: 0.07,   // closing time constant (s)
+    engineBrake: 1.8,       // off-throttle engine braking in 6th at the rev limiter (m/s²); × gear leverage (≈3.6 in 1st)
+    engineBrakeMax: 3.2,    // cap on engine braking (m/s²)
+    engineBrakeKmh: [6, 22],// clutch fully engaged (engine braking on) between these speeds
+    brake: 5.6,             // S / ↓ (m/s²), plus engine braking (~7-8 m/s² in total)
+    hardBrake: 9.8,         // Space (m/s²): with engine braking it reaches the grip limit (grip × gravity ≈ 10.8)
+    brakeRamp: 0.15,        // brakes build up over this long (s)
+    autoStopDecel: 4,       // used when controls are locked at a stop
     reverseAccel: 2.5,      // S held at a standstill walks the bike backwards
     reverseMax: 2.0,        // m/s
-    steerRate: 3.2,         // how fast the steer input ramps in (1/s)
-    steerReturn: 4.5,       // how fast it centres (1/s)
-    maxLatAccel: 11,        // grip limit -> steering gets gentler at speed (m/s²)
-    minTurnRadius: 6,       // tightest turn at walking pace (m)
-    maxLeanDeg: 45,
-    leanRate: 7,            // lean smoothing (1/s)
-    gravity: 9.81,
+    // Grip (friction circle: braking / drive use up lateral grip)
+    grip: 1.1,              // tyre friction coefficient on asphalt
+    shoulderGrip: 0.85,     // × grip on the gravel shoulder
+    offroadGrip: 0.6,       // × grip fully off the road
     offroadDrag: 2.6,       // extra resistance off the asphalt (m/s²)
     offroadDragPerSpeed: 0.13, // extra × speed (1/s)
+    slipGain: 0.22,         // over the limit: outward slide speed (m/s) per m/s² of missing grip (runs wide)
+    slipRate: 4,            // how fast the slide builds / recovers (1/s)
+    slideYawMax: 5,         // visual rear step-out cap (degrees; the wobble rides on top)
+    slideYawGain: 1.1,      // degrees of step-out per m/s² of missing grip
+    slideWobble: 2,         // extra wobble when well over the limit (degrees)
+    slideMinKmh: 12,        // no sliding below this
+    cornerGripKeep: 0.4,    // share of lateral grip always kept under braking (arcade: brake mid-corner = run wide, not straight on)
+    squealFrom: 0.9,        // tyre squeal fades in from this grip use (1 = at the limit)
+    // Lean-led steering: steer -> target lean -> roll spring -> yaw rate = g tan(lean) / v
+    steerRate: 4.5,         // how fast the steer input ramps in (1/s)
+    steerReturn: 4.5,       // how fast it centres (1/s)
+    maxLeanDeg: 45,
+    minTurnRadius: 6,       // tightest turn (m): caps the lean at low speed; direct steering radius when parking
+    leanOmegaLow: 9.5,      // roll spring natural frequency at low speed (rad/s): quick to tip in
+    leanOmegaHigh: 5.2,     // ... at high speed: heavier, a short delay to tip in and to stand back up
+    leanOmegaKmh: [25, 200],// blend range for the two
+    leanDamping: 0.85,      // roll damping ratio (1 = critical; a touch under for a natural settle)
+    directSteerKmh: [8, 15],// below the first speed: direct (parking) steering; above the second: lean-led
+    gravity: 9.81,
     barrier: 20,            // soft barrier distance from the road centre (m)
     crashSpeedKmh: 55,      // hitting the barrier faster than this crashes
     respawnKmh: 30,
     wheelRadius: 0.39,
+    // Suspension (visual + feel): spring-damper on body heave and pitch. Applied to the whole model's body
+    // (any GLB); wheel / fork nodes found by name are kept on the ground / compressed (bike.js rigUnit).
+    susp: {
+      frontZ: 0.86, rearZ: -0.84,   // axle positions along the bike (m)
+      pivotY: 0.55,                 // body pitches about this height (m)
+      heaveHz: 1.6, heaveDamping: 0.42,
+      pitchHz: 1.35, pitchDamping: 0.5,
+      dive: 0.0055,                 // nose-down pitch per m/s² of braking (rad) -> ~3° under a hard stop
+      squat: 0.0035,                // nose-up pitch per m/s² of drive (rad)
+      sag: 0.0028,                  // heave per m/s² of extra vertical load (dips, cornering) (m)
+      maxVertAccel: 14,             // clamp on crest / dip acceleration (m/s²)
+      maxHeave: 0.07, maxPitch: 0.075,
+      asphalt: 0.0018,              // road roughness amplitude (m)
+      swell: 0.009,                 // long gentle undulation (~37 m) amplitude (m)
+      patch: 0.005,                 // patched repairs sit this proud (m)
+      rumble: 0.006,                // rumble bar height (m)
+      offroad: 0.035,               // gravel / grass lump amplitude (m)
+      kerbKick: 0.55,               // body kick (m/s) riding over a town kerb
+      jointKick: 0.22,              // body kick (m/s) on a bridge expansion joint
+      thumpVel: 0.5,                // compression speed (m/s) that plays a suspension thump
+      thumpCool: 0.22,              // min seconds between thumps
+      wheelFollow: 1,               // detected wheel nodes: 1 = fully stay on the ground
+      forkFollow: 0.55,             // detected fork nodes: share of the wheel travel (sliders /lower|slider/ use 1)
+    },
   },
   crash: { fadeOut: 0.6, respawnAt: 2.4, fadeIn: 0.6, slideDecel: 14, fallLean: 1.35 },
   road: {
@@ -275,9 +325,20 @@ const TUNING = {
   stop: { waitSeconds: 60, nearDistance: 15, nearSpeedKmh: 10, missedMessageSeconds: 4.5 },
   camera: {
     distance: 6.2, distancePerSpeed: 0.035, height: 2.3, lookAhead: 5, lookHeight: 1.15,
-    yawFollow: 4.5, posFollow: 9, rollFactor: 0.22, minClearance: 0.9,
+    yawFollow: 4.5, posFollow: 9, rollFactor: 0.25, minClearance: 0.9,
     fovBase: 62, fovSpeed: 14, fovCurve: 1.3,      // M5: +14° at top speed (fovCurve > 1: most of it at high speed)
-    shake: 0.022, shakeOffroad: 0.05, shakeRoll: 0.006, bump: 0.03,   // vibration (m / rad) at top speed, road bumps (m)
+    shake: 0.014, shakeOffroad: 0.05, shakeRoll: 0.004,   // engine / wind vibration (m / rad) at top speed
+    // M6 weight (all scaled by `weight`: 0 = the M5 rigid camera, 1 = default, keep ≤ 1.5 for comfort)
+    weight: 1,
+    pitchLook: 0.012,       // look point drops / rises per m/s² of braking / acceleration (m)
+    surge: 0.035,           // camera drops back under acceleration, closes in under braking (m per m/s²)
+    sway: 0.045,            // camera slides to the outside of a corner (m per m/s² of lateral acceleration)
+    weightLag: 3.2,         // how quickly pitch / surge / sway follow (1/s): lower = more inertia
+    maxLong: 0.35, maxSway: 0.4,   // comfort caps (m)
+    rollLag: 4,             // horizon roll follows rollFactor × lean at this rate (1/s)
+    jolt: 0.55,             // share of the bike body's suspension heave / pitch the camera feels
+    joltRoll: 0.35,         // tiny roll from front / rear compression difference (rad per m)
+    followLagSpeed: 0.35,   // position follow slows by up to this share at top speed (a tiny high-speed delay)
   },
   flow: { seaCardSeconds: 8, playerStartS: 6, legFadeIn: 0.9 },
   lights: { shadowExtent: 40, shadowMapSize: 2048, headlightIntensity: 1400, shadowBias: -0.0002, shadowNormalBias: 0.03, shadowForward: 0.45 },

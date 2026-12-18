@@ -5,6 +5,7 @@ import { laneLateral, laneSign, makeSample } from './road.js';
 import { player } from './bike.js';
 import { onLeadParked } from './main.js';
 import { oncomingClear, trafficAhead } from './traffic.js';
+import { makeSusp, resetSusp, roadBump, stepSusp } from './handling.js';
 
 // ===== SECTION: LEAD RIDER =====
 // Steered along the centre of the correct lane. Phases: ready -> riding -> arriving -> parked (-> leaving).
@@ -12,8 +13,10 @@ const lead = {
   unit: null, s: 0, lat: 0, v: 0, phase: 'ready', readyT: 0,
   lean: 0, yawOff: 0, x: 0, y: 0, z: 0, heading: 0, pitch: 0, wheelAngle: 0, parkS: 0,
   ov: null, ovCool: 0, ovBack: 0,           // M5: vehicle being overtaken, retry cooldown, fast lane-return timer
+  leanV: 0, vPrev: 0, gradePrev: 0, susp: null,   // M6 visual only: roll spring, suspension (handling.js)
 };
 const _ls = makeSample();
+const _lbump = { offW: 0, rumble: 0, patch: 0 };
 
 function resetLead(s) {
   lead.s = s; lead.lat = laneLateral(); lead.v = 0;
@@ -21,7 +24,10 @@ function resetLead(s) {
   lead.lean = 0; lead.yawOff = 0; lead.wheelAngle = 0;
   lead.parkS = world.road.length;
   lead.ov = null; lead.ovCool = 0; lead.ovBack = 0;
+  lead.leanV = 0; lead.vPrev = 0;
+  if (!lead.susp) lead.susp = makeSusp(); else resetSusp(lead.susp);
   syncLeadPose();
+  lead.gradePrev = _ls.grade;
 }
 
 function leadDistanceToPlayer() { return Math.hypot(lead.x - player.x, lead.z - player.z); }
@@ -103,11 +109,34 @@ function updateLead(dt) {
   const tl = lead.phase === 'parked'
     ? Lc.standLean                                         // resting on the side stand
     : clamp(Math.atan((lead.v * lead.v * _ls.kappa) / B.gravity), -maxLean, maxLean);
-  lead.lean += (tl - lead.lean) * damp(lead.phase === 'parked' ? 2.5 : 6, dt);
+  if (lead.phase === 'parked') { lead.lean += (tl - lead.lean) * damp(2.5, dt); lead.leanV = 0; }
+  else {
+    // M6: the same roll spring as the player's bike (visual only: his path is unchanged), so he tips into bends
+    // with a little weight and stands back up the same way
+    const sp = Math.max(0, lead.v);
+    const wn = B.leanOmegaLow + (B.leanOmegaHigh - B.leanOmegaLow) * smoothstep(B.leanOmegaKmh[0] / 3.6, B.leanOmegaKmh[1] / 3.6, sp);
+    lead.leanV += (wn * wn * (tl - lead.lean) - 2 * B.leanDamping * wn * lead.leanV) * dt;
+    lead.lean = clamp(lead.lean + lead.leanV * dt, -maxLean, maxLean);
+  }
   const yo = -Math.atan2(latVel, Math.max(lead.v, 2));
   lead.yawOff += (yo - lead.yawOff) * damp(8, dt);
   lead.wheelAngle = (lead.wheelAngle + (lead.v / B.wheelRadius) * dt) % (Math.PI * 2);
+  updateLeadSuspension(dt);
   syncLeadPose();
+}
+
+// M6 visual: dive into his braking zones, squat pulling away, the road's bumps and crests, like the player's bike.
+function updateLeadSuspension(dt) {
+  if (!lead.susp || dt <= 0) return;
+  const S = TUNING.bike.susp, R = TUNING.road;
+  const aLong = lead.phase === 'parked' ? 0 : (lead.v - lead.vPrev) / dt;
+  lead.vPrev = lead.v;
+  const aVert = lead.v * lead.v * (_ls.grade - lead.gradePrev) / Math.max(0.05, lead.v * dt);
+  lead.gradePrev = _ls.grade;
+  _lbump.offW = smoothstep(R.width / 2 + R.shoulder, R.width / 2 + R.shoulder + 2.5, Math.abs(lead.lat));
+  const moving = lead.phase === 'parked' ? 0 : 1;
+  const uf = roadBump(lead.s + S.frontZ, lead.lat, _lbump) * moving, ur = roadBump(lead.s + S.rearZ, lead.lat, _lbump) * moving;
+  stepSusp(lead.susp, aLong, lead.v > 0.5 ? aVert : 0, lead.lean, uf, ur, dt);
 }
 
 // M5 traffic: follow a slower vehicle in his lane, or overtake it (briefly in the oncoming lane) when the road

@@ -31,6 +31,33 @@ function tfbm(x, y, px, py, seed, oct) {
   return s / n;
 }
 
+// Patched repairs: a few rectangles per road texture tile (metres). Shared with the bike (M6), which feels them.
+let _patches = null;
+function roadPatches() {
+  if (_patches) return _patches;
+  _patches = [];
+  for (let i = 0; i < 4; i++) {
+    const r = (k) => hash2i(i, k, 7101);
+    const lat = lerp(-3.4, 3.4, r(1)), len = lerp(1.2, 5.5, r(2)), wid = lerp(0.8, 2.6, r(3));
+    _patches.push({ lat0: lat - wid / 2, lat1: lat + wid / 2, v0: r(4) * ROAD_TEX_LEN, len, tone: lerp(0.8, 0.9, r(5)) });
+  }
+  return _patches;
+}
+// Is the road point (s, lat) on a patched repair? The texture's v runs s / ROAD_TEX_LEN and the canvas is flipped
+// (flipY), so a canvas row at vm metres is at ROAD_TEX_LEN - vm along the tile.
+function onRoadPatch(s, lat) {
+  const ps = roadPatches();
+  const d = s - Math.floor(s / ROAD_TEX_LEN) * ROAD_TEX_LEN;
+  const vm = ROAD_TEX_LEN - d;
+  for (let i = 0; i < ps.length; i++) {
+    const p = ps[i];
+    if (lat <= p.lat0 || lat >= p.lat1) continue;
+    let dv = vm - p.v0; dv -= Math.floor(dv / ROAD_TEX_LEN) * ROAD_TEX_LEN;
+    if (dv < p.len) return true;
+  }
+  return false;
+}
+
 function finish(tex, wrapS) {
   tex.wrapS = wrapS ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.RepeatWrapping;
@@ -55,12 +82,7 @@ function buildRoadTextures() {
   const bright = new Float32Array(W * H), height = new Float32Array(W * H), rough = new Float32Array(W * H);
   const half = ROAD_TEX_WIDTH / 2;
   // patched repairs: a few rectangles per tile (in metres)
-  const patches = [];
-  for (let i = 0; i < 4; i++) {
-    const r = (k) => hash2i(i, k, 7101);
-    const lat = lerp(-3.4, 3.4, r(1)), len = lerp(1.2, 5.5, r(2)), wid = lerp(0.8, 2.6, r(3));
-    patches.push({ lat0: lat - wid / 2, lat1: lat + wid / 2, v0: r(4) * ROAD_TEX_LEN, len, tone: lerp(0.8, 0.9, r(5)) });
-  }
+  const patches = roadPatches();
   // sealed cracks: wandering thin lines (lateral position as a function of along-distance)
   const cracks = [];
   for (let i = 0; i < 3; i++) cracks.push({ lat: lerp(-3, 3, hash2i(i, 1, 7203)), v0: hash2i(i, 2, 7203) * ROAD_TEX_LEN, len: lerp(3, 9, hash2i(i, 3, 7203)), seed: 7210 + i });
@@ -191,4 +213,4 @@ function getDetailTexture() {
   return TEX.detail;
 }
 
-export { ROAD_TEX_LEN, ROAD_TEX_MEAN, ROAD_TEX_WIDTH, getDetailTexture, getRoadTextures };
+export { ROAD_TEX_LEN, ROAD_TEX_MEAN, ROAD_TEX_WIDTH, getDetailTexture, getRoadTextures, onRoadPatch };

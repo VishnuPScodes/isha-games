@@ -201,6 +201,7 @@ function parkPlayerBike() {
   player.y = terrainHeight(player.x, player.z, s);
   player.heading = _sp.theta;
   player.v = 0; player.steer = 0; player.lean = 0; player.yawRate = 0;
+  player.leanV = 0; player.slipLat = 0; player.slideYaw = 0; player.slideYawV = 0;   // M6
   player.s = s; player.lat = lat;
   player.pitch = Math.atan(_sp.grade);
   mo.standBike = true;

@@ -480,4 +480,4 @@ function disposeAllChunks() {
   world.chunks.clear();
 }
 
-export { FIELD_KINDS, _evSample, blendLand, createLegMaterials, disposeAllChunks, disposeLegMaterials, evalTerrain, fieldCell, landscapeAt, makeLandParams, setupBridges, terrainHeight, updateChunks };
+export { FIELD_KINDS, _evSample, blendLand, createLegMaterials, disposeAllChunks, disposeLegMaterials, evalTerrain, fieldCell, landscapeAt, makeLandParams, roadInfo, setupBridges, terrainHeight, updateChunks };

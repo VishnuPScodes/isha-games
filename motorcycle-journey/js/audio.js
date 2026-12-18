@@ -1,8 +1,9 @@
 import { TUNING } from './config.js';
 import { game, world } from './state.js';
-import { crashFadeAmount, input, player } from './bike.js';
+import { crashFadeAmount, player } from './bike.js';
 import { lead } from './rider.js';
 import { landscapeAt } from './terrain.js';
+import { IDLE_RPM, driveTrain, resetDrive } from './drivetrain.js';
 
 // ===== SECTION: AUDIO =====
 // Everything is synthesised with Web Audio; there are no sound files. The graph is built once, on the
@@ -16,14 +17,14 @@ import { landscapeAt } from './terrain.js';
 //
 // Public API (called by the game): init, setLeg, update, onCrash, pause, resume, stopAll,
 // cue(name, on), setVolume(v), getVolume(). audio.rpm / audio.gear feed the HUD tachometer.
+// M6: the player's gearbox lives on player.drive (drivetrain.js, stepped by the physics so engine braking and the
+// engine note agree); tyre roar follows the surface (asphalt, patches, rumble bars, gravel), a squeal layer follows
+// the grip use, 'thump' plays on big suspension hits, and closing the throttle at high rpm crackles (overrun).
 
 const KIT_LIST = ['temperate', 'alpine', 'desert', 'forest'];
-const GEAR = [0, 112, 80, 60, 47, 38, 31];    // rpm per km/h in gears 1..6 (six-cylinder tourer)
-const IDLE_RPM = 880;
-const MAX_RPM = 7400;
 const CUE_DEDUPE = 0.35;                       // the same one-shot within this many seconds plays once
 
-const audio = { ctx: null, rpm: IDLE_RPM, gear: 1 };
+const audio = { ctx: null, rpm: 880, gear: 1 };      // rpm starts at idle (drivetrain.js IDLE_RPM)
 // Methods are attached with Object.assign so nothing in them is evaluated, or looks evaluated, at load.
 Object.assign(audio, {
   init() { initAudio(); },
@@ -43,8 +44,8 @@ const A = {
   volume: 0.8, paused: false, t: 0,
   leg: null, night: false, dawn: false,
   prevState: '', stateT: 0, lastTick: -1, startAt: 0, stopped: true,
-  drive: { gear: 1, rpm: IDLE_RPM, load: 0, cool: 0, shift: 0 },
-  leadDrive: { gear: 1, rpm: IDLE_RPM, load: 0, cool: 0, shift: 0, lastV: 0 },
+  leadDrive: { gear: 1, rpm: 880, load: 0, cool: 0, shift: 0, lastV: 0 },   // Sadhguru's gearbox (drivetrain.js shape)
+  overrun: 0, offT: 0, popNext: 0, blip: 0,      // M6 overrun crackle: level, time since the throttle closed, next pop time
   engOn: 0, leadOn: 0,
   land: { a: null, b: null, t: 0, nameA: '', nameB: '', kitW: null },
   bedW: { temperate: 0, alpine: 0, desert: 0, forest: 0 },
@@ -262,6 +263,21 @@ function buildWindAndTyres(ctx, n) {
   T.scrubG = gainNode(0, n.envBus);
   T.scrubBp = filt('bandpass', 1300, 1.6, T.scrubG);
   loopNoise(n.white, T.scrubBp);
+  // M6: coarse-surface roar (patches, shoulder, kerbs), rumble-bar drone, tyre squeal
+  T.roughG = gainNode(0, n.envBus);
+  T.roughBp = filt('bandpass', 420, 0.8, T.roughG);
+  loopNoise(n.pink2, T.roughBp);
+  T.rumbleG = gainNode(0, n.envBus);
+  T.rumbleLp = filt('lowpass', 260, 0.9, T.rumbleG);
+  T.rumbleO = osc('square', 40, T.rumbleLp);
+  T.squealG = gainNode(0, n.envBus);
+  T.squealBp = filt('bandpass', 1150, 5, T.squealG);
+  T.squealO = osc('sawtooth', 1080, T.squealBp);
+  T.squealO2 = osc('triangle', 1630, T.squealBp);
+  T.squealLfo = osc('sine', 7.3, gainNode(28, T.squealO.frequency));
+  T.squealNG = gainNode(0.5, T.squealG);
+  loopNoise(n.white2, filt('bandpass', 2300, 2.5, T.squealNG));
+  for (const o of [T.rumbleO, T.squealO, T.squealO2, T.squealLfo]) o.start();
 }
 
 function buildAmbience(ctx, n) {
@@ -303,8 +319,9 @@ function setLegAudio(leg) {
   A.leg = leg;
   A.night = leg.timeOfDay === 'night';
   A.dawn = leg.timeOfDay === 'dawn';
-  A.drive.gear = 1; A.drive.rpm = IDLE_RPM; A.drive.load = 0; A.drive.shift = 0; A.drive.cool = 0;
-  A.leadDrive.gear = 1; A.leadDrive.rpm = IDLE_RPM; A.leadDrive.load = 0; A.leadDrive.lastV = 0;
+  if (player.drive) resetDrive(player.drive);
+  resetDrive(A.leadDrive); A.leadDrive.lastV = 0;
+  A.overrun = 0; A.offT = 0;
   A.engOn = 1; A.leadOn = 1; A.startAt = 0;
   A.lastTick = -1; A.prevState = ''; A.stateT = 0;
   A.timers.bird = rnd(0.5, 2); A.timers.bell = rnd(1, 4); A.timers.cricket = rnd(0.3, 1); A.timers.koel = rnd(4, 10);
@@ -342,31 +359,7 @@ function setVolume(v) {
   if (A.n && !document.hidden) to(A.n.master.gain, masterLevel(), 0.05);
 }
 
-// Gear ratios were tuned for a 160 km/h bike; above ~190 km/h top speed they are stretched so 6th gear tops out
-// at ~6,000 rpm instead of hitting the limiter.
-function gearScale() { return Math.min(1, 190 / Math.max(1, TUNING.bike.topSpeedKmh)); }
-
-// ---------- drivetrain (also feeds the HUD tachometer, so it runs without an AudioContext too) ----------
-function driveTrain(st, kmh, loadIn, dt) {
-  if (dt <= 0) return st.rpm;
-  st.cool = Math.max(0, st.cool - dt);
-  st.shift = Math.max(0, st.shift - dt);
-  st.load += ((st.shift > 0 ? loadIn * 0.2 : loadIn) - st.load) * (1 - Math.exp(-8 * dt));
-  let g = st.gear;
-  kmh *= gearScale();                          // M5: ratios stretched so top gear suits TUNING's top speed
-  if (kmh < 4) g = 1;
-  else if (st.cool <= 0) {
-    const up = 3300 + 2200 * st.load, down = 1650 + 650 * st.load;
-    if (g < 6 && kmh * GEAR[g] > up) { g++; st.cool = 0.5; st.shift = 0.17; }
-    else if (g > 1 && kmh * GEAR[g] < down) { g--; st.cool = 0.5; st.shift = 0.12; }
-  }
-  st.gear = g;
-  const slip = IDLE_RPM + st.load * 1900 * Math.max(0, 1 - kmh / 22);    // clutch slip when pulling away
-  const target = Math.min(MAX_RPM, Math.max(kmh * GEAR[g], slip, IDLE_RPM));
-  const k = st.shift > 0 ? 16 : target > st.rpm ? 5 : 7;
-  st.rpm += (target - st.rpm) * (1 - Math.exp(-k * dt));
-  return st.rpm;
-}
+// (the gearbox, driveTrain(), moved to drivetrain.js in M6: shared with the physics)
 
 // ---------- per frame ----------
 function updateAudio(dt) {
@@ -376,9 +369,9 @@ function updateAudio(dt) {
   if (state !== A.prevState) { onStateChange(A.prevState, state); A.prevState = state; A.stateT = 0; }
   A.stateT += dt;
 
-  const throttle = player.crashed || player.controlsLocked ? 0 : input.throttle;
-  driveTrain(A.drive, kmh, throttle, dt);
-  audio.rpm = A.drive.rpm; audio.gear = A.drive.gear;
+  const st = player.drive;                        // stepped by the physics (bike.js / handling.js)
+  if (A.blip && st) { st.rpm = A.blip; A.blip = 0; }
+  if (st) { audio.rpm = st.rpm; audio.gear = st.gear; }
 
   if (!A.n || A.paused || A.stopped || dt <= 0) return;
   const n = A.n, t = A.t;
@@ -394,7 +387,7 @@ function updateAudio(dt) {
   const envT = state === 'seacard' ? 0 : 1 - 0.85 * fade;
   to(n.envBus.gain, envT, 0.12);
 
-  updatePlayerEngine(n, kmh, dt, state);
+  if (st) updatePlayerEngine(n, kmh, dt, state);
   updateLeadEngine(n, dt);
   updateWindTyres(n, kmh, t);
   updateAmbience(n, dt, t);
@@ -409,7 +402,7 @@ function onStateChange(prev, state) {
 }
 
 function updatePlayerEngine(n, kmh, dt, state) {
-  const E = n.eng, st = A.drive;
+  const E = n.eng, st = player.drive;
   let want = (state === 'riding' || state === 'waiting' || state === 'missed' || state === 'seacard') && !player.crashed;
   if (state === 'stop' && A.stateT < 2.6) want = true;                  // idle a moment, then switch off
   if (state === 'transition' && A.startAt > 0) want = true;              // restarted for the ride on
@@ -428,7 +421,33 @@ function updatePlayerEngine(n, kmh, dt, state) {
   to(E.out.gain, on * (0.1 + 0.07 * rn + 0.08 * load), 0.05);
   to(E.mechG.gain, on * (0.004 + 0.016 * rn), 0.08);
   to(E.mechBp.frequency, 900 + rpm * 0.35, 0.08);
-  to(E.lfoDepth.gain, on * 0.22 * idle, 0.2);
+  // M6 overrun: throttle closed at high rpm -> a burble (the idle LFOs) and random crackles / pops that fade
+  // over a few seconds after the throttle shuts
+  const thr = player.thr || 0;
+  A.offT = thr < 0.15 ? A.offT + dt : 0;
+  const live = (state === 'riding' || state === 'waiting' || state === 'missed') && !player.crashed && st.shift <= 0;
+  const ov = live ? on * (1 - thr) * smooth01(2500, 5200, st.rpm) * (0.25 + 0.75 * Math.exp(-A.offT / 2.2)) : 0;
+  A.overrun += (ov - A.overrun) * (1 - Math.exp(-(ov > A.overrun ? 10 : 3) * dt));
+  to(E.lfoDepth.gain, on * 0.22 * idle + 0.12 * A.overrun, 0.08);
+  if (A.overrun > 0.06) {
+    const now = audio.ctx.currentTime;
+    if (A.popNext < now) A.popNext = now + 0.01;
+    while (A.popNext < now + 0.1) {
+      overrunPop(A.popNext, A.overrun);
+      A.popNext += -Math.log(1 - Math.random()) / (3 + 15 * A.overrun);   // Poisson, up to ~18 pops a second
+    }
+  }
+}
+
+// One overrun pop: a short band-passed crack plus a low exhaust thud.
+function overrunPop(t, level) {
+  const v = voice(1, 0.06);
+  const big = Math.random() < 0.18;
+  const pk = (big ? 0.11 : 0.05) * (0.5 + 0.5 * level) * rnd(0.6, 1);
+  noiseHit(v, A.n.white, t, 0.001, pk, big ? rnd(0.025, 0.05) : rnd(0.006, 0.018), 'bandpass', big ? rnd(500, 900) : rnd(900, 2200), rnd(0.8, 2));
+  const o = envTone(v, 'sine', big ? 78 : 110, t, 0.002, pk * 0.8, big ? 0.07 : 0.035);
+  o.frequency.exponentialRampToValueAtTime(45, t + 0.06);
+  retire(v, 0.3);
 }
 
 function updateLeadEngine(n, dt) {
@@ -466,12 +485,22 @@ function updateWindTyres(n, kmh, t) {
   to(W.buffetG.gain, 0.24 * Math.pow(s, 2.6) * (0.7 + 0.5 * gl * gr), 0.08);
 
   const crashed = player.crashed;
-  const off = player.offroad || 0;
-  const roll = crashed ? 0 : Math.min(kmh / 100, 1.2);
-  to(T.rollG.gain, 0.06 * roll * (1 + 1.4 * off), 0.08);
-  to(T.rollLp.frequency, 110 + kmh * 4 + off * 500, 0.08);
+  const off = player.offroad || 0, rough = crashed ? 0 : player.rough || 0, rumble = crashed ? 0 : player.rumble || 0;
+  const roll = crashed ? 0 : Math.min(kmh / 100, 1.3);
+  // tyre roar: rises with speed; coarser surfaces are louder and brighter
+  to(T.rollG.gain, 0.065 * roll * (1 + 1.4 * off + 0.5 * rough), 0.08);
+  to(T.rollLp.frequency, 110 + kmh * 4 + off * 500 + rough * 260, 0.08);
+  to(T.roughG.gain, 0.05 * rough * Math.min(kmh / 60, 1.2), 0.06);
+  to(T.roughBp.frequency, 300 + kmh * 2.2, 0.1);
   to(T.gravelG.gain, crashed ? 0 : 0.05 * off * Math.min(kmh / 50, 1), 0.08);
-  const br = player.controlsLocked ? 0 : (input.brake ? 0.45 : 0) + (input.hardBrake ? 0.85 : 0);
+  // rumble bars every 1.4 m: a drone at speed / 1.4 Hz
+  to(T.rumbleO.frequency, Math.max(8, kmh / 3.6 / 1.4), 0.03);
+  to(T.rumbleG.gain, 0.07 * rumble * smooth01(8, 40, kmh), 0.03);
+  // squeal near / over the grip limit
+  const sq = crashed ? 0 : player.squeal || 0;
+  to(T.squealG.gain, 0.045 * sq * sq, 0.05);
+  to(T.squealBp.frequency, 1000 + 300 * sq + kmh * 0.6, 0.08);
+  const br = player.controlsLocked ? 0 : (player.brk || 0) * 0.45 + (player.hard || 0) * 0.85;   // M6: ramped brakes
   to(T.scrubG.gain, crashed ? 0 : 0.045 * br * smooth01(3, 22, kmh), 0.06);
 }
 
@@ -757,7 +786,7 @@ const CUES = {
     g.gain.setValueAtTime(0.04, t + 0.5); g.gain.linearRampToValueAtTime(0, t + 0.6);
     o.start(t); o.stop(t + 0.65); am.start(t); am.stop(t + 0.65);
     A.startAt = t + 0.52;
-    A.drive.rpm = 2100;                         // catches with a blip, then settles to idle
+    A.blip = 2100;                              // catches with a blip (applied in updateAudio), then settles to idle
     return 1;
   } },
   // M5 traffic pass-by: a filtered-noise whoosh whose pitch drops as it passes (doppler-ish), panned to the side;
@@ -785,6 +814,17 @@ const CUES = {
     }
     retire(p, dur + 0.3);
     return dur + 0.4;
+  } },
+  // M6 suspension thump on a big hit (kerb, bridge joint, pothole-ish bumps, off-road). arg: compression speed (m/s).
+  thump: { play(t, arg) {
+    const k = Math.min(1, Math.max(0.25, ((typeof arg === 'number' ? arg : 0.8) - 0.3) / 1.2));
+    const v = voice(1, 0.04);
+    const o = envTone(v, 'sine', 72, t, 0.004, 0.16 * k, 0.16);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+    noiseHit(v, A.n.brown, t, 0.003, 0.12 * k, 0.12, 'lowpass', 300, 0.8);
+    noiseHit(v, A.n.white2, t, 0.001, 0.025 * k, 0.03, 'bandpass', 1800, 1.2);    // a faint metallic clack
+    retire(v, 0.5);
+    return 0.5;
   } },
   pageTurn: { play(t) {
     const v = voice(1, 0.05, A.n.uiBus);
