@@ -20,6 +20,7 @@ import { IDLE_RPM, driveTrain, resetDrive } from './drivetrain.js';
 // M6: the player's gearbox lives on player.drive (drivetrain.js, stepped by the physics so engine braking and the
 // engine note agree); tyre roar follows the surface (asphalt, patches, rumble bars, gravel), a squeal layer follows
 // the grip use, 'thump' plays on big suspension hits, and closing the throttle at high rpm crackles (overrun).
+// Journey facts: one-shot 'factChime' when a roadside soil marker is collected (factmarkers.js).
 
 const KIT_LIST = ['temperate', 'alpine', 'desert', 'forest'];
 const CUE_DEDUPE = 0.35;                       // the same one-shot within this many seconds plays once
@@ -745,6 +746,18 @@ const CUES = {
     chime(v, 392, t, 0.05, 1.4);
     chime(v, 587.33, t + 0.18, 0.05, 1.8);
     return 2.2;
+  } },
+  // Journey facts: a roadside soil marker collected. Gentle and warm: a rising G-major arpeggio of soft bells over a
+  // low, lowpassed triangle pad, with plenty of reverb.
+  factChime: { play(t) {
+    const v = voice(0.8, 0.5);
+    [587.33, 783.99, 987.77].forEach((f, i) => chime(v, f, t + i * 0.09, 0.045 - i * 0.006, 1.9));
+    const pad = gainNode(0, filt('lowpass', 700, 0.6, v));
+    const o1 = osc('triangle', 196, pad), o2 = osc('triangle', 293.66, pad);
+    pad.gain.setValueAtTime(0, t); pad.gain.linearRampToValueAtTime(0.03, t + 0.25);
+    pad.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+    o1.start(t); o1.stop(t + 2.5); o2.start(t); o2.stop(t + 2.5);
+    return 2.8;
   } },
   balloonBurner: { play(t) {
     const v = voice(1, 0.3);

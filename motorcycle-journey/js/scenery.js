@@ -9,6 +9,7 @@ import { laneSign, makeSample } from './road.js';
 import { FIELD_KINDS, _evSample, blendLand, evalTerrain, fieldCell, landscapeAt, makeLandParams } from './terrain.js';
 import { ANIMAL_COLOURS } from './fauna.js';
 import { buildRoadside } from './roadside.js';
+import { buildChunkFactMarkers } from './factmarkers.js';
 
 // ===== SECTION: SCENERY =====
 // Per-chunk instanced scenery from the landscape kits, plus the lake water surface.
@@ -412,6 +413,8 @@ function* buildChunkScenery(chunk) {
   if (bd) yield* buildFarmLife(chunk, batches, blocked, blockers, inStop, wet, clear);
   // ---- 5. M5 roadside: posts, signs, lamps, barriers, close hedges and walls, grass tufts and flowers ----
   yield* buildRoadside(chunk, batches);
+  // ---- 6. Journey facts: the roadside soil markers in this chunk (factmarkers.js) ----
+  buildChunkFactMarkers(chunk);
   flushScenery(chunk, batches);
 }
 

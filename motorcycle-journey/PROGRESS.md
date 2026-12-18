@@ -154,3 +154,69 @@ Playtest note: "the road feels too smooth, I was floating, not really riding, li
   - The rear step-out is visual only (the heading and camera are unaffected). The bike does not stand up under braking in a corner; it runs wide instead.
   - Sadhguru has no grip-limit or squeal behaviour (his pacing keeps him well inside the grip).
 
+
+### 2026-12-18 — Journey facts core
+The game now teaches the real 2022 Save Soil journey and soil facts while you ride: roadside soil markers, a fact card, a HUD counter, and a saved journal with an API. The Journal tab, stop cards, sea cards and ending summary are NOT built yet; they are left for the next agent (see "For the next agent" below).
+- **Files:**
+  - New: `js/facts.js` (data), `js/journal.js` (persistence + API), `js/factcard.js` (card + counter UI), `js/factmarkers.js` (3D markers + collection).
+  - Edited:
+    - `main.js`: imports; `setupFactMarkers()` in loadLeg after buildLandmarks; `removeFactMarkers()` in unloadWorld; `clearFactCards()` in goTitle; `updateFactMarkers` after updateLandmarks; `updateFactUi` after updateHud; `initFactUi()` in init; a comment at Start over.
+    - `scenery.js`: `buildChunkFactMarkers(chunk)` after buildRoadside.
+    - `audio.js`: the `factChime` cue.
+    - `index.html`: `#factCount` in `#jInfo`.
+    - `css/style.css`: a block appended at the end.
+- **Content (facts.js):** generated from `content/journey-facts.md` by an extraction script (session scratchpad `facts/extract.mjs <projectDir>`; re-run it after editing the md or its MAP). The script parses every table, keeps only rows with confidence `high`, and fails on any high row that is neither mapped nor listed as a skip. It also fails on text over 160 characters, quote marks, or a bad URL. 41 facts are in: 9 / 9 / 7 / 10 / 6 for legs 1 to 5. The md has 47 high rows; 6 were skipped as duplicates (gm01, gm02, gm08, gm09, gm10, af02). Every medium or ⚠ fact and every quote is excluded.
+  - Text is the md card text, unchanged. `TEXT_OVERRIDE` in the script is the place for honest rewording.
+  - Route honesty: leg 3's facts are the real UAE and Oman stops (after Jordan in 2022). Cappadocia gets geology facts only, since no Cappadocia stop is documented. No fact claims the ride ended at the Isha Yoga Center.
+  - Format: `{ id, leg (0–4 | null = anywhere), kind: 'journey'|'region'|'soil'|'movement', title, text (≤160), source (URL), approved }`. Only `approved: true` facts are shown anywhere. The header comment says the owner may add more after review.
+  - Helper: `getFactsForLeg(leg, includeAnywhere = false)`.
+- **API (journal.js; no DOM or three.js; storage is read lazily on first call):**
+  - `getAllFacts()`: approved facts, in file order.
+  - `getFact(id)`: one approved fact, or null.
+  - `getCollected()`: collected ids, oldest first.
+  - `isCollected(id)`: boolean.
+  - `collectFact(id)`: marks the fact collected and saves it; returns true only if it was new.
+  - `onFactCollected(cb)`: calls cb(fact, stats) on each new collection; returns an unsubscribe function.
+  - `factStats()`: `{ collected, total, byLeg: [{ collected, total }×5], anywhere: { collected, total } }`.
+  - `clearCollectedFacts()`: for testing; not wired to any UI.
+  - `FACTS_KEY` = 'mj_facts'.
+  - UI (factcard.js): `showFactCard(fact, { note })` queues a card (the same fact is never queued twice). Also `clearFactCards()`, `updateFactUi(dt)`, `initFactUi()`, and `SOIL_ICON_SVG` (leaf-over-soil icon markup).
+  - Markers (factmarkers.js): `setupFactMarkers`, `buildChunkFactMarkers`, `updateFactMarkers`, `removeFactMarkers`, `getLegMarkers()` (read-only list: s, lat, fact, done), and `FACT_MARKER_TUNING`.
+- **Persistence:** localStorage `mj_facts` holds a JSON array of ids in collection order. Facts are knowledge, not progress. Continue keeps them, and so do Start over (title) and the ending's Play again / Start over: those clear only `mj_progress`, and nothing asks. Ids of facts later un-approved are kept in storage but left out of the stats.
+- **Markers:**
+  - **Look:** a three-stone cairn (shared Dodecahedron geometry; stone colour per leg) with a wooden post. On top is a slowly turning, double-sided soil emblem: a canvas texture of a leaf over three soil layers inside a glowing green rim. There is an additive halo sprite, and on High a soft additive light column (a ShaderMaterial beam: bright at the base, fades in from about 0.85 × fog.far, at least 380 m, fully on within 55 % of that, and fades out within ~10–30 m of the camera).
+  - **Materials and graphics:** every geometry and material is shared, built once, and never disposed per chunk (meshes are flagged `userData.sharedGeometry`). The emblem and rim glow scale per time of day (above 1 at dawn, sunset and night, so they bloom on High). Low: no beam (checked every frame, so switching the setting mid-leg works), a bigger halo, and no shadows on chunks built afterwards.
+  - **Placement** (deterministic from the leg seed):
+    - count = clamp(round((rideKm×1000 − 450) / 600), 4, 6), which gives 4 / 4 / 6 / 6 / 6;
+    - one per equal span of [150 m, stop − 300 m], jittered within the span and snapped to s = 20k + 5 (between the sign, post and warning-triangle grids);
+    - on the player's (kerb) side, 1.4 m beyond the road edge (lat ±6.6), so never on the road;
+    - never within 30 m of a bridge or over a river channel (evalTerrain `river`), never inside a landmark footprint (+6 m), and at least 140 m apart;
+    - a blocked spot slides along the road in 20 m steps, up to 45 % of a span.
+  - **Binding:** the leg's facts (plus leg: null facts spread over legs by index), facts not yet collected first, then round-robin. Replays therefore show new facts.
+  - **Chunk lifecycle:** markers are built into `chunk.group` by `buildChunkFactMarkers`, and a chunk disposer clears the marker's mesh refs. A marker collected in this run is rebuilt as a bare cairn.
+- **Collection:** in 'riding' / 'waiting', not crashed and not paused. A marker is collected when the player is within 2.5 m along the road of it, or crossed it this frame (so speed never skips it; no crossing test after a jump of over 60 m, such as a respawn), and is within 6.8 m laterally (the whole near half of the road, including the centre line). On collection:
+  - `collectFact`;
+  - `audio.cue('factChime')`, a soft rising G-major bell arpeggio over a low lowpassed pad, with reverb;
+  - `showFactCard` (with the note "Already in your journal" if the fact was already known);
+  - a pooled 32-particle sparkle burst (two Points objects reused, positions updated in place), while the emblem swells and shrinks away, and the halo and beam fade over 1.1 s.
+  - Per frame there are no allocations.
+- **Card:** a glass panel inside `#hud` that slides in from the left at 34 % height (clear of the road centre). It shows a soil icon, a kind label, the title (serif), the text, and "Fact 7 / 41 collected". It stays 8 s, up to 12 s for long text (+0.04 s per character beyond 110), with a 0.55 s slide-out before the next card in the queue (max 6). It hides with `#hud.off` and for photos (`#hud.snap`). The timer runs on dt = 0 while paused. It is cleared on Quit to title.
+- **HUD counter:** `#factCount` (leaf icon + "7/41") in the middle of the journey info row. It pulses on each new collection and hides with the journey bar during stop moments.
+- **Tuning knobs:**
+  - `FM` in factmarkers.js: minCount, maxCount, metresPerMarker, startClear, endClear, minSpacing, bridgeMargin, footprintMargin, edgeOffset, collectLat, collectAlong, spin, beamHeight, beamRadius, beamNear, beamFar, beamFarMin, beamIntensity / emblemGlow per time of day, halo, haloLow, fadeSeconds, sparks, and stone colours per leg.
+  - `TUNE` in factcard.js: baseSeconds, perCharSeconds, longFrom, maxSeconds, outSeconds, maxQueue.
+  - These live in the modules, not config.js.
+- **For the next agent (Sonnet): Journal tab, stop cards, sea cards, ending.** Use only the journal.js / factcard.js APIs; don't read localStorage directly.
+  - **Journal tab (pause menu):** add a "Journal" button to `#pause` and an overlay like `#photos` (menu.js pattern: capture-phase Esc/E while open, uiClick on buttons, `.panel` styles).
+    - Group `getAllFacts()` by leg using `LEGS[i].stop` as headings, with `factStats().byLeg[i]` for "3 / 9" per leg.
+    - Show collected facts in full (title, text, a small "Source" link to `fact.source` with `target="_blank" rel="noopener"`), and uncollected ones as locked placeholders ("Ride past a soil marker on this leg").
+    - Use `SOIL_ICON_SVG` for the icon. Refresh on open; `onFactCollected` isn't needed while paused.
+  - **Stop cards:** at a stop (stops.js / moments.js, or main.js `enterStop`), pick one fact for the leg, e.g. the first uncollected in `getFactsForLeg(i)`, or a 'journey' / 'region' one. Call `collectFact(id)` if it should count, then `showFactCard(fact)`. To avoid covering the moment's subtitles, delay it until the moment is `ready`, or give it its own position (#factCard is left-middle; the subtitles are bottom-centre).
+  - **Sea cards (seacard.js):** the fact text fits under `#seaSub`. Good picks: sea01 ("Three days at sea") for the Muscat → Jamnagar card (leg 4); for the North Sea and Aqaba crossings there is no high-confidence crossing fact, so use a soil fact for the destination leg. Don't call `showFactCard` there (the HUD is hidden during the sea card); render the text into the card's DOM instead.
+  - **Ending (album.js `showEnding`):** add a "What you learned" page or credits lines from `factStats()` ("You collected 23 of 41 Save Soil facts") plus the titles of collected facts (`getCollected().map(getFact)`), and a gentle line that markers on replays show the facts still missing. Don't clear facts on Play again / Start over.
+  - **Adding facts:** add rows to the md (or edit `MAP` in the script) and re-run the extraction, or hand-add entries with `approved: true`. Ids must stay stable (they are saved).
+- **Known gaps:**
+  - Untested in a browser (node --check and the three module checks only). Beam brightness by day, emblem bloom, card position on small screens, and chime level need a playtest.
+  - Markers on the kerb side can sit just in front of a hedge or behind a crash barrier, which is intended (still visible).
+  - Two markers may share a fact on legs with fewer facts than markers (none today).
+  - A card queued at the end of a leg carries over into the next leg's start.

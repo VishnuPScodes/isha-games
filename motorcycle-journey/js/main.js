@@ -24,6 +24,9 @@ import { FAUNA_BUILDERS } from './fauna.js';
 import { buildBridgeStructures, removeBridgeStructures, resetRoadside } from './roadside.js';
 import { buildLandmarks, removeLandmarks, updateLandmarks } from './landmarks.js';
 import { clearTraffic, resetTraffic, updateTraffic } from './traffic.js';
+// Journey facts (roadside soil markers, fact card, HUD counter)
+import { removeFactMarkers, setupFactMarkers, updateFactMarkers } from './factmarkers.js';
+import { clearFactCards, initFactUi, updateFactUi } from './factcard.js';
 
 // ===== SECTION: GAME FLOW =====
 // States: title -> (seacard) -> riding -> waiting -> stop -> transition -> next leg ... -> complete.
@@ -90,6 +93,7 @@ function goTitle() {
   hideCenter(); hideSubtitle(); setPrompt(null);
   setFadeNow(0);
   audio.stopAll();
+  clearFactCards();
   refreshTitle();
   showScreen('title');
 }
@@ -142,6 +146,7 @@ function loadLeg(i) {
   resetLead(TUNING.lead.startS);
   placeStopProps();
   buildLandmarks();                               // M5: registers footprints before scenery is placed
+  setupFactMarkers();                             // journey facts: after landmarks / bridges, before the chunks
   updateChunks(player.s, Infinity);               // synchronous first build
   buildBridgeStructures();
   resetTraffic();
@@ -160,6 +165,7 @@ function loadLeg(i) {
 
 function unloadWorld() {
   clearTraffic();
+  removeFactMarkers();
   removeLandmarks();
   removeBridgeStructures();
   disposeAllChunks();
@@ -326,6 +332,8 @@ function wireButtons() {
     startFrom(saved >= 0 && saved < LEGS.length - 1 ? saved + 1 : 0);
   });
   click('btnStart', () => {
+    // Start over clears only the leg progress; collected journey facts (localStorage 'mj_facts', journal.js) are
+    // knowledge, not progress, so they are kept without asking.
     if (loadProgress() >= 0) clearProgress();
     startFrom(0);
   });
@@ -368,9 +376,11 @@ function frame(now) {
     updateAtmosphere(game.paused ? 0 : dt);
     audio.update(game.paused ? 0 : dt);
     updateLandmarks(game.paused ? 0 : dt);
+    updateFactMarkers(game.paused ? 0 : dt);        // journey facts: spin, collect, sparkle
     renderFrame();                                  // M5: post-processing on High, direct render on Low
   }
   updateHud(game.paused ? 0 : dt);
+  updateFactUi(game.paused ? 0 : dt);              // fact card queue (pauses with the game)
 }
 
 async function init() {
@@ -379,6 +389,7 @@ async function init() {
   $('titleKm').textContent = formatKm(TOTAL_STORY_KM);
   wireButtons();
   initMenus();
+  initFactUi();                                   // fact card + HUD counter (journal.js API)
   game.state = 'title';
   setFadeNow(0);
   refreshTitle();
