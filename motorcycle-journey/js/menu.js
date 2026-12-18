@@ -2,6 +2,7 @@ import { TUNING } from './config.js';
 import { $ } from './util.js';
 import { atmo, renderer, scene } from './scene.js';
 import { audio } from './audio.js';
+import { downloadPhotoPNG, getPhotos, photoFileName } from './photo.js';
 
 // ===== SECTION: MENUS =====
 // Control guide (once before the first ride, and from pause), Settings (volume, graphics; saved to
@@ -91,28 +92,23 @@ function markGraphics() {
   for (const b of $('setGraphics').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === settings.graphics);
 }
 
-async function openPhotos() {
-  let list = [];
-  try {
-    const mod = await import('./photo.js');           // already loaded; getPhotos arrives with M3
-    if (typeof mod.getPhotos === 'function') list = mod.getPhotos() || [];
-  } catch (e) { list = []; }
+function openPhotos() {
+  const list = getPhotos() || [];
   const grid = $('photoGrid');
   grid.textContent = '';
   list.forEach((p, i) => {
-    const url = typeof p === 'string' ? p : (p && (p.url || p.dataURL || p.dataUrl || p.src)) || '';
-    if (!url) return;
-    const caption = (p && typeof p === 'object' && (p.caption || p.title || p.stop || p.place)) || `Photo ${i + 1}`;
+    if (!p || !p.dataURL) return;
+    const caption = p.caption || `Photo ${i + 1}`;
     const fig = document.createElement('figure');
     const img = document.createElement('img');
-    img.src = url; img.alt = caption; img.loading = 'lazy';
+    img.src = p.dataURL; img.alt = caption; img.loading = 'lazy';
     const cap = document.createElement('figcaption');
     const span = document.createElement('span');
     span.textContent = caption;
     const a = document.createElement('a');
-    a.href = url;
-    a.download = `motorcycle-journey-${String(i + 1).padStart(2, '0')}.png`;
+    a.href = '#';
     a.textContent = 'Download PNG';
+    a.addEventListener('click', (e) => { e.preventDefault(); downloadPhotoPNG(p, photoFileName(p, i)); });
     cap.append(span, a);
     fig.append(img, cap);
     grid.appendChild(fig);

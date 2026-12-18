@@ -396,10 +396,7 @@ function updateAudio(dt) {
 }
 
 function onStateChange(prev, state) {
-  if (state === 'seacard') {                       // the sea crossing card: waves, and a horn for the ships
-    startLoop('seaWaves');
-    if (A.leg && /ship|ferry/i.test(A.leg.seaCard || '')) setTimeout(() => { if (game.state === 'seacard') playCue('shipHorn'); }, 900);
-  } else if (prev === 'seacard') stopLoop('seaWaves');
+  // (the sea card's waves and horn are cued by seacard.js)
   if (prev === 'waiting' && state === 'stop') playCue('arrive');
   else if (state === 'missed') playCue('fail');
   else if (prev === 'stop' && state === 'transition') playCue('engineStart');
