@@ -33,10 +33,12 @@ sun.shadow.mapSize.set(TUNING.lights.shadowMapSize, TUNING.lights.shadowMapSize)
   const sc = sun.shadow.camera, e = TUNING.lights.shadowExtent;
   sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.near = 1; sc.far = 420;
 }
-sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.04;
+sun.shadow.bias = TUNING.lights.shadowBias;
+sun.shadow.normalBias = TUNING.lights.shadowNormalBias;
 scene.add(sun, sun.target);
 const sunDir = new THREE.Vector3(0, 1, 0);
+// light-space basis for texel snapping of the shadow frustum (set per time of day)
+const _lsRight = new THREE.Vector3(1, 0, 0), _lsUp = new THREE.Vector3(0, 0, 1), _camFwd = new THREE.Vector3();
 
 // applyTimeOfDay(name): per-leg lighting, sky, stars and fog base. The landscape tint on top of it is
 // applied every frame by updateAtmosphere() (SKY section), so views change smoothly while riding.
@@ -53,6 +55,11 @@ function applyTimeOfDay(name) {
   sun.color.setHex(tod.sunColor);
   sun.intensity = tod.sunIntensity;
   sunDir.set(tod.sunDir[0], tod.sunDir[1], tod.sunDir[2]).normalize();
+  _lsRight.set(0, 1, 0).cross(sunDir).normalize();
+  _lsUp.copy(sunDir).cross(_lsRight).normalize();
+  skyUniforms.uCloud.value = tod.clouds ?? 0.3;
+  skyUniforms.uCloudCol.value.setHex(tod.cloudCol ?? 0xffffff);
+  skyUniforms.uCloudShade.value.setHex(tod.cloudShade ?? 0x8090a0);
   skyUniforms.uSunDir.value.copy(sunDir);
   skyUniforms.uSunColor.value.setHex(tod.sunColor);
   skyUniforms.uGlow.value = tod.glow ?? 0.3;
@@ -65,13 +72,65 @@ function applyTimeOfDay(name) {
   renderer.toneMappingExposure = tod.exposure;
   setHeadlight(!!tod.headlight);
   updateAtmosphere(0);
+  rebuildEnvironment();
 }
 
+// The shadow frustum is centred a little ahead of the player along the view (most of the shadow map lands on what
+// the chase camera sees: a tight, cascade-like near frustum), and snapped to whole shadow texels in light space so
+// shadow edges don't shimmer while riding.
 function updateSunFollow(x, y, z) {
-  const d = 160;
-  sun.position.set(x + sunDir.x * d, y + sunDir.y * d, z + sunDir.z * d);
-  sun.target.position.set(x, y, z);
+  const d = 160, L = TUNING.lights, e = L.shadowExtent;
+  camera.getWorldDirection(_camFwd);
+  _camFwd.y = 0;
+  const fl = _camFwd.length();
+  if (fl > 1e-4) _camFwd.multiplyScalar((e * L.shadowForward) / fl);
+  let cx = x + _camFwd.x, cy = y, cz = z + _camFwd.z;
+  const texel = (2 * e) / L.shadowMapSize;
+  const a = cx * _lsRight.x + cy * _lsRight.y + cz * _lsRight.z, b = cx * _lsUp.x + cy * _lsUp.y + cz * _lsUp.z;
+  const da = Math.round(a / texel) * texel - a, db = Math.round(b / texel) * texel - b;
+  cx += _lsRight.x * da + _lsUp.x * db; cy += _lsRight.y * da + _lsUp.y * db; cz += _lsRight.z * da + _lsUp.z * db;
+  sun.position.set(cx + sunDir.x * d, cy + sunDir.y * d, cz + sunDir.z * d);
+  sun.target.position.set(cx, cy, cz);
   sun.target.updateMatrixWorld();
+}
+
+// ---- M5: global environment map from the current sky (PMREM), rebuilt per leg / time of day ----
+// Every MeshStandardMaterial without its own envMap (road, riders, traffic, guardrails) gets sky-coloured ambient
+// light and reflections from it. The ground half takes a darkened hemisphere-ground colour.
+let _pmrem = null, _envRT = null, _envScene = null;
+const _envUniforms = { uGroundCol: { value: new THREE.Color() } };
+function rebuildEnvironment() {
+  try {
+    if (!_pmrem) _pmrem = new THREE.PMREMGenerator(renderer);
+    if (!_envScene) {
+      _envScene = new THREE.Scene();
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { ...skyUniforms, ..._envUniforms },
+        vertexShader: /* glsl */`
+          varying vec3 vDir;
+          void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: /* glsl */`
+          uniform vec3 uGroundCol;
+          varying vec3 vDir;
+          ${SKY_GLSL}
+          void main() {
+            vec3 d = normalize(vDir);
+            vec3 sky = skyColour(vec3(d.x, max(d.y, 0.0), d.z));
+            vec3 col = mix(uGroundCol, sky, smoothstep(-0.08, 0.02, d.y));
+            gl_FragColor = vec4(col, 1.0);
+          }`,
+        side: THREE.BackSide, depthWrite: false,
+      });
+      _envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), mat));
+    }
+    _envUniforms.uGroundCol.value.copy(hemi.groundColor).multiplyScalar(0.6 * hemi.intensity);
+    const rt = _pmrem.fromScene(_envScene, 0, 0.1, 200);
+    if (_envRT) _envRT.dispose();
+    _envRT = rt;
+    scene.environment = rt.texture;
+  } catch (e) {
+    console.warn('Environment map unavailable', e);
+  }
 }
 
 function onResize() {
@@ -96,6 +155,8 @@ const skyUniforms = {
   uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uAway: { value: new THREE.Color() },
   uSunColor: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   uGlow: { value: 0.3 }, uDisc: { value: 4 }, uDiscCos0: { value: 0.9997 }, uDiscCos1: { value: 0.9999 },
+  // M5 clouds (sky dome only)
+  uTime: { value: 0 }, uCloud: { value: 0.3 }, uCloudCol: { value: new THREE.Color(1, 1, 1) }, uCloudShade: { value: new THREE.Color(0.5, 0.55, 0.6) },
 };
 // Shared sky colour function (also used by the lake to reflect the sky).
 const SKY_GLSL = /* glsl */`
@@ -137,13 +198,41 @@ const skyMaterial = new THREE.ShaderMaterial({
     uniform float uDisc;
     uniform float uDiscCos0;
     uniform float uDiscCos1;
+    uniform float uTime;
+    uniform float uCloud;
+    uniform vec3 uCloudCol;
+    uniform vec3 uCloudShade;
     varying vec3 vDir;
     ${SKY_GLSL}
+    float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float vn(vec2 p) {
+      vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+    }
+    float cfbm(vec2 p) {
+      float s = 0.0, a = 0.5;
+      for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+      return s;
+    }
     void main() {
       vec3 d = normalize(vDir);
       vec3 col = skyColour(d);
       float c = dot(d, uSunDir);
       col += uSunColor * uDisc * smoothstep(uDiscCos0, uDiscCos1, c) * smoothstep(-0.01, 0.02, d.y);
+      // soft procedural clouds on a flat layer, thinning towards the horizon; lit towards the sun
+      if (d.y > 0.0 && uCloud > 0.0) {
+        vec2 uv = d.xz / (d.y + 0.18) * 1.35 + vec2(uTime * 0.006, uTime * 0.0025);
+        float n = cfbm(uv);
+        float n2 = cfbm(uv * 2.7 + 5.1);
+        float cov = smoothstep(1.02 - uCloud, 1.32 - uCloud * 0.6, n * 0.85 + n2 * 0.3);
+        cov *= smoothstep(0.015, 0.16, d.y);
+        float sunF = pow(max(c, 0.0), 6.0);
+        vec3 cc = mix(uCloudShade, uCloudCol, smoothstep(0.35, 0.95, n2 + (1.0 - cov) * 0.4));
+        cc += uSunColor * uGlow * (0.15 + 0.85 * sunF) * 0.35;
+        col = mix(col, cc, cov * 0.88);
+      }
+      // horizon haze (aerial perspective): a brighter, flatter band just above the horizon
+      col = mix(col, uHorizon * 1.04, exp(-max(d.y, 0.0) * 14.0) * 0.3);
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -357,6 +446,7 @@ function updateAtmosphere(dt) {
     u.uSnowCol.value.copy(_atSnow);
     m.position.set(cp.x, cp.y - SKYC.ridgeBelow, cp.z);
   }
+  skyUniforms.uTime.value = atmo.time;
   skyDome.position.copy(cp);
   stars.position.copy(cp);
   if (world.water) world.water.material.uniforms.uTime.value = atmo.time;

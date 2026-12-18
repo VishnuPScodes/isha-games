@@ -1,7 +1,8 @@
 import { LEGS, LEG_STORY_START } from './config.js';
 import { clamp, formatKm } from './util.js';
 import { PLAYABLE_STATES, game, world } from './state.js';
-import { camera, renderer, scene } from './scene.js';
+import { renderer } from './scene.js';
+import { renderFrame } from './post.js';
 import { player } from './bike.js';
 import { audio } from './audio.js';
 
@@ -52,7 +53,7 @@ function takePhoto() {
 
   // the HUD is DOM (never in the canvas), but hide it for the shutter so the moment reads as a photo
   if (ui.hud) ui.hud.classList.add('snap');
-  renderer.render(scene, camera);
+  renderFrame();                                  // the final, post-processed image
   const src = renderer.domElement;
   const k = Math.min(1, MAX_WIDTH / src.width);
   const c = document.createElement('canvas');

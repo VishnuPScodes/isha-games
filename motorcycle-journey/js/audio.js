@@ -1,3 +1,4 @@
+import { TUNING } from './config.js';
 import { game, world } from './state.js';
 import { crashFadeAmount, input, player } from './bike.js';
 import { lead } from './rider.js';
@@ -341,6 +342,10 @@ function setVolume(v) {
   if (A.n && !document.hidden) to(A.n.master.gain, masterLevel(), 0.05);
 }
 
+// Gear ratios were tuned for a 160 km/h bike; above ~190 km/h top speed they are stretched so 6th gear tops out
+// at ~6,000 rpm instead of hitting the limiter.
+function gearScale() { return Math.min(1, 190 / Math.max(1, TUNING.bike.topSpeedKmh)); }
+
 // ---------- drivetrain (also feeds the HUD tachometer, so it runs without an AudioContext too) ----------
 function driveTrain(st, kmh, loadIn, dt) {
   if (dt <= 0) return st.rpm;
@@ -348,6 +353,7 @@ function driveTrain(st, kmh, loadIn, dt) {
   st.shift = Math.max(0, st.shift - dt);
   st.load += ((st.shift > 0 ? loadIn * 0.2 : loadIn) - st.load) * (1 - Math.exp(-8 * dt));
   let g = st.gear;
+  kmh *= gearScale();                          // M5: ratios stretched so top gear suits TUNING's top speed
   if (kmh < 4) g = 1;
   else if (st.cool <= 0) {
     const up = 3300 + 2200 * st.load, down = 1650 + 650 * st.load;
@@ -450,7 +456,7 @@ function updateLeadEngine(n, dt) {
 
 function updateWindTyres(n, kmh, t) {
   const W = n.wind, T = n.tyre;
-  const s = Math.min(kmh / 160, 1.1);
+  const s = Math.min(kmh / TUNING.bike.topSpeedKmh, 1.1);
   const gl = 0.5 + 0.5 * Math.sin(t * 0.71 + 2 * Math.sin(t * 0.23));
   const gr = 0.5 + 0.5 * Math.sin(t * 0.63 + 1.7 + 2 * Math.sin(t * 0.19));
   const fc = 380 + 2300 * s;
@@ -754,6 +760,32 @@ const CUES = {
     A.drive.rpm = 2100;                         // catches with a blip, then settles to idle
     return 1;
   } },
+  // M5 traffic pass-by: a filtered-noise whoosh whose pitch drops as it passes (doppler-ish), panned to the side;
+  // lorries and buses add a low engine growl. arg: { speed (relative, m/s), pan (-1..1), big }.
+  passBy: { play(t, arg) {
+    const o = arg && typeof arg === 'object' ? arg : {};
+    const sp = Math.min(1.6, (o.speed || 25) / 40), big = !!o.big;
+    const dur = (big ? 1.2 : 0.75) / Math.max(0.65, sp);
+    const p = pan(Math.max(-1, Math.min(1, o.pan || 0)) * 0.8, A.n.sfxBus);
+    const g = gainNode(0, p);
+    const bp = filt('bandpass', 1000, 0.7, g);
+    const src = audio.ctx.createBufferSource(); src.buffer = A.n.pink; src.connect(bp);
+    const f0 = (big ? 950 : 1600) * (0.8 + sp * 0.3), f1 = big ? 240 : 450;
+    bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const peak = (big ? 0.3 : 0.2) * Math.min(1, 0.45 + sp * 0.55);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak * 0.45, t + dur * 0.35);
+    g.gain.linearRampToValueAtTime(peak, t + dur * 0.48); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.start(t, Math.random() * Math.max(0.01, src.buffer.duration - dur - 0.2)); src.stop(t + dur + 0.05);
+    if (big) {
+      const lg = gainNode(0, filt('lowpass', 380, 0.7, p));
+      const eo = osc('sawtooth', 110, null); eo.connect(lg);
+      eo.frequency.setValueAtTime(118, t); eo.frequency.exponentialRampToValueAtTime(72, t + dur);
+      lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(0.06, t + dur * 0.45); lg.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      eo.start(t); eo.stop(t + dur + 0.05);
+    }
+    retire(p, dur + 0.3);
+    return dur + 0.4;
+  } },
   pageTurn: { play(t) {
     const v = voice(1, 0.05, A.n.uiBus);
     noiseHit(v, A.n.pink, t, 0.04, 0.05, 0.2, 'bandpass', 3000, 0.8);
@@ -846,7 +878,7 @@ function cueAudio(name, on) {
   const c = CUES[name];
   if (!c || !A.n) return;
   if (c.loop) { if (on === false) stopLoop(name); else startLoop(name); }
-  else if (on !== false) playCue(name);
+  else if (on !== false) playCue(name, on);
 }
 
 export { audio };

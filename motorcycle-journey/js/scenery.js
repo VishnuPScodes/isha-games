@@ -6,7 +6,9 @@ import { world } from './state.js';
 import { SKY_GLSL, fogUniforms, scene, skyUniforms } from './scene.js';
 import { SCENERY_LOD1, getModel, getTemplate } from './models.js';
 import { laneSign, makeSample } from './road.js';
-import { _evSample, blendLand, evalTerrain, landscapeAt, makeLandParams } from './terrain.js';
+import { FIELD_KINDS, _evSample, blendLand, evalTerrain, fieldCell, landscapeAt, makeLandParams } from './terrain.js';
+import { ANIMAL_COLOURS } from './fauna.js';
+import { buildRoadside } from './roadside.js';
 
 // ===== SECTION: SCENERY =====
 // Per-chunk instanced scenery from the landscape kits, plus the lake water surface.
@@ -30,6 +32,7 @@ const _sceneryMats = new Map();
 // share a material with plain meshes (stop props, units) and no shader variants are swapped per frame.
 function sceneryMaterial(mat, tint) {
   const key = `${mat.uuid}|${tint}`;
+  if (mat.userData.shared) return mat;          // M5 glow materials (props.js) are driven per time of day
   let m = _sceneryMats.get(key);
   if (!m) { m = mat.clone(); _sceneryMats.set(key, m); }
   return m;
@@ -81,8 +84,10 @@ function getSceneryParts(name, lod) {
 
 const _scLand = { a: null, b: null, t: 0, nameA: '', nameB: '', kitW: null };
 const _scLp = makeLandParams();
-const _scEv = { h: 0, d: 0, s: 0, lat: 0, roadY: 0 };
-const _scEv2 = { h: 0, d: 0, s: 0, lat: 0, roadY: 0 };
+const _scEv = { h: 0, d: 0, s: 0, lat: 0, roadY: 0, river: 0 };
+const _scEv2 = { h: 0, d: 0, s: 0, lat: 0, roadY: 0, river: 0 };
+const _scFc = { kind: 0, id: 0, cx: 0, cz: 0, edge: 0, along: 0 };
+const _hexC = new THREE.Color();
 const _scS0 = makeSample(), _scS1 = makeSample();
 const _scM = new THREE.Matrix4(), _scQ = new THREE.Quaternion(), _scE = new THREE.Euler(0, 0, 0, 'YXZ');
 const _scP = new THREE.Vector3(), _scV = new THREE.Vector3();
@@ -158,7 +163,12 @@ function* buildChunkScenery(chunk) {
   const s0 = chunk.s0, s1 = chunk.s1;
   const inStop = (s, lat) => s > stopS - 40 && s < stopS + 120 && Math.abs(lat) < SC.stopClear;
   const wet = (h, lat) => !!lk && lat * lk.side > 0 && h < lk.y + 0.5;
+  const fps = world.footprints;
   const blocked = (x, z, r) => {
+    for (let i = 0; i < fps.length; i++) {
+      const b = fps[i], dx = x - b.x, dz = z - b.z, rr = r + b.r;
+      if (dx * dx + dz * dz < rr * rr) return true;
+    }
     for (let i = 0; i < blockers.length; i++) {
       const b = blockers[i], dx = x - b.x, dz = z - b.z, rr = r + b.r;
       if (dx * dx + dz * dz < rr * rr) return true;
@@ -205,23 +215,83 @@ function* buildChunkScenery(chunk) {
         (rng() - 0.5) * 0.03, (rng() - 0.5) * 0.03, 1, 1, 1, 0.9 + rng() * 0.15);
     }
   }
+  // M5 town frontage: 17 m slots on a global s grid, each filled with a terrace, a pair of shops, a semi, a cottage
+  // with a garden, a church (rare) or left as a gap / side street. Setbacks, heights and yaw are jittered so rows
+  // follow the road without ruler lines; set-back houses get a front wall or hedge and sometimes a driveway.
+  const pave = ROAD_EDGE + 3.0;
+  const front = (side, sa, sb, latF, kind, c) => {
+    // a boundary line (garden wall or hedge) in 4 m spans between sa and sb at lateral latF
+    for (let s = sa; s + 3.6 <= sb; s += 4) {
+      road.sample(s, _scS0); road.sample(s + 4, _scS1);
+      const x0 = _scS0.x + _scS0.rx * latF, z0 = _scS0.z + _scS0.rz * latF, x1 = _scS1.x + _scS1.rx * latF, z1 = _scS1.z + _scS1.rz * latF;
+      const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
+      evalTerrain(xm, zm, s + 2, lp, _scEv2);
+      if (_scEv2.river > 0.05) continue;
+      scenePut(batches, kind, true, xm, _scEv2.h, zm, Math.atan2(x1 - x0, z1 - z0), 1, kind === 'hedge' ? 0.55 + rng() * 0.15 : 1, 1, 0, 0, c[0], c[1], c[2], 0.9 + rng() * 0.15);
+    }
+  };
   for (const side of [-1, 1]) {
-    const lat = side * (clear + 4.6);          // a 7 m deep terrace: its front sits just behind the clearance line
     for (let s = Math.ceil(s0 / 17) * 17; s < s1; s += 17) {
-      if (s < 25 || inStop(s, lat)) continue;
+      if (s < 25) continue;
       blendLand(landscapeAt(s, L), lp);
       if (lp.terrace <= 0.01) continue;
       if (valueNoise2(s / 60, side * 3.1, seed + 321) * 0.5 + 0.5 > lp.terrace) continue;
-      if (hash2i(Math.round(s / 17), side, seed + 323) > 0.9) continue;      // side streets
-      road.sample(s, _scS0);
-      const x = _scS0.x + _scS0.rx * lat, z = _scS0.z + _scS0.rz * lat;
-      evalTerrain(x, z, s, lp, ev);
-      if (wet(ev.h, lat)) continue;
+      const slot = Math.round(s / 17), hv = hash2i(slot, side, seed + 323);
+      if (hv > 0.88) continue;                                                  // side streets and gaps
       const land = L.b.houses.terrace >= L.a.houses.terrace ? L.b : L.a;
-      const c = wallColour(land);
-      scenePut(batches, 'house_terrace', true, x, ev.h - 0.15, z, Math.atan2(-side * _scS0.rx, -side * _scS0.rz),
-        1, 0.92 + rng() * 0.16, 1, 0, 0, c[0], c[1], c[2], 0.92 + rng() * 0.12);
-      blockers.push({ x, z, r: 9 });
+      const shopZone = valueNoise2(s / 140, side * 1.7, seed + 327) > 0.15;     // high-street clusters
+      let kind;
+      const u = hash2i(slot, side + 11, seed + 329);
+      if (u < 0.035) kind = 'church';
+      else if (shopZone) kind = u < 0.75 ? 'shops' : 'terrace';
+      else kind = u < 0.42 ? 'terrace' : u < 0.72 ? 'semi' : 'cottage';
+      const depth = kind === 'church' ? 23 : kind === 'terrace' ? 7 : kind === 'shops' ? 8 : kind === 'semi' ? 8.3 : 6;
+      const setback = kind === 'shops' ? 0.2 + rng() * 0.4 : kind === 'terrace' ? 0.3 + rng() * 1.2 : kind === 'church' ? 4 + rng() * 2 : 2.5 + rng() * 3.5;
+      const lat = side * (pave + setback + (kind === 'church' ? 4.9 : depth / 2));     // the church's origin is just behind its tower
+      const sm = s + 8.5 + (rng() - 0.5) * 1.5;
+      if (inStop(sm, lat)) continue;
+      road.sample(sm, _scS0);
+      const x = _scS0.x + _scS0.rx * lat, z = _scS0.z + _scS0.rz * lat;
+      evalTerrain(x, z, sm, lp, ev);
+      if (wet(ev.h, lat) || ev.river > 0.02) continue;
+      const yaw = Math.atan2(-side * _scS0.rx, -side * _scS0.rz) + (rng() - 0.5) * 0.06;
+      const c = wallColour(land), j = 0.92 + rng() * 0.12;
+      if (kind === 'shops') {
+        for (const off of [-3.9, 3.9]) {
+          road.sample(sm + off, _scS1);
+          const xs = _scS1.x + _scS1.rx * lat, zs = _scS1.z + _scS1.rz * lat, cs = wallColour(land);
+          scenePut(batches, 'shop', true, xs, ev.h - 0.15, zs, Math.atan2(-side * _scS1.rx, -side * _scS1.rz), 1, 0.9 + rng() * 0.25, 1, 0, 0, cs[0], cs[1], cs[2], j);
+        }
+      } else if (kind === 'terrace') {
+        scenePut(batches, 'house_terrace', true, x, ev.h - 0.15, z, yaw, 1, 0.88 + rng() * 0.24, 1, 0, 0, c[0], c[1], c[2], j);
+      } else if (kind === 'church') {
+        scenePut(batches, 'church', true, x, ev.h - 0.3, z, yaw, 1, 1, 1, 0, 0, 1, 1, 1, j);
+        blockers.push({ x, z, r: 16 });
+      } else {
+        const name = kind === 'semi' ? 'house_semi' : rng() < 0.6 ? 'house_cottage' : 'house_english';
+        const sc = 0.92 + rng() * 0.14;
+        scenePut(batches, name, true, x, ev.h - 0.15, z, yaw, sc, sc * (0.9 + rng() * 0.2), sc, 0, 0, c[0], c[1], c[2], j);
+        // front boundary (wall or hedge) behind the pavement, with a gap for the gate / drive
+        const drive = rng() < 0.45;
+        const bk = rng() < 0.6 ? 'garden_wall' : 'hedge';
+        const bc = bk === 'hedge' ? [lp.foliage[0], lp.foliage[1], lp.foliage[2]] : wallColour(land);
+        const fl = side * (pave + 0.35);
+        front(side, s + 0.5, s + (drive ? 10 : 7.5), fl, bk, bc);
+        front(side, s + (drive ? 13.5 : 10), s + 17, fl, bk, bc);
+        if (drive) {
+          road.sample(s + 11.7, _scS1);
+          const dl = side * (pave + setback * 0.5 + 0.4);
+          const xd = _scS1.x + _scS1.rx * dl, zd = _scS1.z + _scS1.rz * dl;
+          evalTerrain(xd, zd, s + 11.7, lp, _scEv2);
+          scenePut(batches, 'driveway', true, xd, _scEv2.h - 0.02, zd, Math.atan2(_scS1.rx, _scS1.rz), 1, 1, Math.max(0.3, (setback + 0.8) / 8), 0, 0, 1, 1, 1, 0.9 + rng() * 0.15);
+        }
+        if (rng() < 0.6) {      // a garden shrub or flowers
+          const fx = x + _scS0.tx * (rng() - 0.5) * 8 - side * _scS0.rx * (depth / 2 + setback * 0.5), fz = z + _scS0.tz * (rng() - 0.5) * 8 - side * _scS0.rz * (depth / 2 + setback * 0.5);
+          evalTerrain(fx, fz, sm, lp, _scEv2);
+          scenePut(batches, rng() < 0.5 ? 'flowers' : 'shrub', true, fx, _scEv2.h, fz, rng() * TAU, 1.2, 1.2, 1.2, 0, 0, lp.shrub[0], lp.shrub[1], lp.shrub[2], 1);
+        }
+      }
+      blockers.push({ x, z, r: kind === 'church' ? 16 : 9 });
     }
   }
   yield;
@@ -249,7 +319,7 @@ function* buildChunkScenery(chunk) {
       const dc = lp.chimneys * smoothstep(-0.15, 0.45, fbm2(x / 120, z / 120, seed + 337, 2)) * 1.8;
       if (u >= dh + dc) continue;
       evalTerrain(x, z, sRow, lp, ev);
-      if (ev.d > SC.maxDist || wet(ev.h, ev.lat) || inStop(ev.s, ev.lat)) continue;
+      if (ev.d > SC.maxDist || wet(ev.h, ev.lat) || inStop(ev.s, ev.lat) || ev.river > 0.1) continue;
       if (u < dh) {
         if (ev.d < clear + 7 || ev.d > 260 || blocked(x, z, SC.houseGap / 2)) continue;
         const yaw = Math.atan2(_evSample.x - x, _evSample.z - z) + (rng() - 0.5) * 0.5;
@@ -262,8 +332,23 @@ function* buildChunkScenery(chunk) {
         if (hMax - hMin > 3.2 || wet(hMin, ev.lat)) continue;
         const land = pickLand();
         const c = wallColour(land), sc = 0.92 + rng() * 0.16;
-        scenePut(batches, land.houses.type, ev.d < SC.nearLod + 40, x, hMin - 0.1, z, yaw, sc, sc, sc, 0, 0, c[0], c[1], c[2], 0.9 + rng() * 0.15);
+        let type = land.houses.type;
+        if (type === 'house_english') type = rng() < 0.35 ? 'house_english' : rng() < 0.55 ? 'house_cottage' : 'house_semi';
+        else if (type === 'house_indian') type = ev.d < 45 && rng() < 0.45 ? 'shop_indian' : rng() < 0.45 ? 'house_indian2' : 'house_indian';
+        scenePut(batches, type, ev.d < SC.nearLod + 40, x, hMin - 0.1, z, yaw, sc, sc * (0.9 + rng() * 0.2), sc, 0, 0, c[0], c[1], c[2], 0.9 + rng() * 0.15);
         blockers.push({ x, z, r: SC.houseGap / 2 });
+        // farmyard: a barn or an open shed behind the farmhouse
+        if (lp.farm > 0.05 && rng() < lp.farm * 0.75) {
+          const back = 17 + rng() * 8, ang = yaw + Math.PI + (rng() - 0.5) * 1.2;
+          const bx = x + Math.sin(ang) * back, bz = z + Math.cos(ang) * back;
+          evalTerrain(bx, bz, s, lp, _scEv2);
+          if (_scEv2.d > clear + 10 && _scEv2.river < 0.02 && !wet(_scEv2.h, _scEv2.lat) && !blocked(bx, bz, 8)) {
+            const shed = rng() < 0.4, wood = land.kit === 'alpine' ? [0.32, 0.2, 0.11] : rng() < 0.5 ? [0.36, 0.07, 0.05] : [0.24, 0.22, 0.2];
+            scenePut(batches, shed ? 'farm_shed' : 'barn', _scEv2.d < SC.nearLod + 40, bx, _scEv2.h - 0.2, bz, yaw + (rng() < 0.5 ? 0 : Math.PI / 2) + (rng() - 0.5) * 0.1,
+              1, 0.9 + rng() * 0.2, 1, 0, 0, wood[0], wood[1], wood[2], 0.9 + rng() * 0.15);
+            blockers.push({ x: bx, z: bz, r: 9 });
+          }
+        }
       } else {
         if (ev.d < clear + 18 || blocked(x, z, 4)) continue;
         const sc = 0.65 + rng() * 0.8, sy = sc * (0.85 + rng() * 0.45), c = 0.9 + rng() * 0.18;
@@ -284,16 +369,13 @@ function* buildChunkScenery(chunk) {
       let dt = lp.treeDensity;
       if (dt > 0) {
         dt *= lerp(1, smoothstep(-0.2, 0.4, fbm2(x / 150, z / 150, seed + 341, 2)) * 1.8, lp.cluster);
-        if (lp.fields > 0) {
-          const fx = ((x % 64) + 64) % 64, fz = ((z % 46) + 46) % 46;
-          dt *= lerp(1, Math.min(fx, 64 - fx, fz, 46 - fz) < 3 ? 2.6 : 0.35, lp.fields);   // hedgerows
-        }
+        if (lp.fields > 0) dt *= lerp(1, fieldCell(x, z, seed, _scFc).edge < 3 ? 2.6 : 0.35, lp.fields);   // hedgerows
       }
       const dr = lp.rocks, ds = lp.shrubs;
       if (u >= dt + dr + ds) continue;
       evalTerrain(x, z, sRow, lp, ev);
       const d = ev.d;
-      if (d < clear + 1 || d > SC.maxDist || wet(ev.h, ev.lat) || inStop(ev.s, ev.lat)) continue;
+      if (d < clear + 1 || d > SC.maxDist || wet(ev.h, ev.lat) || inStop(ev.s, ev.lat) || ev.river > 0.25 || (fps.length && blocked(x, z, 2))) continue;
       if (rng() > lerp(SC.nearFactor, 1, smoothstep(clear, clear + SC.rampFull, d))) continue;
       const near = d < SC.nearLod;
       if (u < dt) {
@@ -302,7 +384,7 @@ function* buildChunkScenery(chunk) {
         if (wsum <= 0) continue;
         const k = rng() * wsum;
         const name = k < lp.wBroad ? 'tree_broadleaf' : k < lp.wBroad + lp.wPine ? 'tree_pine' : 'tree_palm';
-        const sc = name === 'tree_pine' ? 0.65 + rng() * 0.65 : 0.7 + rng() * 0.55;
+        const sc = name === 'tree_pine' ? 0.6 + Math.pow(rng(), 0.8) * 0.8 : 0.62 + Math.pow(rng(), 0.8) * 0.75;
         if (d < clear + 3.2 * sc) continue;             // keep the canopy, not just the trunk, off the clearance line
         const v = 0.82 + rng() * 0.32;
         let r = lp.foliage[0] * v * (1 + (rng() - 0.5) * 0.16), g = lp.foliage[1] * v, b = lp.foliage[2] * v * (1 + (rng() - 0.5) * 0.2);
@@ -325,7 +407,69 @@ function* buildChunkScenery(chunk) {
     }
   }
   yield;
+
+  // ---- 4. M5 farmland life: hay bales in stubble fields, herds in pasture / open land ----
+  if (bd) yield* buildFarmLife(chunk, batches, blocked, blockers, inStop, wet, clear);
+  // ---- 5. M5 roadside: posts, signs, lamps, barriers, close hedges and walls, grass tufts and flowers ----
+  yield* buildRoadside(chunk, batches);
   flushScenery(chunk, batches);
+}
+
+const _flLand = { a: null, b: null, t: 0, nameA: '', nameB: '', kitW: null };
+const _flLp = makeLandParams();
+const _flEv = { h: 0, d: 0, s: 0, lat: 0, roadY: 0, river: 0 };
+function* buildFarmLife(chunk, batches, blocked, blockers, inStop, wet, clear) {
+  const road = world.road, seed = world.leg.seed, rng = chunk.rng, bd = chunk.bounds;
+  const lp = _flLp, L = _flLand, ev = _flEv, fc = _scFc;
+  const tries = 26;
+  let animals = 0;
+  for (let i = 0; i < tries; i++) {
+    if ((i & 7) === 7) yield;
+    const x = lerp(bd.xMin, bd.xMax, rng()), z = lerp(bd.zMin, bd.zMax, rng());
+    const sRow = road.sAtZ(z);
+    blendLand(landscapeAt(sRow, L), lp);
+    if (lp.animals <= 0.01 && lp.farm <= 0.01) continue;
+    evalTerrain(x, z, sRow, lp, ev);
+    if (ev.d < clear + 6 || ev.d > TUNING.scenery.maxDist * 0.8 || wet(ev.h, ev.lat) || ev.river > 0.05 || inStop(ev.s, ev.lat)) continue;
+    let kindName = null;
+    if (lp.fields > 0.3) kindName = FIELD_KINDS[fieldCell(x, z, seed, fc).kind].name;
+    const land = rng() < L.t ? L.b : L.a;
+    const hay = kindName === 'stubble' || (kindName === 'wheat' && rng() < 0.3);
+    const graze = kindName ? FIELD_KINDS[fc.kind].graze : true;
+    if (hay && rng() < lp.farm) {
+      // a row of round bales across the field
+      const a = rng() * TAU, n = 3 + ((rng() * 5) | 0);
+      for (let k = 0; k < n; k++) {
+        const bx = x + Math.sin(a) * k * 7 + (rng() - 0.5) * 2, bz = z + Math.cos(a) * k * 7 + (rng() - 0.5) * 2;
+        evalTerrain(bx, bz, sRow, lp, _scEv2);
+        if (_scEv2.d < clear + 3 || blocked(bx, bz, 1.2) || _scEv2.river > 0.05) continue;
+        if (lp.fields > 0.3 && fieldCell(bx, bz, seed, _scFc).edge < 3) continue;
+        const c = 0.85 + rng() * 0.2;
+        scenePut(batches, 'hay_bale', _scEv2.d < TUNING.scenery.nearLod, bx, _scEv2.h - 0.05, bz, rng() * TAU, 1, 1, 1, 0, 0, 0.62 * c, 0.5 * c, 0.24 * c, 1);
+      }
+      continue;
+    }
+    if (!graze || animals >= TUNING.scenery.animalsMax) continue;
+    const dens = lp.animals * (kindName ? 1.6 : 0.8);
+    if (rng() > dens) continue;
+    const type = rng() < 0.8 ? land.animals.type : land.animals.alt;
+    const cols = ANIMAL_COLOURS[type] || ANIMAL_COLOURS.sheep;
+    const herd = type === 'sheep' ? 5 + ((rng() * 8) | 0) : type === 'camel' ? 2 + ((rng() * 4) | 0) : 3 + ((rng() * 5) | 0);
+    const spread = type === 'sheep' ? 14 : type === 'camel' ? 22 : 16;
+    const base = (rng() * cols.length) | 0;
+    for (let k = 0; k < herd && animals < TUNING.scenery.animalsMax; k++) {
+      const ax = x + (rng() - 0.5) * spread * 2, az = z + (rng() - 0.5) * spread * 2;
+      evalTerrain(ax, az, sRow, lp, _scEv2);
+      if (_scEv2.d < clear + 2 || _scEv2.river > 0.05 || wet(_scEv2.h, _scEv2.lat) || blocked(ax, az, 1.5)) continue;
+      if (lp.fields > 0.3 && fieldCell(ax, az, seed, _scFc).edge < 3) continue;
+      _hexC.setHex(cols[rng() < 0.75 ? base : (rng() * cols.length) | 0]);
+      const v = 0.9 + rng() * 0.2, sc = 0.9 + rng() * 0.2;
+      scenePut(batches, rng() < 0.55 ? `${type}_g` : type, _scEv2.d < TUNING.scenery.nearLod * 1.3, ax, _scEv2.h - 0.03, az, rng() * TAU, sc, sc, sc, 0, 0,
+        _hexC.r * v, _hexC.g * v, _hexC.b * v, 1);
+      animals++;
+    }
+    blockers.push({ x, z, r: spread * 0.5 });
+  }
 }
 
 // ---- Lake (per leg): basin parameters used by evalTerrain, and a flat water strip beside the road ----
@@ -429,4 +573,4 @@ function removeWater() {
   world.water = null;
 }
 
-export { buildChunkScenery, buildWater, removeWater, setupLake };
+export { buildChunkScenery, buildWater, flushScenery, getSceneryParts, getWaterMaterial, removeWater, scenePut, setupLake };

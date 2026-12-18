@@ -1,6 +1,7 @@
 import { TUNING } from './config.js';
 import { $ } from './util.js';
 import { atmo, renderer, scene } from './scene.js';
+import { gfx } from './state.js';
 import { audio } from './audio.js';
 import { downloadPhotoPNG, getPhotos, photoFileName } from './photo.js';
 
@@ -26,9 +27,11 @@ function saveSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* storage unavailable */ }
 }
 
-// Low: shadows off, pixel ratio 1, shorter fog / view, fewer chunks ahead, thinner scenery (new chunks).
+// Low: shadows off, pixel ratio 1, shorter fog / view, fewer chunks ahead, thinner scenery (new chunks),
+// M5: no post-processing (bloom, grade, vignette), fewer grass tufts, smaller traffic pool, no road normal map.
 function applyGraphics(level) {
   const low = level === 'low';
+  gfx.low = low;                // M5: no post-processing, thinner props and traffic, no road normal map
   const R = TUNING.road, S = TUNING.scenery;
   if (!('chunksAhead' in GFX_HIGH)) { GFX_HIGH.chunksAhead = R.chunksAhead; GFX_HIGH.maxDist = S.maxDist; GFX_HIGH.nearLod = S.nearLod; GFX_HIGH.nearFactor = S.nearFactor; }
   R.chunksAhead = low ? Math.min(2, GFX_HIGH.chunksAhead) : GFX_HIGH.chunksAhead;

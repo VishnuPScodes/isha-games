@@ -4,12 +4,14 @@ import { world } from './state.js';
 import { laneLateral, laneSign, makeSample } from './road.js';
 import { player } from './bike.js';
 import { onLeadParked } from './main.js';
+import { oncomingClear, trafficAhead } from './traffic.js';
 
 // ===== SECTION: LEAD RIDER =====
 // Steered along the centre of the correct lane. Phases: ready -> riding -> arriving -> parked (-> leaving).
 const lead = {
   unit: null, s: 0, lat: 0, v: 0, phase: 'ready', readyT: 0,
   lean: 0, yawOff: 0, x: 0, y: 0, z: 0, heading: 0, pitch: 0, wheelAngle: 0, parkS: 0,
+  ov: null, ovCool: 0, ovBack: 0,           // M5: vehicle being overtaken, retry cooldown, fast lane-return timer
 };
 const _ls = makeSample();
 
@@ -18,6 +20,7 @@ function resetLead(s) {
   lead.phase = 'ready'; lead.readyT = 0;
   lead.lean = 0; lead.yawOff = 0; lead.wheelAngle = 0;
   lead.parkS = world.road.length;
+  lead.ov = null; lead.ovCool = 0; lead.ovBack = 0;
   syncLeadPose();
 }
 
@@ -60,6 +63,8 @@ function updateLead(dt) {
         vt = cruise * (1 - (1 - Lc.slowFactor) * wait);
       }
       vt = Math.min(vt, cornerLimit(lead.s, lead.v));
+      if (lead.phase === 'riding') vt = trafficPlan(vt, dt);
+      else lead.ov = null;
       const toPark = lead.parkS - lead.s;
       if (toPark < Lc.arriveDistance) lead.phase = 'arriving';
       vt = Math.min(vt, Math.sqrt(2 * Lc.stopDecel * Math.max(0, toPark - 0.3)));
@@ -86,9 +91,11 @@ function updateLead(dt) {
   }
 
   // lateral: lane centre, or the kerb when arriving
-  const latTarget = (lead.phase === 'arriving' || lead.phase === 'parked') ? laneSign() * Lc.parkLateral : laneLateral();
+  const latTarget = (lead.phase === 'arriving' || lead.phase === 'parked') ? laneSign() * Lc.parkLateral : lead.ov ? -laneLateral() : laneLateral();
   const prevLat = lead.lat;
-  lead.lat = approach(lead.lat, latTarget, Lc.latSpeed * dt * clamp(lead.v / 4, 0, 1));
+  lead.ovBack = Math.max(0, lead.ovBack - dt);
+  const latRate = lead.ov || lead.ovBack > 0 ? Lc.overtakeLatSpeed : Lc.latSpeed;
+  lead.lat = approach(lead.lat, latTarget, latRate * dt * clamp(lead.v / 4, 0, 1));
   const latVel = dt > 0 ? (lead.lat - prevLat) / dt : 0;
 
   road.sample(lead.s, _ls);
@@ -101,6 +108,33 @@ function updateLead(dt) {
   lead.yawOff += (yo - lead.yawOff) * damp(8, dt);
   lead.wheelAngle = (lead.wheelAngle + (lead.v / B.wheelRadius) * dt) % (Math.PI * 2);
   syncLeadPose();
+}
+
+// M5 traffic: follow a slower vehicle in his lane, or overtake it (briefly in the oncoming lane) when the road
+// ahead is clear of oncoming traffic for the whole pass plus a margin, and fairly straight.
+function trafficPlan(vt, dt) {
+  const Lc = TUNING.lead, road = world.road, lane = laneLateral();
+  lead.ovCool = Math.max(0, lead.ovCool - dt);
+  const ONCOMING = 34;                                     // assumed oncoming speed (m/s) for the clearance check
+  if (lead.ov) {
+    const o = lead.ov;
+    if (!o.active || o.dir < 0 || lead.s > o.s + o.len / 2 + 12) { lead.ov = null; lead.ovBack = 2.5; }
+    else if (lead.s < o.s - o.len / 2 - 3 && !oncomingClear(lead.s, lead.s + (lead.v + ONCOMING) * 2.2 + 50)) {
+      lead.ov = null; lead.ovCool = 2.5; lead.ovBack = 2.5;   // abort: drop back into the lane behind it
+    } else return Math.max(vt, o.v + 6);
+  }
+  const look = Math.max(60, lead.v * Lc.overtakeLook);
+  const ahead = trafficAhead(lead.s, lane, look);
+  if (!ahead || ahead.v > vt - 1) return vt;
+  const gap = ahead.s - ahead.len / 2 - lead.s;
+  const tPass = (Math.max(0, gap) + ahead.len + 24) / Math.max(4, vt - ahead.v);
+  if (lead.ovCool <= 0 && tPass < 7) {
+    let straight = true;
+    const dist = Math.min(400, vt * tPass + 40);
+    for (let d = 0; d <= dist; d += 20) if (Math.abs(road.kappaAt(lead.s + d)) > 1 / 230) { straight = false; break; }
+    if (straight && oncomingClear(lead.s, lead.s + (vt + ONCOMING) * tPass + Lc.overtakeMargin)) { lead.ov = ahead; return vt; }
+  }
+  return Math.min(vt, Math.max(0, ahead.v + (gap - Lc.followGap) * 0.6));
 }
 
 function syncLeadPose() {

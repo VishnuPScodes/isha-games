@@ -1,10 +1,10 @@
 import { LEGS, TOTAL_STORY_KM, TUNING } from './config.js';
 import { $, approach, formatKm } from './util.js';
 import { PLAYABLE_STATES, game, world } from './state.js';
-import { applyTimeOfDay, camera, rebuildRidges, renderer, scene, updateAtmosphere, updateSunFollow } from './scene.js';
-import { preloadModels } from './models.js';
+import { applyTimeOfDay, rebuildRidges, updateAtmosphere, updateSunFollow } from './scene.js';
+import { preloadModels, registerBuilders } from './models.js';
 import { buildRoad } from './road.js';
-import { createLegMaterials, disposeAllChunks, disposeLegMaterials, updateChunks } from './terrain.js';
+import { createLegMaterials, disposeAllChunks, disposeLegMaterials, setupBridges, updateChunks } from './terrain.js';
 import { buildWater, removeWater, setupLake } from './scenery.js';
 import { createUnit, input, player, resetPlayerOnRoad, setupHeadlight, syncUnit, updatePlayer } from './bike.js';
 import { lead, leadDistanceToPlayer, resetLead, updateLead } from './rider.js';
@@ -17,6 +17,13 @@ import { showEnding } from './album.js';
 import { audio } from './audio.js';
 import { clearProgress, loadProgress, saveProgress } from './save.js';
 import { initMenus, showGuideOnce } from './menu.js';
+// M5 realism and feel
+import { renderFrame } from './post.js';
+import { PROP_BUILDERS } from './props.js';
+import { FAUNA_BUILDERS } from './fauna.js';
+import { buildBridgeStructures, removeBridgeStructures, resetRoadside } from './roadside.js';
+import { buildLandmarks, removeLandmarks, updateLandmarks } from './landmarks.js';
+import { clearTraffic, resetTraffic, updateTraffic } from './traffic.js';
 
 // ===== SECTION: GAME FLOW =====
 // States: title -> (seacard) -> riding -> waiting -> stop -> transition -> next leg ... -> complete.
@@ -125,6 +132,8 @@ function loadLeg(i) {
   world.legIndex = i;
   world.materials = createLegMaterials();
   world.road = buildRoad(leg);
+  world.bridges = setupBridges(leg, world.road);     // M5: before any terrain is evaluated
+  resetRoadside(world.road, leg);
   world.lake = setupLake(leg, world.road);
   rebuildRidges(leg.seed);
   applyTimeOfDay(leg.timeOfDay);
@@ -132,7 +141,10 @@ function loadLeg(i) {
   player.controlsLocked = false;
   resetLead(TUNING.lead.startS);
   placeStopProps();
+  buildLandmarks();                               // M5: registers footprints before scenery is placed
   updateChunks(player.s, Infinity);               // synchronous first build
+  buildBridgeStructures();
+  resetTraffic();
   if (world.lake) world.water = buildWater(world.lake, world.road);
   player.unit.group.visible = true;
   lead.unit.group.visible = true;
@@ -147,7 +159,12 @@ function loadLeg(i) {
 }
 
 function unloadWorld() {
+  clearTraffic();
+  removeLandmarks();
+  removeBridgeStructures();
   disposeAllChunks();
+  world.bridges = [];
+  world.roadside = null;
   removeStopProps();
   removeWater();
   world.lake = null;
@@ -324,6 +341,7 @@ function frame(now) {
         updateLead(h);
       }
     }
+    if (world.road) updateTraffic(dt);
     updateFlow(dt);
     updateFade(dt);
   }
@@ -336,12 +354,14 @@ function frame(now) {
     updateSunFollow(player.x, player.y, player.z);
     updateAtmosphere(game.paused ? 0 : dt);
     audio.update(game.paused ? 0 : dt);
-    renderer.render(scene, camera);
+    updateLandmarks(game.paused ? 0 : dt);
+    renderFrame();                                  // M5: post-processing on High, direct render on Low
   }
   updateHud(game.paused ? 0 : dt);
 }
 
 async function init() {
+  registerBuilders({ ...PROP_BUILDERS, ...FAUNA_BUILDERS });   // M5 generated models (scenery parts)
   buildJourneyTicks();
   $('titleKm').textContent = formatKm(TOTAL_STORY_KM);
   wireButtons();

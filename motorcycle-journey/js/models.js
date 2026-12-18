@@ -830,4 +830,10 @@ function getModel(name) {
   return obj;
 }
 
-export { SCENERY_LOD1, getModel, getTemplate, preloadModels };
+// M5: other modules (props.js, fauna.js) add generated models by name; they are then usable as scenery parts.
+function registerBuilders(map) { Object.assign(FALLBACK_BUILDERS, map); }
+
+export {
+  SCENERY_LOD1, addBox, addEllipsoid, addLimb, addMesh, addRBox, addSlabRoof, addWindow, fromPositions, gablePrism, getModel,
+  getTemplate, hipRoof, jitterGeometry, lamMat, preloadModels, registerBuilders, shadeGeometry, stdMat, tintMesh,
+};

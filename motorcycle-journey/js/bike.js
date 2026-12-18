@@ -9,6 +9,7 @@ import { terrainHeight } from './terrain.js';
 import { resetCamera } from './camera.js';
 import { showCenter } from './hud.js';
 import { audio } from './audio.js';
+import { barrierAt } from './roadside.js';
 
 // ===== SECTION: BIKE =====
 // Arcade bike: player state, handling, off-road friction, soft barrier, crash/respawn, unit assembly.
@@ -164,6 +165,25 @@ function updatePlayer(dt) {
     player.v *= 0.5;
   }
   let lat = _ps.lat;
+  // M5 roadside lines (roadside.js): crash barriers, walls and bridge parapets are hard (a fast, steep hit crashes),
+  // hedges are soft; otherwise the bike scrapes along the line, turned back along the road and slowed.
+  {
+    const side = lat >= 0 ? 1 : -1, br = barrierAt(player.s, side), lim = br.lat - 0.45;
+    if (br.lat < Infinity && Math.abs(lat) > lim && Math.abs(player.lat) <= lim + 0.6) {
+      const RS = TUNING.roadside;
+      const rel = wrapAngle(player.heading - _ps.theta);
+      const toward = -player.v * Math.sin(rel) * side;
+      if (br.hard && toward * 3.6 > RS.hardCrashLatKmh && Math.abs(player.v) * 3.6 > 40) { player.lat = lat; startCrash(); return; }
+      player.x = _ps.x + _ps.rx * side * lim;
+      player.z = _ps.z + _ps.rz * side * lim;
+      lat = side * lim;
+      if (toward > 0) {
+        const targetH = Math.abs(rel) < Math.PI / 2 ? _ps.theta : _ps.theta + Math.PI;
+        player.heading = wrapAngle(player.heading + wrapAngle(targetH - player.heading) * damp(6, dt));
+      }
+      player.v = Math.sign(player.v) * Math.max(0, Math.abs(player.v) - RS.scrapeDrag * (br.hard ? 1 : 0.6) * dt);
+    }
+  }
   const bar = B.barrier;
   if (Math.abs(lat) > bar) {
     if (Math.abs(player.v) * 3.6 > B.crashSpeedKmh) { player.lat = lat; startCrash(); return; }
@@ -238,4 +258,4 @@ function crashFadeAmount() {
   return 0;
 }
 
-export { crashFadeAmount, createUnit, input, player, resetPlayerOnRoad, setHeadlight, setupHeadlight, syncUnit, updatePlayer };
+export { crashFadeAmount, createUnit, input, player, resetPlayerOnRoad, setHeadlight, setupHeadlight, startCrash, syncUnit, updatePlayer };
