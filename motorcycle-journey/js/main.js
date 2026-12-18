@@ -195,14 +195,24 @@ function onLeadParked() {
 
 function enterStop() {
   game.state = 'stop';
+  $('#skipStop')?.classList.remove('hidden');
   player.controlsLocked = true;
   saveProgress(world.legIndex);
   hideCenter();
   startStopMoment(world.legIndex);
 }
 
+// Skip the rest of a stop's moment (Q or the on-screen button) and ride on to the next leg.
+function skipStop() {
+  if (game.paused || game.state !== 'stop') return;
+  stopMoment.ready = true;
+  audio.stopAll?.();               // end any moment loops (campfire, sea waves) cut short by the skip
+  rideOn();
+}
+
 function rideOn() {
   if (game.state !== 'stop' || !stopMoment.ready) return;
+  $('#skipStop')?.classList.add('hidden');
   endStopMoment();
   game.state = 'transition';
   const next = world.legIndex + 1;
@@ -298,7 +308,9 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyE' && !game.paused && game.state === 'seacard') game.seaT = Math.max(game.seaT, TUNING.flow.seaCardSeconds);
   else if (e.code === 'KeyE' && !game.paused) rideOn();
   else if (e.code === 'KeyP' && !game.paused) takePhoto();
+  else if (e.code === 'KeyQ') skipStop();
 });
+document.addEventListener('click', (e) => { if (e.target.closest?.('#skipStop')) skipStop(); });
 window.addEventListener('keyup', (e) => { keys.delete(e.code); });
 function autoPause() {
   keys.clear();

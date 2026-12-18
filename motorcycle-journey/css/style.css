@@ -312,3 +312,11 @@ input[type=range] { flex: 1; accent-color: var(--accent); height: 22px; cursor: 
 .cr-total { margin-top: 12px; font-size: 17px; color: var(--ink-dim); }
 .cr-thanks { font-size: clamp(24px, 3.4vw, 36px); font-weight: 600; }
 .credits-end { position: absolute; inset: 0; justify-content: center; display: flex; flex-direction: column; align-items: center; gap: 16px; animation: seaIn 1s ease both; }
+
+/* Skip button for stop moments */
+#skipStop { position: fixed; right: 24px; bottom: 24px; z-index: 40; pointer-events: auto; cursor: pointer;
+  font: inherit; font-size: 14px; color: #fff; padding: 7px 14px; border-radius: 18px;
+  background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.25); opacity: .8; transition: opacity .2s; }
+#skipStop:hover { opacity: 1; }
+#skipStop kbd { font-family: inherit; font-weight: 700; color: var(--accent-2, #f4c27a); margin-left: 4px; }
+#skipStop.hidden { display: none; }
