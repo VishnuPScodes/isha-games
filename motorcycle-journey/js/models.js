@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { renderer } from './scene.js';
 import { MODEL_CONFIG, TUNING } from './config.js';
 import { clamp, hash2i, lerp, withTimeout } from './util.js';
 import { RIG, applyRidePose } from './figures.js';
@@ -745,6 +747,34 @@ function normaliseModel(root, cfg) {
   return pivot;
 }
 
+// Loaded GLB models use PBR (metal/roughness) materials. Without an environment map, metallic
+// surfaces have nothing to reflect and render almost black, so give them a soft studio environment.
+let _envMap = null;
+function getEnvMap() {
+  if (!_envMap) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    _envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+  }
+  return _envMap;
+}
+function applyEnvironment(root) {
+  const env = getEnvMap();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (!m || !m.isMeshStandardMaterial) continue;
+      m.envMap = env;
+      m.envMapIntensity = 0.85;
+      if (m.name === 'moto_body') {          // untextured paint: give it real car-paint values
+        m.metalness = 0.45; m.roughness = 0.32;
+      }
+      m.needsUpdate = true;
+    }
+  });
+}
+
 async function preloadModels(timeoutMs = TUNING.models.loadTimeoutMs) {
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);   // models compressed with gltf-transform (meshopt)
@@ -756,10 +786,13 @@ async function preloadModels(timeoutMs = TUNING.models.loadTimeoutMs) {
       gltf = await withTimeout(loader.loadAsync(`models/${name}.glb`), timeoutMs);
     } catch (e) {
       gltf = null;   // missing or slow file: the generated fallback is used
+      if (!/404|Not Found|fetch/i.test(String(e && e.message))) console.warn(`Model ${name}.glb failed to load, using fallback:`, e);
     }
+    if (gltf) console.info(`Model ${name}.glb loaded`);
     if (!gltf || !gltf.scene) return;
     try {
       const obj = normaliseModel(gltf.scene, cfg);
+      applyEnvironment(obj);
       let skinned = false;
       obj.traverse((o) => {
         if (o.isSkinnedMesh) skinned = true;

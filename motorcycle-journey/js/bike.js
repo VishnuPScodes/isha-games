@@ -13,6 +13,15 @@ import { audio } from './audio.js';
 // ===== SECTION: BIKE =====
 // Arcade bike: player state, handling, off-road friction, soft barrier, crash/respawn, unit assembly.
 const LEAD_PAINT = 0x7d8187;
+// Body paint for a loaded bike model (its 'moto_body' material has no texture).
+const MODEL_PAINT = { player: 0x1d3557, lead: 0xe9e6df };
+function paintModelBody(root, hex) {
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material || o.material.name !== 'moto_body') return;
+    o.material = o.material.clone();
+    o.material.color.setHex(hex);
+  });
+}
 const input = { throttle: 0, brake: false, hardBrake: false, steer: 0 };   // filled by GAME FLOW (readInput)
 
 const player = {
@@ -43,6 +52,7 @@ function createUnit(isLead) {
   group.rotation.order = 'YXZ';     // yaw, then pitch, then lean (roll)
   const bike = getModel('bike');
   if (isLead && !bike.userData.fromFile) tintPaint(bike, LEAD_PAINT);
+  if (bike.userData.fromFile) paintModelBody(bike, isLead ? MODEL_PAINT.lead : MODEL_PAINT.player);
   group.add(bike);
   const riderName = isLead ? 'lead_rider' : 'rider';
   const rider = getModel(riderName);
