@@ -26,6 +26,26 @@ const P = {
 const _rawFog = new THREE.Color();
 const _sz = new THREE.Vector2();
 
+// Some GPUs (notably Apple silicon with half-float targets) produce Inf/NaN for very bright pixels (sun glow,
+// specular highlights). Bloom then smears that one bad pixel over the whole frame and the screen flashes black.
+// This pass runs right after the scene render and replaces non-finite values and clamps extreme HDR values.
+const SanitizeShader = {
+  uniforms: { tDiffuse: { value: null }, uMax: { value: 64.0 } },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse;
+    uniform float uMax;
+    varying vec2 vUv;
+    float fin(float v) { return (v != v || v > 1e30 || v < -1e30) ? 0.0 : v; }
+    void main() {
+      vec4 t = texture2D(tDiffuse, vUv);
+      vec3 c = vec3(fin(t.r), fin(t.g), fin(t.b));
+      gl_FragColor = vec4(clamp(c, 0.0, uMax), 1.0);
+    }`,
+};
+
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uGain: { value: new THREE.Vector3(1, 1, 1) }, uSat: { value: 1 }, uContrast: { value: 1 },
@@ -63,7 +83,8 @@ const GradeShader = {
       col = pow(col / 0.18, vec3(uContrast)) * 0.18;           // contrast around mid grey (scene-linear)
       float vig = smoothstep(0.85, 0.25, r * (1.0 + uSpeed * 0.35));
       col *= mix(1.0, vig, uVig + uSpeed);
-      gl_FragColor = vec4(col, tex.a);
+      if (col.r != col.r || col.g != col.g || col.b != col.b) col = vec3(0.0);
+      gl_FragColor = vec4(max(col, 0.0), tex.a);
     }`,
 };
 
@@ -80,7 +101,9 @@ function ensurePost() {
     P.bloom.setSize = (w, h) => bloomSetSize(Math.max(2, w * 0.5), Math.max(2, h * 0.5));   // its chain starts at 1/4 res
     P.grade = new ShaderPass(GradeShader);
     P.output = new OutputPass();
+    P.sanitize = new ShaderPass(SanitizeShader);
     P.composer.addPass(P.renderPass);
+    P.composer.addPass(P.sanitize);
     P.composer.addPass(P.bloom);
     P.composer.addPass(P.grade);
     P.composer.addPass(P.output);
