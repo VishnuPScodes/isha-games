@@ -232,7 +232,7 @@ const TUNING = {
     engineBrakeMax: 3.2,    // cap on engine braking (m/s²)
     engineBrakeKmh: [6, 22],// clutch fully engaged (engine braking on) between these speeds
     brake: 5.6,             // S / ↓ (m/s²), plus engine braking (~7-8 m/s² in total)
-    hardBrake: 9.8,         // Space (m/s²): with engine braking it reaches the grip limit (grip × gravity ≈ 10.8)
+    hardBrake: 13,          // Space (m/s²): with engine braking it reaches the grip limit (grip × gravity ≈ 10.8)
     brakeRamp: 0.15,        // brakes build up over this long (s)
     autoStopDecel: 4,       // used when controls are locked at a stop
     reverseAccel: 2.5,      // S held at a standstill walks the bike backwards
