@@ -238,23 +238,23 @@ const TUNING = {
     reverseAccel: 2.5,      // S held at a standstill walks the bike backwards
     reverseMax: 2.0,        // m/s
     // Grip (friction circle: braking / drive use up lateral grip)
-    grip: 1.4,              // tyre friction coefficient on asphalt
-    shoulderGrip: 0.9,      // × grip on the gravel shoulder
-    offroadGrip: 0.7,       // × grip fully off the road
+    grip: 1.8,              // tyre friction coefficient on asphalt
+    shoulderGrip: 0.95,     // × grip on the gravel shoulder
+    offroadGrip: 0.8,       // × grip fully off the road
     offroadDrag: 2.6,       // extra resistance off the asphalt (m/s²)
     offroadDragPerSpeed: 0.13, // extra × speed (1/s)
-    slipGain: 0.12,         // over the limit: outward slide speed (m/s) per m/s² of missing grip (runs wide)
+    slipGain: 0.06,         // over the limit: outward slide speed (m/s) per m/s² of missing grip (runs wide)
     slipRate: 4,            // how fast the slide builds / recovers (1/s)
     slideYawMax: 5,         // visual rear step-out cap (degrees; the wobble rides on top)
-    slideYawGain: 1.1,      // degrees of step-out per m/s² of missing grip
+    slideYawGain: 0.5,      // degrees of step-out per m/s² of missing grip
     slideWobble: 2,         // extra wobble when well over the limit (degrees)
     slideMinKmh: 12,        // no sliding below this
-    cornerGripKeep: 0.65,    // share of lateral grip always kept under braking (arcade: brake mid-corner = run wide, not straight on)
-    squealFrom: 0.95,        // tyre squeal fades in from this grip use (1 = at the limit)
+    cornerGripKeep: 0.85,    // share of lateral grip always kept under braking (arcade: brake mid-corner = run wide, not straight on)
+    squealFrom: 0.97,        // tyre squeal fades in from this grip use (1 = at the limit)
     // Lean-led steering: steer -> target lean -> roll spring -> yaw rate = g tan(lean) / v
     steerRate: 4.5,         // how fast the steer input ramps in (1/s)
     steerReturn: 4.5,       // how fast it centres (1/s)
-    maxLeanDeg: 45,
+    maxLeanDeg: 52,
     minTurnRadius: 6,       // tightest turn (m): caps the lean at low speed; direct steering radius when parking
     leanOmegaLow: 9.5,      // roll spring natural frequency at low speed (rad/s): quick to tip in
     leanOmegaHigh: 5.2,     // ... at high speed: heavier, a short delay to tip in and to stand back up
