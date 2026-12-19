@@ -10,6 +10,7 @@ import { FIELD_KINDS, _evSample, blendLand, evalTerrain, fieldCell, landscapeAt,
 import { ANIMAL_COLOURS } from './fauna.js';
 import { buildRoadside } from './roadside.js';
 import { buildChunkFactMarkers } from './factmarkers.js';
+import { buildChunkBanners } from './banners.js';
 import { CAM, SOFT, SOLID, addBox, addCircle, removeOwner } from './collide.js';
 import { registerAnimal } from './herd.js';
 
@@ -491,6 +492,9 @@ function* buildChunkScenery(chunk) {
   yield* buildRoadside(chunk, batches);
   // ---- 6. Journey facts: the roadside soil markers in this chunk (factmarkers.js) ----
   buildChunkFactMarkers(chunk);
+  // ---- 7. Save Soil flags, billboards, cross-road banners and bunting (banners.js; after the shapes above) ----
+  yield;
+  buildChunkBanners(chunk);
   flushScenery(chunk, batches);
 }
 

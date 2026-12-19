@@ -4,14 +4,15 @@ import { atmo, renderer, scene } from './scene.js';
 import { gfx } from './state.js';
 import { audio } from './audio.js';
 import { downloadPhotoPNG, getPhotos, photoFileName } from './photo.js';
+import { setFactCardMode } from './factcard.js';
 
 // ===== SECTION: MENUS =====
-// Control guide (once before the first ride, and from pause), Settings (volume, graphics; saved to
+// Control guide (once before the first ride, and from pause), Settings (volume, graphics, fact cards; saved to
 // localStorage) and the Photos gallery (from pause). The title, pause and complete screens and the
 // game flow stay in main.js; these panels open above them as overlays (z-index 12).
 // Everything is set up inside initMenus(), called from init() in main.js (load-order rule).
 const SETTINGS_KEY = 'mj_settings';
-const settings = { volume: 0.8, graphics: 'high', guideSeen: false };
+const settings = { volume: 0.8, graphics: 'high', factCards: 'compact', guideSeen: false };
 const menu = { open: null, guideCb: null, wired: false };
 const GFX_HIGH = {};          // TUNING values captured before the first Low switch, restored by High
 
@@ -20,6 +21,7 @@ function loadSettings() {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
     if (typeof s.volume === 'number' && s.volume >= 0 && s.volume <= 1) settings.volume = s.volume;
     if (s.graphics === 'low' || s.graphics === 'high') settings.graphics = s.graphics;
+    if (s.factCards === 'compact' || s.factCards === 'off') settings.factCards = s.factCards;
     settings.guideSeen = !!s.guideSeen;
   } catch (e) { /* storage unavailable or corrupt: defaults */ }
 }
@@ -89,10 +91,15 @@ function openSettings() {
   $('setVolume').value = String(pct);
   $('setVolumeVal').textContent = String(pct);
   markGraphics();
+  markFactCards();
   openOverlay('settings');
 }
 function markGraphics() {
   for (const b of $('setGraphics').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === settings.graphics);
+}
+
+function markFactCards() {
+  for (const b of $('setFactCards').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === settings.factCards);
 }
 
 function openPhotos() {
@@ -127,6 +134,7 @@ function initMenus() {
   loadSettings();
   audio.setVolume(settings.volume);
   applyGraphics(settings.graphics);
+  setFactCardMode(settings.factCards);
 
   const click = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', (e) => { e.currentTarget.blur(); fn(); }); };
   click('btnTitleControls', showGuide);
@@ -151,6 +159,15 @@ function initMenus() {
       settings.graphics = b.dataset.v;
       markGraphics();
       applyGraphics(settings.graphics);
+      saveSettings();
+    });
+  }
+  for (const b of $('setFactCards').querySelectorAll('button')) {
+    b.addEventListener('click', () => {
+      if (settings.factCards === b.dataset.v) return;
+      settings.factCards = b.dataset.v;
+      markFactCards();
+      setFactCardMode(settings.factCards);
       saveSettings();
     });
   }

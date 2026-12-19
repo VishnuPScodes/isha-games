@@ -25,7 +25,17 @@ import { herdContact } from './herd.js';
 // (crash.js: a visible spill, then getting back on; no fade, no respawn). Vehicles: traffic.js (momentum exchange).
 // M6: the riding model itself (longitudinal, lean-led steering, grip, suspension) is in handling.js; this file
 // feeds it the controls and the surface under the wheels, moves the bike, and draws the suspension on the model.
-const LEAD_PAINT = 0x7d8187;
+// Sadhguru's bike is an earthy "Save Soil green", so it reads clearly apart from the player's (red / black on the
+// loaded model, blue on the generated one).
+const LEAD_PAINT = 0x2f6b3a;
+const LEAD_PAINT_TUNE = {
+  colour: 0x2f6b3a,       // the main red of the paint texture maps exactly to this (other shades keep their luminance ratio)
+  flake: 0x5d9a66,        // lighter metallic flake speckle
+  flakeAmount: 0.22,      // share of the flake colour on a flake texel (fades out with distance to avoid shimmer)
+  flakeScale: 700,        // flake cells per texture width
+  metalness: 0.42, roughness: 0.3,   // painted texels only (metallic paint under the env map)
+  minShare: 0.12,         // a textured material is "the paint" if at least this share of its texels is red paint
+};
 // Body paint for a loaded bike model (its 'moto_body' material has no texture).
 const MODEL_PAINT = { player: 0x1d3557, lead: 0xe9e6df };
 function paintModelBody(root, hex) {
@@ -34,6 +44,98 @@ function paintModelBody(root, hex) {
     o.material = o.material.clone();
     o.material.color.setHex(hex);
   });
+}
+
+// Lead bike (loaded model): its red bodywork is in a textured material (bike.glb: 'base_mesh', a red / black atlas).
+// Any textured standard material whose base-colour map is mostly saturated red gets a clone with a hue-selective
+// shader: red-paint texels are remapped to LEAD_PAINT_TUNE.colour at their own relative luminance (shading baked in
+// the texture survives), with a faint metallic flake; black, chrome, tyres and lights are untouched. Returns false if
+// no such material exists (a future bike.glb), and the caller tints 'moto_body' instead.
+const RED_PAINT_GLSL = `
+float leadPaintMask(vec3 c) {
+  float mx = max(c.r, max(c.g, c.b));
+  float sat = (c.r - max(c.g, c.b)) / max(c.r, 1e-4);      // 1 for pure red, low for orange, grey, white
+  return step(mx, c.r) * smoothstep(0.55, 0.8, sat) * smoothstep(0.012, 0.05, c.r);
+}
+float leadFlake(vec2 uv) { return fract(sin(dot(floor(uv), vec2(12.9898, 78.233))) * 43758.5453); }
+`;
+function redPaintShare(tex) {
+  const img = tex && tex.image;
+  if (!img || !(img.width > 0) || typeof document === 'undefined') return 0;
+  try {
+    const n = 48, cv = document.createElement('canvas');
+    cv.width = n; cv.height = n;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, n, n);
+    const d = g.getImageData(0, 0, n, n).data;
+    let red = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], mx = Math.max(d[i + 1], d[i + 2]);
+      if (r > 40 && (r - mx) / r > 0.65) red++;
+    }
+    return red / (n * n);
+  } catch (e) { return 0; }   // unreadable image: treat as not paint
+}
+function refLuminance(hexR, hexG, hexB) {   // linear luminance of an sRGB 0..255 colour
+  const c = new THREE.Color().setRGB(hexR / 255, hexG / 255, hexB / 255, THREE.SRGBColorSpace);
+  return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+}
+const _leadPaintMats = new Map();            // source material uuid -> recoloured clone (shared by lead units)
+function leadPaintMaterial(src) {
+  let m = _leadPaintMats.get(src.uuid);
+  if (m) return m;
+  const T = LEAD_PAINT_TUNE;
+  m = src.clone();
+  m.name = `${src.name}_lead`;
+  const paint = new THREE.Color(T.colour), flake = new THREE.Color(T.flake);   // linear (ColorManagement)
+  const uniforms = {
+    uLeadPaint: { value: paint }, uLeadFlake: { value: flake }, uLeadFlakeAmt: { value: T.flakeAmount },
+    uLeadFlakeScale: { value: T.flakeScale }, uLeadRefLum: { value: refLuminance(178, 0, 0) },   // bike.glb's main body red
+    uLeadMetal: { value: T.metalness }, uLeadRough: { value: T.roughness },
+  };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform vec3 uLeadPaint; uniform vec3 uLeadFlake; uniform float uLeadFlakeAmt; uniform float uLeadFlakeScale;
+uniform float uLeadRefLum; uniform float uLeadMetal; uniform float uLeadRough;
+${RED_PAINT_GLSL}`)
+      .replace('#include <map_fragment>', `float leadMask = 0.0;
+#ifdef USE_MAP
+  vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+  leadMask = leadPaintMask( sampledDiffuseColor.rgb );
+  if ( leadMask > 0.0 ) {
+    float lum = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+    vec3 green = uLeadPaint * clamp( lum / uLeadRefLum, 0.0, 1.6 );
+    vec2 fuv = vMapUv * uLeadFlakeScale;
+    float fade = 1.0 - smoothstep( 0.35, 1.0, max( fwidth( fuv.x ), fwidth( fuv.y ) ) );
+    float fl = step( 0.82, leadFlake( fuv ) ) * uLeadFlakeAmt * fade;
+    green = mix( green, uLeadFlake * ( 0.6 + lum * 4.0 ), fl );
+    sampledDiffuseColor.rgb = mix( sampledDiffuseColor.rgb, green, leadMask );
+  }
+  diffuseColor *= sampledDiffuseColor;
+#endif`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+  metalnessFactor = mix( metalnessFactor, uLeadMetal, leadMask );
+  roughnessFactor = mix( roughnessFactor, uLeadRough, leadMask );`);
+  };
+  m.customProgramCacheKey = () => 'leadPaint1';
+  _leadPaintMats.set(src.uuid, m);
+  return m;
+}
+function paintLeadModel(root) {
+  let found = false;
+  root.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    const src = o.material;
+    if (!src || !src.isMeshStandardMaterial || !src.map) return;
+    if (_leadPaintMats.has(src.uuid)) { o.material = _leadPaintMats.get(src.uuid); found = true; return; }
+    if (src.userData.leadPaintShare === undefined) src.userData.leadPaintShare = redPaintShare(src.map);
+    if (src.userData.leadPaintShare < LEAD_PAINT_TUNE.minShare) return;
+    o.material = leadPaintMaterial(src);
+    found = true;
+  });
+  return found;
 }
 const input = { throttle: 0, brake: false, hardBrake: false, steer: 0 };   // filled by GAME FLOW (readInput)
 
@@ -80,7 +182,11 @@ function createUnit(isLead) {
   group.add(body);
   const bike = getModel('bike');
   if (isLead && !bike.userData.fromFile) tintPaint(bike, LEAD_PAINT);
-  if (bike.userData.fromFile) paintModelBody(bike, isLead ? MODEL_PAINT.lead : MODEL_PAINT.player);
+  if (bike.userData.fromFile) {
+    // lead: recolour the red textured bodywork green; with no red paint texture, tint moto_body green instead
+    const leadTextured = isLead && paintLeadModel(bike);
+    paintModelBody(bike, isLead ? (leadTextured ? MODEL_PAINT.lead : LEAD_PAINT) : MODEL_PAINT.player);
+  }
   body.add(bike);
   const riderName = isLead ? 'lead_rider' : 'rider';
   const rider = getModel(riderName);

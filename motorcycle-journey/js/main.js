@@ -27,6 +27,7 @@ import { clearTraffic, resetTraffic, updateTraffic } from './traffic.js';
 // Journey facts (roadside soil markers, fact card, HUD counter)
 import { removeFactMarkers, setupFactMarkers, updateFactMarkers } from './factmarkers.js';
 import { clearFactCards, initFactUi, updateFactUi } from './factcard.js';
+import { prepareBanners } from './banners.js';
 // Solid world and visible crashes (no fade, no respawn)
 import { crashTimeScale, requestGetUp, resetCrash } from './crash.js';
 import { trafficPlayerContact } from './traffic.js';
@@ -420,7 +421,7 @@ function frame(now) {
     renderFrame();                                  // M5: post-processing on High, direct render on Low
   }
   updateHud(game.paused ? 0 : dt);
-  updateFactUi(game.paused ? 0 : dt);              // fact card queue (pauses with the game)
+  updateFactUi(game.paused ? 0 : dt);              // fact card timer (pauses with the game)
 }
 
 async function init() {
@@ -430,6 +431,7 @@ async function init() {
   wireButtons();
   initMenus();
   initFactUi();                                   // fact card + HUD counter (journal.js API)
+  prepareBanners();                               // Save Soil flag / banner textures and materials (banners.js)
   game.state = 'title';
   setFadeNow(0);
   refreshTitle();

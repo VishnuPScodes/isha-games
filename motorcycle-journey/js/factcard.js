@@ -1,21 +1,25 @@
 import { $ } from './util.js';
+import { game } from './state.js';
+import { player } from './bike.js';
 import { factStats, onFactCollected } from './journal.js';
 
 // ===== SECTION: FACT CARD + HUD COUNTER =====
-// A non-blocking card that slides in on the left (clear of the road centre): soil icon, a small kind label, the
-// title, the text and "Fact 7 / 41 collected". It stays TUNE.baseSeconds (longer for long text), and cards queue
-// behind the current one. It lives inside #hud, so it hides with the HUD (#hud.off) and for photos (#hud.snap).
-// Its timer runs on updateFactUi(dt); main.js passes dt = 0 while paused, so it pauses with the game.
+// A compact, non-blocking card at the bottom-left (clear of the road, the speedometer, the subtitles and the skip
+// button): a small leaf icon, the title, the text and a tiny "Fact 7/41" line. It slides and fades in, stays
+// TUNE.baseSeconds (TUNE.longSeconds for long text), and fades early on a crash or when a stop moment starts.
+// No pile-up: a new fact replaces the card on screen, and nothing is queued. It lives inside #hud, so it hides with
+// the HUD (#hud.off) and for photos (#hud.snap). Its timer runs on updateFactUi(dt); main.js passes dt = 0 while
+// paused, so it pauses with the game. Settings (menu.js) can turn cards off (setFactCardMode('off')): facts are still
+// collected, with the chime and the counter pulse, but no card shows.
 // The HUD counter (#factCount in the journey bar's info row: leaf icon + "7/41") follows onFactCollected.
-// Public: initFactUi() (from init), showFactCard(fact, opts), clearFactCards(), updateFactUi(dt), SOIL_ICON_SVG.
+// Public: initFactUi() (from init), showFactCard(fact, opts), clearFactCards(), updateFactUi(dt), setFactCardMode,
+// SOIL_ICON_SVG.
 const TUNE = {
-  baseSeconds: 8,          // minimum time on screen
-  perCharSeconds: 0.04,    // extra time per character beyond longFrom
-  longFrom: 110,
-  maxSeconds: 12,
-  outSeconds: 0.55,        // slide-out time before the next card (matches the CSS transition)
-  maxQueue: 6,
+  baseSeconds: 5,          // time on screen
+  longSeconds: 6.5,        // ... when the title + text is longer than longFrom characters
+  longFrom: 120,
 };
+const LIVE_STATES = new Set(['riding', 'waiting', 'missed']);
 const KIND_LABEL = { journey: 'The 2022 journey', region: 'On the real route', soil: 'Soil', movement: 'Save Soil' };
 // Leaf over three soil layers. Trusted, code-authored markup (also used by later UI, e.g. the Journal tab).
 const SOIL_ICON_SVG = '<svg class="soil-icon" viewBox="0 0 32 32" aria-hidden="true">'
@@ -27,8 +31,8 @@ const SOIL_ICON_SVG = '<svg class="soil-icon" viewBox="0 0 32 32" aria-hidden="t
   + '<path d="M16 19.6c-.6-4.2-2-8.4-4.4-12.4" stroke="#3f7a2f" stroke-width="1" fill="none" stroke-linecap="round"/>'
   + '</svg>';
 
-const fc = { root: null, kind: null, title: null, text: null, count: null, counter: null, counterVal: null,
-  queue: [], current: null, t: 0, outT: 0, ready: false };
+const fc = { root: null, title: null, text: null, count: null, counter: null, counterVal: null,
+  current: null, t: 0, ready: false, mode: 'compact' };
 
 function initFactUi() {
   if (fc.ready) return;
@@ -38,11 +42,10 @@ function initFactUi() {
   card.id = 'factCard';
   card.setAttribute('role', 'status');
   card.setAttribute('aria-live', 'polite');
-  card.innerHTML = `<div class="fc-icon">${SOIL_ICON_SVG}</div><div class="fc-body"><div class="fc-kind"></div>`
+  card.innerHTML = `<div class="fc-icon">${SOIL_ICON_SVG}</div><div class="fc-body">`
     + '<div class="fc-title"></div><div class="fc-text"></div><div class="fc-count"></div></div>';
   hud.appendChild(card);
   fc.root = card;
-  fc.kind = card.querySelector('.fc-kind');
   fc.title = card.querySelector('.fc-title');
   fc.text = card.querySelector('.fc-text');
   fc.count = card.querySelector('.fc-count');
@@ -68,50 +71,48 @@ function refreshCounter(bump) {
   }
 }
 
-// Queue a fact card. opts.note: an extra line before the count (e.g. 'Already in your journal').
-// The same fact is not queued twice. Safe to call before initFactUi (ignored).
+// Show a fact card, replacing any card on screen (no queue). opts.note: a short extra line (e.g. 'Already in your
+// journal'). Ignored when cards are off, outside riding, while crashed, or before initFactUi.
 function showFactCard(fact, opts) {
-  if (!fc.ready || !fact) return;
-  if (fc.current && fc.current.fact.id === fact.id) return;
-  for (const q of fc.queue) if (q.fact.id === fact.id) return;
-  if (fc.queue.length >= TUNE.maxQueue) fc.queue.shift();
-  fc.queue.push({ fact, note: (opts && opts.note) || '' });
-  if (!fc.current && fc.outT <= 0) next();
-}
-
-function next() {
-  const item = fc.queue.shift();
-  fc.current = item || null;
-  if (!item) return;
-  const f = item.fact, st = factStats();
-  fc.kind.textContent = KIND_LABEL[f.kind] || 'Save Soil';
-  fc.title.textContent = f.title;
-  fc.text.textContent = f.text;
-  const count = `Fact ${st.collected} / ${st.total} collected`;
-  fc.count.textContent = item.note ? `${item.note} \u00b7 ${count}` : count;
-  const len = f.text.length + f.title.length;
-  fc.t = Math.min(TUNE.maxSeconds, TUNE.baseSeconds + Math.max(0, len - TUNE.longFrom) * TUNE.perCharSeconds);
-  fc.root.classList.remove('show');
-  void fc.root.offsetWidth;
+  if (!fc.ready || !fact || fc.mode === 'off') return;
+  if (!LIVE_STATES.has(game.state) || player.crashed) return;
+  const st = factStats();
+  fc.title.textContent = fact.title;
+  fc.text.textContent = fact.text;
+  const count = `Fact ${st.collected}/${st.total}`;
+  const note = opts && opts.note;
+  fc.count.textContent = note ? `${count} \u00b7 ${note}` : count;
+  fc.root.title = KIND_LABEL[fact.kind] || 'Save Soil';
+  fc.t = (fact.text.length + fact.title.length > TUNE.longFrom) ? TUNE.longSeconds : TUNE.baseSeconds;
+  const replacing = !!fc.current;
+  fc.current = fact;
+  if (replacing) {                                // already on screen: a short cross-fade of the contents
+    fc.root.classList.remove('swap');
+    void fc.root.offsetWidth;                     // restart the CSS animation
+    fc.root.classList.add('swap');
+  }
   fc.root.classList.add('show');
 }
 
-function clearFactCards() {
-  fc.queue.length = 0;
+function hideCard() {
   fc.current = null;
-  fc.outT = 0;
   if (fc.root) fc.root.classList.remove('show');
 }
 
-function updateFactUi(dt) {
-  if (!fc.ready || dt <= 0) return;
-  if (fc.current) {
-    fc.t -= dt;
-    if (fc.t <= 0) { fc.current = null; fc.root.classList.remove('show'); fc.outT = TUNE.outSeconds; }
-  } else if (fc.outT > 0) {
-    fc.outT -= dt;
-    if (fc.outT <= 0 && fc.queue.length) next();
-  } else if (fc.queue.length) next();
+function clearFactCards() { hideCard(); }
+
+// 'compact' (default) or 'off' (menu.js Settings).
+function setFactCardMode(mode) {
+  fc.mode = mode === 'off' ? 'off' : 'compact';
+  if (fc.mode === 'off') hideCard();
 }
 
-export { SOIL_ICON_SVG, clearFactCards, initFactUi, showFactCard, updateFactUi };
+function updateFactUi(dt) {
+  if (!fc.ready || !fc.current) return;
+  if (player.crashed || !LIVE_STATES.has(game.state)) { hideCard(); return; }   // a spill or a stop moment
+  if (dt <= 0) return;
+  fc.t -= dt;
+  if (fc.t <= 0) hideCard();
+}
+
+export { SOIL_ICON_SVG, clearFactCards, initFactUi, setFactCardMode, showFactCard, updateFactUi };
